@@ -11,7 +11,8 @@ typedef struct slit_gui_win slit_gui_win;
 typedef enum {
     SLIT_GUI_PANEL,
     SLIT_GUI_POPUP,
-    SLIT_GUI_OVERLAY
+    SLIT_GUI_OVERLAY,
+    SLIT_GUI_CHILD
 } slit_gui_kind;
 
 typedef enum {
@@ -29,7 +30,7 @@ typedef enum {
 | `SLIT_GUI_OK` | 성공 |
 | `SLIT_GUI_E_ARG` | 잘못된 인자, 필수 콜백 누락, 충돌 플래그(`COMPACT \| TOUCH`), 또는 `SLIT_GUI_UNOWNED` 없이 `owner == NULL`인 팝업 |
 | `SLIT_GUI_E_THREAD` | 창을 생성한 스레드가 아닌 다른 스레드에서 호출함 |
-| `SLIT_GUI_E_STATE` | 현재 상태에서 허용되지 않은 호출(예: `describe` 밖에서 `slit_gui_put`, 또는 `PANEL`에 `slit_gui_show_at`) |
+| `SLIT_GUI_E_STATE` | 현재 상태에서 허용되지 않은 호출(예: `describe` 밖에서 `slit_gui_put`, 또는 `CHILD`에 `slit_gui_show_at`) |
 | `SLIT_GUI_E_FULL` | `describe` 중 정적 아레나 한도(`max_boxes` 또는 `text_units`) 초과 |
 | `SLIT_GUI_E_SYSTEM` | Win32 창 또는 GDI 자원 할당·생성 실패 |
 
@@ -107,7 +108,13 @@ typedef struct slit_gui_event {
 ## `slit_gui_desc` 및 창 플래그
 
 ```c
-enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8 };
+enum {
+    SLIT_GUI_UNICODE_GLYPHS = 1,
+    SLIT_GUI_UNOWNED        = 2,
+    SLIT_GUI_COMPACT        = 4,
+    SLIT_GUI_TOUCH          = 8,
+    SLIT_GUI_QUIT_ON_CLOSE  = 16
+};
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -132,7 +139,12 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out)` | 호출자가 만든 `HWND`에 부착(`GWLP_USERDATA` 미사용) |
 | `bool slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)` | 호출자 `WndProc`에서 메시지 라우팅; 소비 시 `*out` 설정 후 `true` 반환 |
 | `slit_gui_status slit_gui_detach(slit_gui_win *w)` | `DestroyWindow` 전에 부착된 `slit_gui_win` 명시적 분리(`WM_NCDESTROY`에서도 자동 정리) |
-| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 자체 `HWND`를 여는 편의 래퍼(`PANEL` 즉시 표시, `POPUP`/`OVERLAY` 숨김 생성) |
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 자체 `HWND`를 여는 통합 팩토리(`PANEL`/`CHILD` 준비, `POPUP`/`OVERLAY` 숨김 생성). `d->flags`에 `SLIT_GUI_QUIT_ON_CLOSE`를 넣으면 `WM_DESTROY`에서 `PostQuitMessage(0)` 호출 |
+| `slit_gui_status slit_gui_create_panel(const wchar_t *title, describe, on_event, user, int width_dip, int height_dip, slit_gui_win **out)` | `SLIT_GUI_QUIT_ON_CLOSE`를 켠 `SLIT_GUI_PANEL`을 바로 여는 인라인 문법 설탕 래퍼 |
+| `slit_gui_status slit_gui_create_child(HWND parent, describe, on_event, user, slit_gui_win **out)` | `parent` 안에 `WS_CHILD \| WS_TABSTOP` 기반 `SLIT_GUI_CHILD` 자식 패널을 여는 인라인 문법 설탕(`edit_lines = 0`) |
+| `slit_gui_status slit_gui_create_popup(HWND owner, describe, on_event, user, slit_gui_win **out)` | `owner`가 소유하는 숨겨진 비활성 `SLIT_GUI_POPUP`을 만드는 인라인 문법 설탕 |
+| `slit_gui_status slit_gui_create_overlay(HWND owner, describe, user, slit_gui_win **out)` | `owner`가 소유하는 숨겨진 click-through `SLIT_GUI_OVERLAY`를 만드는 인라인 문법 설탕 |
+| `int slit_gui_run(void)` | 표준 `GetMessageW` / `TranslateMessage` / `DispatchMessageW` 루프를 돌고 `(int)msg.wParam`을 반환하는 인라인 도우미 |
 | `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | 화면 픽셀 기준 사각형 `anchor` 옆에 `POPUP`/`OVERLAY` 표시 |
 | `slit_gui_status slit_gui_show(slit_gui_win *w)` | 숨겨진 창 다시 표시 |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | 파괴하지 않고 창 숨기기 |

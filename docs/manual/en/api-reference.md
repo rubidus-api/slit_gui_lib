@@ -11,7 +11,8 @@ typedef struct slit_gui_win slit_gui_win;
 typedef enum {
     SLIT_GUI_PANEL,
     SLIT_GUI_POPUP,
-    SLIT_GUI_OVERLAY
+    SLIT_GUI_OVERLAY,
+    SLIT_GUI_CHILD
 } slit_gui_kind;
 
 typedef enum {
@@ -29,7 +30,7 @@ typedef enum {
 | `SLIT_GUI_OK` | Call succeeded |
 | `SLIT_GUI_E_ARG` | Invalid argument, missing callback, conflicting flags, or unowned popup without `SLIT_GUI_UNOWNED` |
 | `SLIT_GUI_E_THREAD` | Called from a thread other than the window's creator thread |
-| `SLIT_GUI_E_STATE` | Operation invalid in the window's current state (for example `slit_gui_put` outside `describe`, or `slit_gui_show_at` on a `PANEL`) |
+| `SLIT_GUI_E_STATE` | Operation invalid in the window's current state (for example `slit_gui_put` outside `describe`, or `slit_gui_show_at` on `CHILD`) |
 | `SLIT_GUI_E_FULL` | Static arena capacity (`max_boxes` or `text_units`) exceeded during `describe` |
 | `SLIT_GUI_E_SYSTEM` | Underlying Win32 window/GDI allocation or creation failure |
 
@@ -108,7 +109,13 @@ commit.
 ## `slit_gui_desc` and window flags
 
 ```c
-enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8 };
+enum {
+    SLIT_GUI_UNICODE_GLYPHS = 1,
+    SLIT_GUI_UNOWNED        = 2,
+    SLIT_GUI_COMPACT        = 4,
+    SLIT_GUI_TOUCH          = 8,
+    SLIT_GUI_QUIT_ON_CLOSE  = 16
+};
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -133,7 +140,12 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out)` | Bind SlitGUI to a caller-created `HWND` without touching `GWLP_USERDATA` |
 | `bool slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)` | Route a message inside the caller's `WndProc`; returns `true` and fills `*out` if handled |
 | `slit_gui_status slit_gui_detach(slit_gui_win *w)` | Unbind an attached `slit_gui_win` explicitly before `DestroyWindow`; auto-runs on `WM_NCDESTROY` otherwise |
-| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Convenience wrapper creating its own `HWND` (`PANEL` shown; `POPUP`/`OVERLAY` hidden) |
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Convenience factory creating its own `HWND` (`PANEL`/`CHILD` ready; `POPUP`/`OVERLAY` hidden). Pass `SLIT_GUI_QUIT_ON_CLOSE` in `d->flags` to call `PostQuitMessage(0)` on `WM_DESTROY` |
+| `slit_gui_status slit_gui_create_panel(const wchar_t *title, describe, on_event, user, int width_dip, int height_dip, slit_gui_win **out)` | Inline syntactic sugar over `slit_gui_create` opening a `SLIT_GUI_PANEL` with `SLIT_GUI_QUIT_ON_CLOSE` |
+| `slit_gui_status slit_gui_create_child(HWND parent, describe, on_event, user, slit_gui_win **out)` | Inline syntactic sugar opening a `WS_CHILD \| WS_TABSTOP` `SLIT_GUI_CHILD` pane inside `parent` (`edit_lines = 0`) |
+| `slit_gui_status slit_gui_create_popup(HWND owner, describe, on_event, user, slit_gui_win **out)` | Inline syntactic sugar creating a hidden non-activating `SLIT_GUI_POPUP` owned by `owner` |
+| `slit_gui_status slit_gui_create_overlay(HWND owner, describe, user, slit_gui_win **out)` | Inline syntactic sugar creating a hidden click-through `SLIT_GUI_OVERLAY` owned by `owner` |
+| `int slit_gui_run(void)` | Inline standard Win32 `GetMessageW` / `TranslateMessage` / `DispatchMessageW` loop helper returning `(int)msg.wParam` |
 | `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | Position and show `POPUP` or `OVERLAY` at screen-pixel `anchor` |
 | `slit_gui_status slit_gui_show(slit_gui_win *w)` | Show hidden window |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | Hide window without destroying |

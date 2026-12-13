@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 488" width="740" height="488">
+  <rect x="1" y="1" width="738" height="486" rx="12" fill="#faf9fc" stroke="#d8d3e0" stroke-width="1.5"/>
+
+  <text x="370" y="34" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="16" font-weight="700" fill="#2c2438">3계층 창 아키텍처: 각 래퍼가 감추고 편하게 하는 것</text>
+
+  <!-- Column subtitles -->
+  <text x="198" y="58" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" font-weight="700" fill="#5b5268">사용자가 직접 쓰는 코드</text>
+  <text x="530" y="58" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" font-weight="700" fill="#5b5268">SlitGUI가 대신 처리하는 일</text>
+
+  <!-- Layer 2: Inline Sugar -->
+  <rect x="24" y="68" width="692" height="106" rx="10" fill="#e6f4ea" stroke="#1d6e37" stroke-width="1.6"/>
+  <rect x="36" y="78" width="668" height="24" rx="5" fill="#1d6e37"/>
+  <text x="48" y="95" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff">2계층 — 인라인 문법 설탕 (slit_gui.h, 미사용 시 0 B)</text>
+  <rect x="36" y="109" width="320" height="54" rx="6" fill="#ffffff" stroke="#8fc19f" stroke-width="1.2"/>
+  <text x="196" y="131" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" font-weight="700" fill="#1d6e37">slit_gui_create_{panel,child,popup,overlay}</text>
+  <text x="196" y="150" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#2c3e32">+ slit_gui_run()   (wWinMain 3줄)</text>
+  <rect x="368" y="109" width="336" height="54" rx="6" fill="#ffffff" stroke="#8fc19f" stroke-width="1.2"/>
+  <text x="536" y="131" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" fill="#2c3e32">slit_gui_desc 조립, SLIT_GUI_QUIT_ON_CLOSE 설정,</text>
+  <text x="536" y="150" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" fill="#2c3e32">표준 GetMessageW / DispatchMessageW 루프 실행</text>
+
+  <!-- Arrow 2 -> 1 -->
+  <line x1="370" y1="174" x2="370" y2="196" stroke="#584576" stroke-width="2"/>
+  <polygon points="370,203 365,194 375,194" fill="#584576"/>
+  <text x="382" y="191" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#584576">slit_gui_desc 채워 slit_gui_create 호출</text>
+
+  <!-- Layer 1: Unified Factory -->
+  <rect x="24" y="204" width="692" height="110" rx="10" fill="#f5eff9" stroke="#584576" stroke-width="1.6"/>
+  <rect x="36" y="214" width="668" height="24" rx="5" fill="#584576"/>
+  <text x="48" y="231" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff">1계층 — 통합 창 팩토리 (slit_gui_create)</text>
+  <rect x="36" y="245" width="320" height="58" rx="6" fill="#ffffff" stroke="#a693c2" stroke-width="1.2"/>
+  <text x="196" y="266" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" font-weight="700" fill="#3e2d59">세부 slit_gui_desc 옵션 지정</text>
+  <text x="196" y="286" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="10.8" fill="#4f455e">font_dip, COMPACT, edit_lines, on_close, UNOWNED</text>
+  <rect x="368" y="245" width="336" height="58" rx="6" fill="#ffffff" stroke="#a693c2" stroke-width="1.2"/>
+  <text x="536" y="266" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" fill="#2c2438">&quot;SlitGUI&quot; 클래스 등록, CreateWindowExW,</text>
+  <text x="536" y="286" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" fill="#2c2438">DPI 크기 보정, 내부 win_proc, Esc-&gt;닫기 자동 처리</text>
+
+  <!-- Arrow 1 -> 0 -->
+  <line x1="370" y1="314" x2="370" y2="336" stroke="#9b1b30" stroke-width="2"/>
+  <polygon points="370,343 365,334 375,334" fill="#9b1b30"/>
+  <text x="382" y="331" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#9b1b30">메시지를 그대로 slit_gui_handle_msg 로 위임</text>
+
+  <!-- Layer 0: Explicit Win32 Core -->
+  <rect x="24" y="344" width="692" height="124" rx="10" fill="#fdf2f4" stroke="#9b1b30" stroke-width="1.6"/>
+  <rect x="36" y="354" width="668" height="24" rx="5" fill="#9b1b30"/>
+  <text x="48" y="371" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12.5" font-weight="700" fill="#ffffff">0계층 — 명시적 Win32 코어 (slit_gui_attach + slit_gui_handle_msg + slit_gui_detach)</text>
+  <rect x="36" y="385" width="320" height="70" rx="6" fill="#ffffff" stroke="#d49aa4" stroke-width="1.2"/>
+  <text x="196" y="406" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" font-weight="700" fill="#9b1b30">호출자가 Win32 HWND와 WndProc 완전 소유</text>
+  <text x="196" y="425" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="10.8" fill="#4f455e">WNDCLASSW, GWLP_USERDATA, WS_CHILD / OVERLAPPED,</text>
+  <text x="196" y="443" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="10.8" fill="#4f455e">WM_TIMER, WM_APP+N, 커스텀 GDI, 네이티브 컨트롤</text>
+  <rect x="368" y="385" width="336" height="70" rx="6" fill="#ffffff" stroke="#d49aa4" stroke-width="1.2"/>
+  <text x="536" y="406" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" font-weight="700" fill="#2c2438">블랙박스 없는 순수 UI 서피스 엔진</text>
+  <text x="536" y="425" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#4f455e">4U 흐름 배치, 키보드/마우스 라우팅, BitBlt,</text>
+  <text x="536" y="443" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#4f455e">DPI 글꼴, 하단 EDIT, WM_NCDESTROY 자동 정리</text>
+</svg>

@@ -12,30 +12,162 @@ SlitGUI는 Win32 메시지 루프를 블랙박스 안에 숨기지 않고 명시
 
 ![표준 SlitGUI 패널에 그려진 코어 컨트롤](../../../../screenshots/comp-controls.png)
 
-## 창의 동작 방식
+## 창의 동작 방식: 두 단계 API 구성
 
-SlitGUI 창은 **Win32 메시지 소유권(`WndProc`)**과 **UI 서술(`slit_gui_desc`)**을 명확히 나눕니다:
+SlitGUI는 **Win32 메시지 소유권**과 **UI 서술(`slit_gui_desc`)**을 나누며, 필요한 제어 수준에 따라
+두 가지 방식으로 창을 열 수 있습니다:
 
-1. **호출자가 Win32 창을 소유**: `WNDCLASSW`를 등록하고 `GWLP_USERDATA`에 애플리케이션 포인터를
-   넣은 뒤(부착 모드에서 SlitGUI는 `GWLP_USERDATA`를 전혀 건드리지 않습니다), `CreateWindowExW`로
-   창을 만들고 `slit_gui_attach(hwnd, &desc, &win)`을 호출합니다.
-2. **`WndProc`에서 명시적 라우팅**: 메시지가 들어오면 `slit_gui_handle_msg(win, h, m, wp, lp, &res)`를
-   부릅니다. SlitGUI가 소비한 메시지(`WM_PAINT`, `WM_LBUTTONDOWN`, 처리된 `WM_KEYDOWN` 등)면
-   `res`를 돌려주고, 나머지는 `false`를 반환하므로 사용자 코드나 `DefWindowProcW`로 자연스럽게
-   흘려보냅니다.
-3. **서술과 이벤트**: `slit_gui_desc`의 `describe(w, user)`는 텍스트 조각을 나열하고,
-   `on_event(w, event, user)`는 상태를 갱신한 뒤 화면을 다시 그릴지(`true`/`false`) 결정합니다.
+1. **간편 경로 (`slit_gui_create_panel` / `slit_gui_create` + `slit_gui_run`)** — 대부분의 작은
+   도구를 위한 문법 설탕입니다. 한 번의 호출로 내부 `"SlitGUI"` 창 클래스를 등록하고 DPI에 맞춰
+   `HWND`를 생성·표시하며, `SLIT_GUI_QUIT_ON_CLOSE`로 창이 닫힐 때 메시지 루프를 끝내고
+   `slit_gui_run()`이 표준 `GetMessageW` 루프를 돌립니다. `font_dip`, `SLIT_GUI_COMPACT`,
+   `edit_lines`, `on_close` 같은 세세한 옵션만 추가하고 싶다면 `slit_gui_desc`에
+   `SLIT_GUI_QUIT_ON_CLOSE`를 켜서 `slit_gui_create`에 바로 넘기면 됩니다.
+2. **명시적 Win32 제어 (`slit_gui_attach` + `slit_gui_handle_msg`)** — 세심한 조율이 필요할 때
+   사용합니다. 호출자가 직접 `WNDCLASSW`를 등록하고 `GWLP_USERDATA`에 앱 상태를 넣은 뒤(부착
+   모드에서 SlitGUI는 `GWLP_USERDATA`를 건드리지 않습니다), `slit_gui_attach(hwnd, &desc, &win)`으로
+   붙이고 `WndProc`에서 `slit_gui_handle_msg(win, h, m, wp, lp, &res)`로 라우팅합니다. SlitGUI가
+   소비하지 않은 메시지는 `false`를 반환하므로 `WM_TIMER`, `WM_APP+N`, 자체 메뉴, `DefWindowProcW`로
+   그대로 흐릅니다.
 
-후보 `POPUP`이나 click-through `OVERLAY`처럼 테두리 없는 보조 창에는 작은 편의 래퍼인
-`slit_gui_create`도 함께 쓸 수 있습니다(5장 참조).
+두 방식 모두 `describe(w, user)`는 텍스트 조각(`slit_gui_put`, `slit_gui_break`, `slit_gui_fill`,
+`slit_gui_check`, `slit_gui_button`)을 나열하고, `on_event(w, event, user)`는 상태를 갱신한 뒤
+다시 그릴지(`true`/`false`) 결정합니다. 최상위 `PANEL`, 부모 창 안의 `CHILD` 컨트롤 패널,
+`POPUP`, `OVERLAY`는 모두 같은 Win32 `HWND`이며, 대칭인 `slit_gui_create_child`,
+`slit_gui_create_popup`, `slit_gui_create_overlay` 래퍼는 5장에서 다룹니다.
+
+![SlitGUI 각 래퍼가 감추고 자동화하는 3계층 창 아키텍처](../../figures/slit-layers-sugar-ko.svg)
+
+| 계층 | 진입 함수 | 대신 감춰 주는 것 | 언제 선택하는가 |
+|---|---|---|---|
+| **2계층** | `slit_gui_create_{panel,child,popup,overlay}` + `slit_gui_run` | `slit_gui_desc` 조립, `SLIT_GUI_QUIT_ON_CLOSE`, `WNDCLASSW`, `CreateWindowExW`, DPI 크기, `WndProc`, 메시지 루프 | 대부분의 단독 도구, 분할 사이드바, 일반 팝업/오버레이 |
+| **1계층** | `slit_gui_create` (+ `slit_gui_run`) | `WNDCLASSW`, `CreateWindowExW`, DPI 크기, 내부 `win_proc`, `Esc` 닫기 | `WndProc` 없이 `font_dip`, `SLIT_GUI_COMPACT`, `SLIT_GUI_UNOWNED`, `on_close`, `edit_lines` 등 세부 옵션 지정 시 |
+| **0계층** | `slit_gui_attach` + `slit_gui_handle_msg` + `slit_gui_detach` | 아무것도 가리지 않음 — 호출자가 `HWND`·`GWLP_USERDATA`·`WndProc` 소유 | `WM_TIMER`, `WM_APP+N`, 자체 메뉴, 네이티브 컨트롤 혼합, 입력기/게스트 DLL 임베딩 시 |
 
 ![일반 Win32 앱과 SlitGUI 부착 앱의 메시지 흐름 비교](../../figures/msg-flow-compare-ko.svg)
 
 ![slit_gui_handle_msg 내부의 이벤트·서술·GDI 그리기 순환](../../figures/slit-event-cycle-ko.svg)
 
-## 완전한 최소 프로그램 (`wWinMain` + `WndProc`)
+## 빠른 시작: 최소 독립 실행 프로그램 (`slit_gui_create_panel` + `slit_gui_run`)
 
-공개 헤더는 [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h) 하나입니다. 아래 코드는 `RegisterClassW`, `CreateWindowExW`, `slit_gui_attach`, `GetMessageW`, 그리고 `slit_gui_handle_msg`를 부르는 `WndProc`까지 Win32 전체 흐름이 그대로 드러난 단일 C23 프로그램입니다:
+대부분의 단순 도구는 단일 패널 하나와 종료 플래그만으로 충분합니다. [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h)의
+문법 설탕 인라인 함수를 쓰면 `WNDCLASSW`나 `WndProc` 보일러플레이트 없이 곧바로 실행 프로그램을
+만들 수 있습니다:
+
+```c
+#include "src/slit_gui.h"
+
+static bool mute = false;
+
+static void describe(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"오디오", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_check(w, 1, L"소리 끄기", mute);
+    slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_button(w, 2, L"닫기", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)u;
+    if (e->id == 1) {
+        mute = e->value != 0;
+        return true;
+    }
+    if (e->id == 2) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    slit_gui_win *win = NULL;
+    if (slit_gui_create_panel(L"SlitGUI 빠른 시작", describe, on_event, NULL,
+                              320, 160, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    return slit_gui_run();
+}
+```
+
+위 `wWinMain`의 두 줄은 투명하게 1계층/0계층으로 풀립니다. `slit_gui_create_panel`이
+`SLIT_GUI_PANEL`과 `SLIT_GUI_QUIT_ON_CLOSE`를 채워 `slit_gui_create`를 부르고, `slit_gui_run()`은
+창이 닫혀 `WM_DESTROY`가 `PostQuitMessage(0)`를 보낼 때까지 `GetMessageW` 루프를 돕니다.
+
+## 1계층 예제: 세부 옵션을 지정하는 통합 팩토리 (`slit_gui_create`)
+
+`WNDCLASSW`와 `WndProc`는 여전히 맡기되 글꼴 크기(`font_dip`), 컴팩트 간격(`SLIT_GUI_COMPACT`),
+`on_close` 콜백, 편집 줄 수 등을 직접 고르고 싶다면 `slit_gui_desc`에 `SLIT_GUI_QUIT_ON_CLOSE`를
+켜서 `slit_gui_create`를 호출합니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    wchar_t name[64];
+    bool compact_note;
+} factory_app;
+
+static void describe(slit_gui_win *w, void *u) {
+    factory_app *a = u;
+    slit_gui_text(w, L"1계층: slit_gui_create", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_text(w, L"이름", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 1, a->name, 64, 0);
+    slit_gui_break(w);
+    slit_gui_check(w, 2, L"확인 상태 유지", a->compact_note);
+    slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_button(w, 3, L"적용", SLIT_GUI_DEFAULT);
+    slit_gui_button(w, 4, L"닫기", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    factory_app *a = u;
+    if (e->id == 1) return true;
+    if (e->id == 2) { a->compact_note = e->value != 0; return true; }
+    if (e->id == 3) {
+        slit_gui_set_status(w, a->name[0] ? a->name : L"(이름 없음)");
+        return false;
+    }
+    if (e->id == 4) { slit_gui_close(w); }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w;
+    factory_app *a = u;
+    a->compact_note = false;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    factory_app app = { .name = L"Slit GUI Library", .compact_note = true };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"1계층 팩토리",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .flags = SLIT_GUI_COMPACT | SLIT_GUI_QUIT_ON_CLOSE,
+        .font_dip = 14,
+        .width_dip = 380,
+        .height_dip = 180,
+        .edit_lines = 1,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) return 1;
+    return slit_gui_run();
+}
+```
+
+## 0계층 예제: 명시적 Win32 호스트 프로그램 (`wWinMain` + `WndProc`)
+
+타이머, 커스텀 Win32 메시지, 자식 컨트롤, 또는 다른 창 안으로의 임베딩이 필요할 때는 아래와 같이
+`slit_gui_attach` + `slit_gui_handle_msg` 모델로 내려와 세밀하게 제어합니다:
 
 ```c
 #include "src/slit_gui.h"

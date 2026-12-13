@@ -1,16 +1,281 @@
-# 창, 팝업, 오버레이
+# 창, 자식 패널, 팝업, 오버레이
 
-SlitGUI는 하나의 등록된 Win32 창 클래스에서 세 종류의 창을 제공합니다:
+Win32에서 제목 표시줄이 있는 최상위 창, 부모 창 안의 자식 컨트롤, 떠 있는 팝업은 모두 본질적으로
+똑같은 **`HWND` 하나**이며 창 스타일과 포커스 규칙만 다릅니다. SlitGUI는 이 네 가지 표준 `HWND`
+역할을 하나의 3계층 구조로 정리합니다:
+
+- **0계층 — WinAPI 완전 노출**: `WS_OVERLAPPEDWINDOW`든 `WS_CHILD`든 호출자가 직접 `HWND`를 만들고
+  `slit_gui_attach` + `slit_gui_handle_msg` + `slit_gui_detach`로 붙입니다.
+- **1계층 — 통합 팩토리**: `slit_gui_desc`를 채워 `slit_gui_create`에 넘기면 네 가지 역할의
+  `HWND`를 모두 동일한 인터페이스로 생성합니다.
+- **2계층 — 대칭 문법 설탕**: 대부분의 경우 `slit_gui_create_panel`(+ `slit_gui_run`),
+  `slit_gui_create_child`, `slit_gui_create_popup`, `slit_gui_create_overlay`로 보일러플레이트
+  없이 바로 생성할 수 있습니다.
+
+네 가지 `slit_gui_kind` 역할은 다음과 같습니다:
 
 - **`SLIT_GUI_PANEL`**: 제목 표시줄과 최소화/닫기 버튼이 있는 일반 최상위 창입니다.
-  `slit_gui_create` 직후 바로 보이며, `SLIT_GUI_COMPACT`를 주지 않으면 터치 친화 간격을 씁니다.
+  생성 직후 바로 보이며, `SLIT_GUI_COMPACT`를 주지 않으면 터치 친화 간격과 `edit_lines = 1`을 씁니다.
+- **`SLIT_GUI_CHILD`**: 부모 `HWND`(`desc.owner`) 안에 붙는 `WS_CHILD | WS_TABSTOP` 자식 패널
+  컨트롤입니다. 터치 친화 간격과 `edit_lines = 0`(하단 편집 줄 없음)이 기본이며, `WM_GETDLGCODE`에
+  응답하고 클릭 시 포커스를 얻지만 `Esc`를 눌러도 스스로 파괴되지 않습니다. 크기와 위치는 부모가
+  `MoveWindow` / `SetWindowPos`로 제어합니다.
 - **`SLIT_GUI_POPUP`**: 테두리 없이 항상 위에 뜨지만 포커스를 훔치지 않는(`WS_EX_NOACTIVATE`)
-  창입니다. 후보창, 드롭다운 메뉴, 코드 포인트 창에 쓰며, 처음에는 숨겨져 있고 컴팩트 간격이
-  기본입니다.
+  창입니다. 후보창, 드롭다운 메뉴, 코드 포인트 창에 쓰며, 처음에는 숨겨져 있고 컴팩트 간격과
+  `edit_lines = 0`이 기본입니다.
 - **`SLIT_GUI_OVERLAY`**: 포커스를 훔치지 않을 뿐 아니라 마우스 클릭도 뒤 창으로 통과시키는
   (`WS_EX_TRANSPARENT`) 오버레이 창입니다. 조합 칩이나 수동 배지에 적합합니다.
 
+![하나의 SlitGUI 엔진으로 통합된 Win32 HWND 네 가지 역할](../../figures/slit-hwnd-roles-ko.svg)
+
 ![소유 패널 위에 포커스를 훔치지 않고 뜬 POPUP과 click-through OVERLAY](../../../../screenshots/comp-popup-overlay.png)
+
+## 자식 패널과 Win32 혼합 (`SLIT_GUI_CHILD`)
+
+애플리케이션 전체를 하나의 레이아웃 엔진에 가두는 대신, `SLIT_GUI_CHILD`를 쓰면 일반 Win32 창
+안에 SlitGUI 패널을 자식 컨트롤로 넣고 옆에 커스텀 GDI/Direct2D 캔버스나 표준 Win32 컨트롤을
+자유롭게 나란히 배치할 수 있습니다. `slit_gui_create_child(parent_hwnd, ...)`를 호출하면
+`WS_CHILD` 창 생성이 한 번에 끝나며, 자식 `HWND`의 메시지까지 직접 가로채고 싶을 때는
+`CreateWindowExW(WS_CHILD...)` + `slit_gui_attach`로 그대로 내려가면 됩니다.
+
+아래는 왼쪽에 `slit_gui_create_child`로 붙인 `SLIT_GUI_CHILD` 사이드바를 두고, 오른쪽에는 호스트
+창이 직접 Win32 GDI 사각형을 그리는 완전한 C23 분할 화면 예제입니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    slit_gui_win *side;
+    int color_idx;
+} split_app;
+
+static const COLORREF palette[3] = {
+    RGB(44, 110, 178),
+    RGB(56, 142, 60),
+    RGB(198, 72, 54),
+};
+
+static void describe_side(slit_gui_win *w, void *u) {
+    split_app *a = u;
+    slit_gui_text(w, L"캔버스 색상", SLIT_GUI_HEADING); slit_gui_break(w);
+    slit_gui_radio(w, 1, 1, L"코발트", a->color_idx == 0); slit_gui_break(w);
+    slit_gui_radio(w, 2, 1, L"포레스트", a->color_idx == 1); slit_gui_break(w);
+    slit_gui_radio(w, 3, 1, L"테라코타", a->color_idx == 2); slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_text(w, L"자식 패널: 기본 하단 EDIT 줄 없음", SLIT_GUI_MUTED);
+}
+
+static bool on_side_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    split_app *a = u;
+    if (e->id >= 1 && e->id <= 3) {
+        a->color_idx = e->id - 1;
+        InvalidateRect(GetParent(slit_gui_hwnd(w)), NULL, FALSE);
+        return true;
+    }
+    return false;
+}
+
+static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    split_app *a = (split_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    if (m == WM_CREATE && a) {
+        slit_gui_create_child(h, describe_side, on_side_event, a, &a->side);
+        return 0;
+    }
+    if (m == WM_SIZE && a && a->side) {
+        int cw = (int)LOWORD(lp), ch = (int)HIWORD(lp);
+        int side_w = cw < 220 ? cw : 220;
+        MoveWindow(slit_gui_hwnd(a->side), 0, 0, side_w, ch, TRUE);
+        return 0;
+    }
+    if (m == WM_PAINT && a) {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        int side_w = rc.right < 220 ? rc.right : 220;
+        RECT right = { side_w, 0, rc.right, rc.bottom };
+        HBRUSH br = CreateSolidBrush(palette[a->color_idx]);
+        if (br) {
+            FillRect(dc, &right, br);
+            DeleteObject(br);
+        }
+        EndPaint(h, &ps);
+        return 0;
+    }
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)prev; (void)cmd;
+    split_app app = { 0 };
+    WNDCLASSW wc = {
+        .lpfnWndProc = host_proc, .hInstance = inst,
+        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
+        .lpszClassName = L"SlitSplitHost",
+    };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 520, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SlitGUI 자식 패널 + 커스텀 GDI", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+    ShowWindow(hwnd, show);
+    return slit_gui_run();
+}
+```
+
+## 0계층 자식 컨트롤: 직접 만든 `WS_CHILD` `WndProc` + 네이티브 `EDIT`
+
+`SLIT_GUI_CHILD` 패널에서도 자체 `WM_TIMER`나 고유한 Win32 메시지를 직접 처리해야 할 때는,
+`CreateWindowExW`로 만든 `WS_CHILD` 창에 `slit_gui_attach`를 붙입니다. 아래 완전한 예제는 왼쪽에
+타이머가 도는 커스텀 `child_proc` + SlitGUI 자식 패널을, 오른쪽에는 표준 Win32 여러 줄
+`EDIT` 컨트롤을 나란히 배치합니다:
+
+```c
+#include "src/slit_gui.h"
+
+enum { CHILD_TIMER = 1, ID_TOGGLE_TIMER = 1, ID_PUSH_TEXT = 2 };
+
+typedef struct {
+    HWND child_hwnd;
+    HWND native_edit;
+    slit_gui_win *child_ui;
+    bool timer_on;
+    int ticks;
+} child_mix_app;
+
+static void describe_child(slit_gui_win *w, void *u) {
+    child_mix_app *a = u;
+    wchar_t buf[32];
+    int n = 0;
+    const wchar_t *pfx = L"틱 수: ";
+    while (pfx[n]) { buf[n] = pfx[n]; n++; }
+    wchar_t rev[12]; int r = 0, v = a->ticks;
+    do { rev[r++] = (wchar_t)(L'0' + (v % 10)); v /= 10; } while (v > 0);
+    while (r > 0) buf[n++] = rev[--r];
+    buf[n] = 0;
+
+    slit_gui_text(w, L"0계층 WS_CHILD", SLIT_GUI_HEADING); slit_gui_break(w);
+    slit_gui_text(w, buf, a->timer_on ? (SLIT_GUI_KEY | SLIT_GUI_BOLD) : SLIT_GUI_MUTED);
+    slit_gui_break(w);
+    slit_gui_check(w, ID_TOGGLE_TIMER, L"자식 WM_TIMER 켜기", a->timer_on);
+    slit_gui_break(w);
+    slit_gui_button(w, ID_PUSH_TEXT, L"네이티브 EDIT에 쓰기", SLIT_GUI_DEFAULT);
+}
+
+static bool on_child_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    child_mix_app *a = u;
+    if (e->id == ID_TOGGLE_TIMER) {
+        a->timer_on = e->value != 0;
+        if (a->timer_on) SetTimer(slit_gui_hwnd(w), CHILD_TIMER, 250, NULL);
+        else KillTimer(slit_gui_hwnd(w), CHILD_TIMER);
+        return true;
+    }
+    if (e->id == ID_PUSH_TEXT && a->native_edit) {
+        SetWindowTextW(a->native_edit,
+                       a->timer_on ? L"자식 WM_TIMER 동작 중에 기록했습니다.\r\n"
+                                   : L"자식 WM_TIMER 일시 정지 상태에서 기록했습니다.\r\n");
+    }
+    return false;
+}
+
+static LRESULT CALLBACK child_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    child_mix_app *a = (child_mix_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    if (m == WM_TIMER && wp == CHILD_TIMER && a && a->child_ui) {
+        a->ticks++;
+        slit_gui_invalidate(a->child_ui);
+        return 0;
+    }
+    LRESULT res = 0;
+    if (a && a->child_ui && slit_gui_handle_msg(a->child_ui, h, m, wp, lp, &res)) return res;
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+static LRESULT CALLBACK parent_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    child_mix_app *a = (child_mix_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    if (m == WM_CREATE && a) {
+        HINSTANCE inst = ((CREATESTRUCTW *)lp)->hInstance;
+        a->child_hwnd = CreateWindowExW(
+            0, L"SlitLayer0Child", L"",
+            WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_TABSTOP,
+            0, 0, 220, 240, h, NULL, inst, a);
+        slit_gui_desc cd = {
+            .kind = SLIT_GUI_CHILD, .describe = describe_child,
+            .on_event = on_child_event, .user = a,
+        };
+        if (a->child_hwnd && slit_gui_attach(a->child_hwnd, &cd, &a->child_ui) == SLIT_GUI_OK) {
+            a->timer_on = true;
+            SetTimer(a->child_hwnd, CHILD_TIMER, 250, NULL);
+        }
+        a->native_edit = CreateWindowExW(
+            WS_EX_CLIENTEDGE, L"EDIT", L"SLIT_GUI_CHILD 옆에 놓인 네이티브 Win32 EDIT.\r\n",
+            WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
+            220, 0, 300, 240, h, NULL, inst, NULL);
+        return 0;
+    }
+    if (m == WM_SIZE && a) {
+        int cw = (int)LOWORD(lp), ch = (int)HIWORD(lp);
+        int left_w = cw < 240 ? cw / 2 : 240;
+        if (a->child_hwnd) MoveWindow(a->child_hwnd, 0, 0, left_w, ch, TRUE);
+        if (a->native_edit) MoveWindow(a->native_edit, left_w, 0, cw - left_w, ch, TRUE);
+        return 0;
+    }
+    if (m == WM_CLOSE) {
+        if (a && a->child_hwnd) KillTimer(a->child_hwnd, CHILD_TIMER);
+        DestroyWindow(h);
+        return 0;
+    }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)prev; (void)cmd;
+    child_mix_app app = { 0 };
+    WNDCLASSW cwc = {
+        .lpfnWndProc = child_proc, .hInstance = inst,
+        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
+        .lpszClassName = L"SlitLayer0Child",
+    };
+    WNDCLASSW pwc = {
+        .lpfnWndProc = parent_proc, .hInstance = inst,
+        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
+        .lpszClassName = L"SlitLayer0Parent",
+    };
+    RegisterClassW(&cwc);
+    RegisterClassW(&pwc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 560, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, pwc.lpszClassName, L"0계층 자식 + 네이티브 EDIT", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+    ShowWindow(hwnd, show);
+    return slit_gui_run();
+}
+```
 
 ## 기준 위치에 띄우기 (`slit_gui_show_at`)
 
@@ -55,8 +320,9 @@ SlitGUI는 기준 사각형 바로 옆에 창을 배치하고, 화면 가장자�
 ## 완전한 소유 창 + 팝업 + 오버레이 프로그램 (`WndProc` + `wWinMain`)
 
 주 `SLIT_GUI_PANEL`은 명시적 `WndProc`에서 `slit_gui_attach`로 붙이고, 테두리 없이 포커스를
-훔치지 않는 `SLIT_GUI_POPUP`과 click-through `SLIT_GUI_OVERLAY`는 확장 스타일(`WS_EX_NOACTIVATE`
-/ `WS_EX_TRANSPARENT`)과 자동 크기 맞춤을 처리하는 편의 래퍼 `slit_gui_create`로 생성합니다:
+훔치지 않는 `SLIT_GUI_POPUP`과 click-through `SLIT_GUI_OVERLAY`는 `slit_gui_create_popup` 및
+`slit_gui_create_overlay`로 생성합니다(`SLIT_GUI_UNOWNED` 같은 추가 플래그가 필요하면
+`slit_gui_create`를 직접 호출합니다):
 
 ```c
 #include "src/slit_gui.h"
@@ -93,17 +359,13 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     GetWindowRect(slit_gui_hwnd(w), &r);
     if (e->id == 1) {
         if (!a->pop) {
-            slit_gui_desc dp = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w),
-                                 .describe = describe_pop };
-            if (slit_gui_create(&dp, &a->pop) != SLIT_GUI_OK) return false;
+            if (slit_gui_create_popup(slit_gui_hwnd(w), describe_pop, NULL, NULL, &a->pop) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->pop)) slit_gui_hide(a->pop);
         else slit_gui_show_at(a->pop, (RECT){ r.left + 12, r.top + 48, r.left + 180, r.top + 72 });
     } else if (e->id == 2) {
         if (!a->ov) {
-            slit_gui_desc dov = { .kind = SLIT_GUI_OVERLAY, .owner = slit_gui_hwnd(w),
-                                  .describe = describe_ov };
-            if (slit_gui_create(&dov, &a->ov) != SLIT_GUI_OK) return false;
+            if (slit_gui_create_overlay(slit_gui_hwnd(w), describe_ov, NULL, &a->ov) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->ov)) slit_gui_hide(a->ov);
         else slit_gui_show_at(a->ov, (RECT){ r.left + 200, r.top + 48, r.left + 280, r.top + 72 });

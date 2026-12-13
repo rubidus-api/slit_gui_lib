@@ -1,10 +1,11 @@
-[한국어](README.ko.md) | **English** · [Pages](https://rubidus-api.github.io/slit_gui_lib/) · [Releases](https://github.com/rubidus-api/slit_gui_lib/releases/latest) · [Manual](https://rubidus-api.github.io/slit_gui_lib/en/manual/) · [PDF](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.1-en.pdf)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.2** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.2/slit_gui-0.0.2-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.2/slit-gui-manual-0.0.2-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.2/slit-gui-manual-0.0.2-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
-# SlitGUI
+# Slit GUI Library
 
 A minimal, very simple GUI library for Windows, in C23, built on one primitive: the text span.
+Version **0.0.2**.
 
-![SlitGUI core controls](screenshots/comp-controls.png)
+![Slit GUI Library core controls](screenshots/comp-controls.png)
 
 SlitGUI is for programs close to the system that talk to the user in a few words: input methods
 (IMEs), the user-mode side of drivers, and very small tools, WinPE included.
@@ -13,9 +14,9 @@ SlitGUI is for programs close to the system that talk to the user in a few words
 
 SlitGUI is a library for building lightweight, fast Windows GUI programs with a tiny footprint.
 Many practical utilities need nothing more than a handful of buttons, a few option toggles, short
-text messages, or one or two edit controls to do their job. SlitGUI makes such programs simple
-and safe to write — and when building small Windows tools with AI, it removes an entire layer of
-UI layout and boilerplate.
+text messages, or one or two edit controls to do their job. SlitGUI makes such programs simple and
+safe to write — and when building small Windows tools with AI, it removes an entire layer of UI
+layout and boilerplate.
 
 As hardware has grown faster, it has become common to treat GUI resources as free — even shipping
 simple utilities as JavaScript web apps bundled with Electron or Chromium. At global scale, that
@@ -24,15 +25,13 @@ smoothly on modest or sluggish PCs let people get far more done on the machines 
 
 In the DOS era, 8-bit machines running around 8 MHz handled demanding professional work every day.
 Once you know a tool, crisp and predictable tactile feel under your hands matters far more than
-visual ornament. SlitGUI strips away heavy widget hierarchies and decorative chrome, using a
-uniform flow of equal-height text spans over Win32 GDI to keep every interaction immediate and
-consistent.
+visual ornament. SlitGUI strips away heavy widget hierarchies and decorative chrome, using a uniform
+flow of equal-height text spans over Win32 GDI to keep every interaction immediate and consistent.
 
-SlitGUI exists alongside [gates](https://github.com/rubidus-api/gates_gui_lib) specifically to
-make very small, straightforward tools even easier to build. Its uniform rows, predictable targets,
-and consistent text-first controls are also designed to feel the same everywhere — letting you
-operate a PC quickly and effortlessly even over Remote Desktop on a cramped smartphone
-touchscreen.
+SlitGUI exists alongside [gates](https://github.com/rubidus-api/gates_gui_lib) specifically to make
+very small, straightforward tools even easier to build. Its uniform rows, predictable targets, and
+consistent text-first controls are also designed to feel the same everywhere — letting you operate a
+PC quickly and effortlessly even over Remote Desktop on a cramped smartphone touchscreen.
 
 ## What it is
 
@@ -55,14 +54,16 @@ library. It does not decode image files.
 
 ## Status
 
-Preview of milestone M1: explicit Win32 window binding (`slit_gui_attach` / `slit_gui_handle_msg` /
-`slit_gui_detach` plus `slit_gui_create` convenience wrapper for popups/overlays) and core boxes
+Preview of milestone M1: both symmetric standalone/child wrappers (`slit_gui_create_panel`,
+`slit_gui_create_child`, `slit_gui_create_popup`, `slit_gui_create_overlay`, `slit_gui_create`,
+and `slit_gui_run` with opt-in `SLIT_GUI_QUIT_ON_CLOSE`) and explicit Win32 window binding
+(`slit_gui_attach` / `slit_gui_handle_msg` / `slit_gui_detach`), together with core boxes
 (wrapping equal-height boxes, 4U tab-stop grid alignment, the bottom edit line, whole-line scrolling,
-`PANEL` / `POPUP` / `OVERLAY`, `SLIT_GUI_TOUCH`) behind [`src/slit_gui.h`](src/slit_gui.h), with 14
+`PANEL` / `CHILD` / `POPUP` / `OVERLAY`, `SLIT_GUI_TOUCH`) behind [`src/slit_gui.h`](src/slit_gui.h), with 14
 CRT-free examples in [`examples/`](examples/) that double as tests. Full component guide, complete
 `WndProc` + `wWinMain` / CRT-free `start` examples, and API documentation live in [`docs/manual/`](docs/manual/en/README.md), online at
 [rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/),
-and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.1-en.pdf).
+and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.2-en.pdf).
 Lists, menus, values, dialogs, choosers and pictures come as modules later.
 
 ## Build and test

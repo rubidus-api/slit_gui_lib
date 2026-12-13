@@ -6,6 +6,28 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-13
+
+### Added
+
+- Unified Win32 `HWND` window-role model: added `SLIT_GUI_CHILD` (`WS_CHILD | WS_TABSTOP`,
+  default `edit_lines = 0`, `WM_GETDLGCODE` support, `Esc` passed to parent, positioned via parent
+  `MoveWindow`/`SetWindowPos`) alongside `PANEL`, `POPUP`, and `OVERLAY`.
+- Opt-in window flag `SLIT_GUI_QUIT_ON_CLOSE` plus symmetric 4-role inline syntactic sugar helpers
+  `slit_gui_create_panel`, `slit_gui_create_child`, `slit_gui_create_popup`,
+  `slit_gui_create_overlay`, and `slit_gui_run` in `src/slit_gui.h`, while preserving the raw
+  `slit_gui_attach` + `slit_gui_handle_msg` + `slit_gui_detach` layer for full Win32 control.
+- Bilingual architecture SVG diagrams (`slit-layers-sugar-{en,ko}.svg` and
+  `slit-hwnd-roles-{en,ko}.svg`) in `docs/manual/figures/` and expanded Chapters 1 and 5
+  (`01-start-here.md`, `05-windows-and-popups.md`) with 22 compilable single-file C23 examples
+  spanning Layer 2 inline sugar, Layer 1 `slit_gui_create`, and Layer 0 `slit_gui_attach` (both
+  top-level and `WS_CHILD` controls).
+
+### Changed
+
+- Harmonized project headings and top-bar title style (`Slit GUI Library`) and updated release
+  download links to match the `gates_gui_lib` layout.
+
 ## [0.0.1] - 2026-12-13
 
 ### Added

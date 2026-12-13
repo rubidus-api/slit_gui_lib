@@ -1,6 +1,6 @@
-# SlitGUI Manual (English)
+# Slit GUI Library Manual (English)
 
-Online edition: [rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/) · [PDF edition](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.1-en.pdf)
+Online edition: [rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/) · [PDF edition](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.2-en.pdf)
 
 ## Part I — Guide
 

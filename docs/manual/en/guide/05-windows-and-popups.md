@@ -1,18 +1,283 @@
-# Windows, Popups, and Overlays
+# Windows, Child Panes, Popups, and Overlays
 
-SlitGUI provides three window kinds from a single registered Win32 window class:
+In Win32, a top-level framed window, an embedded child control pane, and a floating popup are all
+the exact same kernel object: an **`HWND`** differentiated by window styles and focus rules.
+SlitGUI organizes all four standard `HWND` roles behind one three-layer design:
+
+- **Layer 0 — Full WinAPI exposure**: create any `HWND` yourself (`WS_OVERLAPPEDWINDOW` or
+  `WS_CHILD`) and attach with `slit_gui_attach` + `slit_gui_handle_msg` + `slit_gui_detach`.
+- **Layer 1 — Unified factory**: pass a `slit_gui_desc` to `slit_gui_create` to let SlitGUI create
+  and manage any of the four window kinds below.
+- **Layer 2 — Symmetric syntactic sugar**: use `slit_gui_create_panel` (+ `slit_gui_run`),
+  `slit_gui_create_child`, `slit_gui_create_popup`, and `slit_gui_create_overlay` for zero-boilerplate
+  creation in most programs.
+
+The four `slit_gui_kind` roles:
 
 - **`SLIT_GUI_PANEL`**: standard top-level window with title bar and close/minimize controls. Shown
-  immediately when `slit_gui_create` returns; defaults to touch spacing unless `SLIT_GUI_COMPACT`
-  is set.
+  immediately when created; defaults to touch spacing unless `SLIT_GUI_COMPACT` is set, and defaults
+  to `edit_lines = 1`.
+- **`SLIT_GUI_CHILD`**: embeddable `WS_CHILD | WS_TABSTOP` pane/control inside a parent `HWND`
+  (`desc.owner`). Defaults to touch spacing and `edit_lines = 0` (no reserved bottom status bar
+  unless requested), responds to `WM_GETDLGCODE`, acquires focus on click, and never destroys
+  itself on `Esc`. Positioned by its parent via `MoveWindow` or `SetWindowPos`.
 - **`SLIT_GUI_POPUP`**: borderless, topmost, non-activating window (`WS_EX_NOACTIVATE`) used for
   candidate lists, drop-down menus, and code-point inspectors. Starts hidden; defaults to compact
-  spacing.
+  spacing and `edit_lines = 0`.
 - **`SLIT_GUI_OVERLAY`**: borderless, topmost, non-activating, **click-through** window
   (`WS_EX_TRANSPARENT`) used for floating IME composition chips or passive badges. Starts hidden
   and never intercepts pointer input.
 
+![Four Win32 HWND roles unified behind one SlitGUI engine](../../figures/slit-hwnd-roles-en.svg)
+
 ![Owner panel with an anchored POPUP and click-through OVERLAY](../../../../screenshots/comp-popup-overlay.png)
+
+## Child panes and mixing with Win32 (`SLIT_GUI_CHILD`)
+
+Instead of forcing an entire application into one layout engine, `SLIT_GUI_CHILD` lets you embed
+SlitGUI panes directly inside an ordinary Win32 window alongside custom GDI/Direct2D canvases or
+standard Win32 child controls. Calling `slit_gui_create_child(parent_hwnd, ...)` handles the
+`WS_CHILD` window creation cleanly; if you ever need to intercept messages on the child `HWND`
+itself, replace `slit_gui_create_child` with your own `CreateWindowExW(WS_CHILD...)` + `slit_gui_attach`.
+
+Below is a complete, compilable C23 program hosting a `SLIT_GUI_CHILD` sidebar created with
+`slit_gui_create_child` on the left half and a custom Win32 GDI canvas on the right half:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    slit_gui_win *side;
+    int color_idx;
+} split_app;
+
+static const COLORREF palette[3] = {
+    RGB(44, 110, 178),
+    RGB(56, 142, 60),
+    RGB(198, 72, 54),
+};
+
+static void describe_side(slit_gui_win *w, void *u) {
+    split_app *a = u;
+    slit_gui_text(w, L"Canvas Colour", SLIT_GUI_HEADING); slit_gui_break(w);
+    slit_gui_radio(w, 1, 1, L"Cobalt", a->color_idx == 0); slit_gui_break(w);
+    slit_gui_radio(w, 2, 1, L"Forest", a->color_idx == 1); slit_gui_break(w);
+    slit_gui_radio(w, 3, 1, L"Terracotta", a->color_idx == 2); slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_text(w, L"Child pane: no bottom EDIT bar by default", SLIT_GUI_MUTED);
+}
+
+static bool on_side_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    split_app *a = u;
+    if (e->id >= 1 && e->id <= 3) {
+        a->color_idx = e->id - 1;
+        InvalidateRect(GetParent(slit_gui_hwnd(w)), NULL, FALSE);
+        return true;
+    }
+    return false;
+}
+
+static LRESULT CALLBACK host_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    split_app *a = (split_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    if (m == WM_CREATE && a) {
+        slit_gui_create_child(h, describe_side, on_side_event, a, &a->side);
+        return 0;
+    }
+    if (m == WM_SIZE && a && a->side) {
+        int cw = (int)LOWORD(lp), ch = (int)HIWORD(lp);
+        int side_w = cw < 220 ? cw : 220;
+        MoveWindow(slit_gui_hwnd(a->side), 0, 0, side_w, ch, TRUE);
+        return 0;
+    }
+    if (m == WM_PAINT && a) {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        int side_w = rc.right < 220 ? rc.right : 220;
+        RECT right = { side_w, 0, rc.right, rc.bottom };
+        HBRUSH br = CreateSolidBrush(palette[a->color_idx]);
+        if (br) {
+            FillRect(dc, &right, br);
+            DeleteObject(br);
+        }
+        EndPaint(h, &ps);
+        return 0;
+    }
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)prev; (void)cmd;
+    split_app app = { 0 };
+    WNDCLASSW wc = {
+        .lpfnWndProc = host_proc, .hInstance = inst,
+        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
+        .lpszClassName = L"SlitSplitHost",
+    };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 520, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SlitGUI Child + Custom GDI", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+    ShowWindow(hwnd, show);
+    return slit_gui_run();
+}
+```
+
+## Layer 0 child control: custom `WS_CHILD` `WndProc` + native `EDIT` sibling
+
+When even a `SLIT_GUI_CHILD` pane needs its own `WM_TIMER` or custom Win32 messages, create your
+own `WS_CHILD` window (`CreateWindowExW`) and bind it with `slit_gui_attach`. The complete program
+below hosts a `WS_CHILD` SlitGUI panel with its own timer-driven `child_proc` on the left side and
+a standard Win32 multi-line `EDIT` control on the right side:
+
+```c
+#include "src/slit_gui.h"
+
+enum { CHILD_TIMER = 1, ID_TOGGLE_TIMER = 1, ID_PUSH_TEXT = 2 };
+
+typedef struct {
+    HWND child_hwnd;
+    HWND native_edit;
+    slit_gui_win *child_ui;
+    bool timer_on;
+    int ticks;
+} child_mix_app;
+
+static void describe_child(slit_gui_win *w, void *u) {
+    child_mix_app *a = u;
+    wchar_t buf[32];
+    int n = 0;
+    const wchar_t *pfx = L"Ticks: ";
+    while (pfx[n]) { buf[n] = pfx[n]; n++; }
+    wchar_t rev[12]; int r = 0, v = a->ticks;
+    do { rev[r++] = (wchar_t)(L'0' + (v % 10)); v /= 10; } while (v > 0);
+    while (r > 0) buf[n++] = rev[--r];
+    buf[n] = 0;
+
+    slit_gui_text(w, L"Layer 0 WS_CHILD", SLIT_GUI_HEADING); slit_gui_break(w);
+    slit_gui_text(w, buf, a->timer_on ? (SLIT_GUI_KEY | SLIT_GUI_BOLD) : SLIT_GUI_MUTED);
+    slit_gui_break(w);
+    slit_gui_check(w, ID_TOGGLE_TIMER, L"Child WM_TIMER active", a->timer_on);
+    slit_gui_break(w);
+    slit_gui_button(w, ID_PUSH_TEXT, L"Copy to native EDIT", SLIT_GUI_DEFAULT);
+}
+
+static bool on_child_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    child_mix_app *a = u;
+    if (e->id == ID_TOGGLE_TIMER) {
+        a->timer_on = e->value != 0;
+        if (a->timer_on) SetTimer(slit_gui_hwnd(w), CHILD_TIMER, 250, NULL);
+        else KillTimer(slit_gui_hwnd(w), CHILD_TIMER);
+        return true;
+    }
+    if (e->id == ID_PUSH_TEXT && a->native_edit) {
+        SetWindowTextW(a->native_edit,
+                       a->timer_on ? L"Updated while child WM_TIMER is running.\r\n"
+                                   : L"Updated while child WM_TIMER is paused.\r\n");
+    }
+    return false;
+}
+
+static LRESULT CALLBACK child_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    child_mix_app *a = (child_mix_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    if (m == WM_TIMER && wp == CHILD_TIMER && a && a->child_ui) {
+        a->ticks++;
+        slit_gui_invalidate(a->child_ui);
+        return 0;
+    }
+    LRESULT res = 0;
+    if (a && a->child_ui && slit_gui_handle_msg(a->child_ui, h, m, wp, lp, &res)) return res;
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+static LRESULT CALLBACK parent_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    child_mix_app *a = (child_mix_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    if (m == WM_CREATE && a) {
+        HINSTANCE inst = ((CREATESTRUCTW *)lp)->hInstance;
+        a->child_hwnd = CreateWindowExW(
+            0, L"SlitLayer0Child", L"",
+            WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_TABSTOP,
+            0, 0, 220, 240, h, NULL, inst, a);
+        slit_gui_desc cd = {
+            .kind = SLIT_GUI_CHILD, .describe = describe_child,
+            .on_event = on_child_event, .user = a,
+        };
+        if (a->child_hwnd && slit_gui_attach(a->child_hwnd, &cd, &a->child_ui) == SLIT_GUI_OK) {
+            a->timer_on = true;
+            SetTimer(a->child_hwnd, CHILD_TIMER, 250, NULL);
+        }
+        a->native_edit = CreateWindowExW(
+            WS_EX_CLIENTEDGE, L"EDIT", L"Native Win32 EDIT control beside SLIT_GUI_CHILD.\r\n",
+            WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
+            220, 0, 300, 240, h, NULL, inst, NULL);
+        return 0;
+    }
+    if (m == WM_SIZE && a) {
+        int cw = (int)LOWORD(lp), ch = (int)HIWORD(lp);
+        int left_w = cw < 240 ? cw / 2 : 240;
+        if (a->child_hwnd) MoveWindow(a->child_hwnd, 0, 0, left_w, ch, TRUE);
+        if (a->native_edit) MoveWindow(a->native_edit, left_w, 0, cw - left_w, ch, TRUE);
+        return 0;
+    }
+    if (m == WM_CLOSE) {
+        if (a && a->child_hwnd) KillTimer(a->child_hwnd, CHILD_TIMER);
+        DestroyWindow(h);
+        return 0;
+    }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)prev; (void)cmd;
+    child_mix_app app = { 0 };
+    WNDCLASSW cwc = {
+        .lpfnWndProc = child_proc, .hInstance = inst,
+        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
+        .lpszClassName = L"SlitLayer0Child",
+    };
+    WNDCLASSW pwc = {
+        .lpfnWndProc = parent_proc, .hInstance = inst,
+        .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
+        .lpszClassName = L"SlitLayer0Parent",
+    };
+    RegisterClassW(&cwc);
+    RegisterClassW(&pwc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 560, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, pwc.lpszClassName, L"Layer 0 Child + Native EDIT", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+    ShowWindow(hwnd, show);
+    return slit_gui_run();
+}
+```
 
 ## Positioning at an anchor (`slit_gui_show_at`)
 
@@ -60,8 +325,9 @@ focused window inside a text-service host — set **`SLIT_GUI_UNOWNED`** in `des
 ## Complete owner + popup + overlay program (`WndProc` + `wWinMain`)
 
 The owner `SLIT_GUI_PANEL` uses `slit_gui_attach` with an explicit `WndProc`, while the borderless
-non-activating `SLIT_GUI_POPUP` and click-through `SLIT_GUI_OVERLAY` use `slit_gui_create` as a
-convenience wrapper so `WS_EX_NOACTIVATE` / `WS_EX_TRANSPARENT` and auto-sizing are set cleanly:
+non-activating `SLIT_GUI_POPUP` and click-through `SLIT_GUI_OVERLAY` are created with
+`slit_gui_create_popup` and `slit_gui_create_overlay` (use `slit_gui_create` directly when you need
+extra `slit_gui_desc` flags such as `SLIT_GUI_UNOWNED`):
 
 ```c
 #include "src/slit_gui.h"
@@ -98,17 +364,13 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     GetWindowRect(slit_gui_hwnd(w), &r);
     if (e->id == 1) {
         if (!a->pop) {
-            slit_gui_desc dp = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w),
-                                 .describe = describe_pop };
-            if (slit_gui_create(&dp, &a->pop) != SLIT_GUI_OK) return false;
+            if (slit_gui_create_popup(slit_gui_hwnd(w), describe_pop, NULL, NULL, &a->pop) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->pop)) slit_gui_hide(a->pop);
         else slit_gui_show_at(a->pop, (RECT){ r.left + 12, r.top + 48, r.left + 180, r.top + 72 });
     } else if (e->id == 2) {
         if (!a->ov) {
-            slit_gui_desc dov = { .kind = SLIT_GUI_OVERLAY, .owner = slit_gui_hwnd(w),
-                                  .describe = describe_ov };
-            if (slit_gui_create(&dov, &a->ov) != SLIT_GUI_OK) return false;
+            if (slit_gui_create_overlay(slit_gui_hwnd(w), describe_ov, NULL, &a->ov) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->ov)) slit_gui_hide(a->ov);
         else slit_gui_show_at(a->ov, (RECT){ r.left + 200, r.top + 48, r.left + 280, r.top + 72 });

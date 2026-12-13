@@ -18,18 +18,36 @@ static void desc_normalize(void) {
     in = (slit__desc_spec){ SLIT__K_POPUP, 1, 1, SLIT__WF_UNICODE_GLYPHS, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) == 0 && out.width_dip == 0 && out.edit_lines == 0 && out.multi_lines == 0,
           "popup keeps fit-width and 0 edit lines");
+    in = (slit__desc_spec){ SLIT__K_CHILD, 1, 1, 0u, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) == 0 && out.width_dip == 0 && out.height_dip == 0 &&
+          out.edit_lines == 0 && out.multi_lines == 0,
+          "child with parent succeeds and defaults to 0 edit_lines");
+    in = (slit__desc_spec){ SLIT__K_CHILD, 1, 1, 0u, 0, 0, 0, 0, 0, 1, 0 };
+    CHECK(slit__desc_normalize(&in, &out) == 0 && out.edit_lines == 1, "child preserves explicit edit_lines");
 
     CHECK(slit__desc_normalize(NULL, &out) < 0, "null spec rejected");
     in = (slit__desc_spec){ SLIT__K_PANEL, 0, 0, 0u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "missing describe rejected");
+    in = (slit__desc_spec){ 4, 1, 0, 0u, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) < 0, "out-of-range kind 4 rejected");
     in = (slit__desc_spec){ 99, 1, 0, 0u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "invalid kind rejected");
+    in = (slit__desc_spec){ SLIT__K_CHILD, 1, 0, 0u, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) < 0, "child without parent rejected");
+    in = (slit__desc_spec){ SLIT__K_CHILD, 1, 0, SLIT__WF_UNOWNED, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) < 0, "child without parent rejected even with UNOWNED");
+    in = (slit__desc_spec){ SLIT__K_CHILD, 1, 1, SLIT__WF_UNOWNED, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) < 0, "child with UNOWNED rejected");
     in = (slit__desc_spec){ SLIT__K_POPUP, 1, 0, 0u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "unowned popup without UNOWNED flag rejected");
     in.flags = SLIT__WF_UNOWNED;
     CHECK(slit__desc_normalize(&in, &out) == 0, "unowned popup with UNOWNED flag accepted");
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_QUIT_ON_CLOSE, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == SLIT__WF_QUIT_ON_CLOSE, "quit-on-close accepted and preserved");
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_COMPACT | SLIT__WF_TOUCH, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "compact+touch conflict rejected");
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x20u, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) < 0, "out-of-range win flags rejected");
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x80u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "unknown win flags rejected");
 

@@ -49,7 +49,7 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_break(w);
     } else {
         slit_gui_text(w, L"SlitGUI", SLIT_GUI_HEADING);
-        slit_gui_text(w, L"0.0.1", SLIT_GUI_KEY); slit_gui_break(w);
+        slit_gui_text(w, L"0.0.2", SLIT_GUI_KEY); slit_gui_break(w);
         slit_gui_text(w, L"Equal-height flowing boxes with tab-stop alignment, no CRT, and four system DLLs.", SLIT_GUI_MUTED);
         slit_gui_break(w);
     }
