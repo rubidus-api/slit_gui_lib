@@ -6,6 +6,31 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-14
+
+### Added
+
+- Hover highlight state (`SLIT__ST_HOVER`) with subtle tint, 1 px line border, 2 px bottom accent
+  underline, and scrollbar thumb/arrow hover emphasis tracked via `WM_MOUSEMOVE` +
+  `TrackMouseEvent(TME_LEAVE)` + `WM_MOUSELEAVE` (repainting only on state transitions).
+- Tactile press-and-release mouse state machine (`slit__panel_down`, `slit__panel_move`,
+  `slit__panel_up`, `slit__panel_cancel_press`) with capture, depressed selection fill, accent
+  border, 1 px text offset, release-outside cancellation, and smooth pointer dragging on
+  `SLIT_GUI_B_RANGE` sliders.
+- On-demand `Alt` access keys (`&X` explicit mnemonics on focusable boxes, `&&` escaped literals,
+  plain `SLIT_GUI_B_NONE` `&` preservation, and sequential `1..9`, `0`, `A..Z` auto-assignment)
+  with high-contrast `SLIT__FONT_KEY` badges and `&` mnemonic underlines displayed only while
+  `Alt` is held (`WM_SYSKEYDOWN`/`WM_SYSKEYUP`/`WM_KILLFOCUS`).
+- Horizontal scrollbar support (`slit__hscrollbar`, `SLIT_GUI_NO_WRAP = 32`, natural overflow from
+  wide fixed-width boxes, mutual V+H corner junction, `Shift + mouse wheel`, `WM_MOUSEHWHEEL`,
+  and 2D vertical + horizontal reveal in `slit__panel_reveal`).
+
+### Changed
+
+- Replaced scrollbar text arrow glyphs (`^` / `v`) with DPI-scaled geometric rectangles and
+  stepped-pixel arrow triangles painted via `port->fill`, using zero extra GDI objects or runtime
+  allocations.
+
 ## [0.0.3] - 2026-12-14
 
 ### Changed

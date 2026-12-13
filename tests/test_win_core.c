@@ -42,11 +42,12 @@ static void desc_normalize(void) {
     CHECK(slit__desc_normalize(&in, &out) < 0, "unowned popup without UNOWNED flag rejected");
     in.flags = SLIT__WF_UNOWNED;
     CHECK(slit__desc_normalize(&in, &out) == 0, "unowned popup with UNOWNED flag accepted");
-    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_QUIT_ON_CLOSE, 0, 0, 0, 0, 0, 0, 0 };
-    CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == SLIT__WF_QUIT_ON_CLOSE, "quit-on-close accepted and preserved");
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_QUIT_ON_CLOSE | SLIT__WF_NO_WRAP, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == (SLIT__WF_QUIT_ON_CLOSE | SLIT__WF_NO_WRAP),
+          "quit-on-close and no-wrap accepted and preserved");
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_COMPACT | SLIT__WF_TOUCH, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "compact+touch conflict rejected");
-    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x20u, 0, 0, 0, 0, 0, 0, 0 };
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x40u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "out-of-range win flags rejected");
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x80u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "unknown win flags rejected");
@@ -190,6 +191,9 @@ static void wheel_and_popup_fit(void) {
     CHECK(cw == 56 && ch == 40, "auto-fit popup shrinks to content: %dx%d", cw, ch);
     slit__popup_fit_size(&p, 200, 120, 144, 800, 600, &cw, &ch);
     CHECK(cw == 300 && ch == 180, "explicit DIP popup scales at 144 dpi: %dx%d", cw, ch);
+    p.has_hbar = 1;
+    slit__popup_fit_size(&p, 0, 0, 96, 800, 600, &cw, &ch);
+    CHECK(cw == 56 && ch == 56, "auto-fit popup adds hbar height: %dx%d", cw, ch);
 }
 
 int main(void) {

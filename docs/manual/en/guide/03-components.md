@@ -97,12 +97,24 @@ clickable buttons (`SLIT_GUI_B_PRESS`).
 
 ![Colour swatches demonstrating automatic black and white text contrast](../../../../screenshots/comp-swatches.png)
 
-## Unicode glyphs and keyboard navigation
+## Hover, press feedback, keyboard & `Alt` access keys
 
-By default, indicators use pure 7-bit ASCII (`[x]`, `(*)`, `< >`, `#`, `-`) so tools work safely
-even on stripped WinPE or minimal font setups. Setting `SLIT_GUI_UNICODE_GLYPHS` in
-`slit_gui_desc.flags` selects crisp geometric symbols (`■`, `□`, `◀`, `▶`, `▲`, `▼`) when the
-installed system fonts support them.
+Interactive controls provide immediate tactile feedback under both pointer and keyboard navigation
+with zero dynamic allocation:
+
+- **Pointer hover and press**: moving across any enabled box applies a subtle tint, crisp 1 px
+  frame, and a 2 px bottom accent bar. Pressing the left mouse button captures the pointer, fills
+  with the selection colour and accent ring, and shifts the label downward by 1 px; releasing
+  outside cancels safely, while `RANGE` bars smoothly drag across cells.
+- **Unicode vs ASCII glyphs**: by default, indicators use pure 7-bit ASCII (`[x]`, `(*)`, `< >`, `#`,
+  `-`) so tools work safely even on stripped WinPE or minimal font setups. Setting
+  `SLIT_GUI_UNICODE_GLYPHS` in `slit_gui_desc.flags` selects geometric glyphs (`■`, `□`, `◀`, `▶`).
+- **On-demand `Alt` access keys**: hold `Alt` (outside an active bottom edit box) to reveal
+  high-contrast single-character badges (`SLIT_GUI_KEY` font) on every visible focusable control
+  and underline any explicit `&` mnemonic. Prefix `&` in interactive labels (for example `L"&Apply"`)
+  to claim a custom key; write `&&` for a literal `&`; remaining controls automatically receive
+  sequential `1..9`, `0`, `A..Z` keys. Plain `SLIT_GUI_B_NONE` text never parses `&` so literal text
+  such as `"R&D"` stays untouched.
 
 ![Candidate picker using SLIT_GUI_UNICODE_GLYPHS and compact layout](../../../../screenshots/comp-candidates.png)
 
@@ -110,13 +122,15 @@ Summary of keyboard interaction when no edit session is active:
 
 | Key | Action |
 |---|---|
-| `Tab` / `Shift+Tab` | Move focus to the next / previous enabled control (wrapping) |
-| `Up` / `Down` | Move focus to the previous / next row |
+| `Tab` / `Shift+Tab` | Move focus to the next / previous enabled control (wrapping, scrolling into view in 2D) |
+| `Alt` (hold) | Show access-key badges (`1..9`, `0`, `A..Z`, `&X`) and underline explicit `&` mnemonics |
+| `Alt+<0..9 / A..Z>` | Jump focus directly to the matching control and scroll it into view |
+| `Up` / `Down` | Move focus to the previous / next control |
 | `Left` / `Right` | Adjust `RANGE`, cycle `CHOICE`, or switch `RADIO` / `TAB` |
 | `Space` | Activate `PRESS`, flip `TOGGLE`, cycle `CHOICE`, or select `RADIO`/`TAB` |
 | `Enter` | Open focused `EDIT`, activate focused control, or trigger `DEFAULT` |
 | `F2` | Open the focused `EDIT` box for typing |
-| `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | Scroll the panel by page or jump to top/bottom |
+| `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | Scroll vertically by page or jump to top/bottom |
 | `Esc` | Trigger `CANCEL` button if present, otherwise close the window |
 
 ## Complete component showcase (`WndProc` + `wWinMain`)

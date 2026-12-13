@@ -213,7 +213,14 @@ static void paint(void) {
     CHECK(strstr(rp.log, "fill 0 20 72 22 #96530f\nfill 0 38 72 40 #96530f\nfill 0 22 2 38 #96530f\nfill 70 22 72 38 #96530f\n") != 0, "a 2 px ring of four fills on the focused box");
     CHECK(strstr(rp.log, "\"Cancel\"") == 0, "the 7th line is scrolled out");
     CHECK(strstr(rp.log, "clip none\n") != 0, "clip released");
-    CHECK(strstr(rp.log, "text 184 88 200 104 f0 #221e2c 8 \"^\"") != 0 && strstr(rp.log, "text 184 104 200 120 f0 #221e2c 8 \"v\"") != 0, "arrows centred, at the bottom");
+    CHECK(strstr(rp.log, "text 184 88 200 104 f0 #221e2c 8 \"^\"") == 0 && strstr(rp.log, "text 184 104 200 120 f0 #221e2c 8 \"v\"") == 0,
+          "geometric scrollbar emits no text glyphs");
+    CHECK(strstr(rp.log, "fill 184 0 185 120 #e0d8ec\n") != 0 &&
+          strstr(rp.log, "fill 187 0 197 75 #937fb0\n") != 0 &&
+          strstr(rp.log, "fill 184 88 200 104 #e0d8ec\n") != 0 &&
+          strstr(rp.log, "fill 192 94 193 95 #221e2c\n") != 0 &&
+          strstr(rp.log, "fill 192 113 193 114 #221e2c\n") != 0,
+          "geometric scrollbar track divider, inset thumb, and arrow triangles painted via fill");
     CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\nfill 0 120 200 121 #937fb0\n") != 0 && strstr(rp.log, "\"ready\"") != 0, "the idle edit line shows divider and status");
 
     /* active edit mode highlights the bottom bar, adds the focus ring, and raises the prompt contrast */
@@ -403,4 +410,174 @@ static void audit_l2_panel_full(void) {
     CHECK(slit__panel_click(&q, &P2, rx - 4, ry, &E) && E.value == (-0x7FFFFFFF - 1), "wide range click '[' -> INT_MIN");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); return T_END("test_panel"); }
+static void hover_and_press(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    key(SLIT__K_TAB, 0); /* move focus to radio A (box 4) so box 2 (Mute) is unfocused */
+    int fx = p.content.l + frags[frag_of(2)].r.l + 8;
+    int fy = p.content.t + frags[frag_of(2)].r.t + 8;
+
+    CHECK(slit__panel_hover(&p, fx, fy) == 1 && p.hover == 2, "hover Mute");
+    CHECK(slit__panel_hover(&p, fx + 2, fy) == 0, "same box hover returns 0 (no redundant repaint)");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "fill 0 20 72 40 #eeeaf4\n") != 0 &&
+          strstr(rp.log, "fill 0 20 72 21 #937fb0\n") != 0 &&
+          strstr(rp.log, "fill 0 38 72 40 #584576\n") != 0,
+          "hovered box shows BG2 fill, 1px line frame, and 2px accent underline");
+
+    /* Down enters pressed state visually without firing event yet */
+    CHECK(slit__panel_down(&p, &P, fx, fy, &E) == 1 && E.kind == 0 && p.pressed == 2 && p.press_inside == 1 && p.focus == 2,
+          "down sets pressed state without firing toggle");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "fill 0 20 72 40 #d0c5e0\n") != 0 &&
+          strstr(rp.log, "text 4 21 68 41 f0 #221e2c 0 \"[ ] Mute\"") != 0 &&
+          strstr(rp.log, "fill 0 20 72 22 #584576\n") != 0,
+          "pressed box paints SELECT fill, +1px text shift, and ACCENT ring");
+
+    /* Dragging outside hides press highlight and release cancels activation */
+    CHECK(slit__panel_move(&p, &P, 10, 5, &E) == 1 && p.press_inside == 0, "drag onto heading clears press_inside");
+    CHECK(slit__panel_up(&p, &P, 10, 5, &E) == 1 && E.kind == 0 && bx[2].value == 0 && p.pressed < 0,
+          "release outside cancels click without event");
+
+    /* Down + drag out + drag back + Up inside activates */
+    CHECK(slit__panel_down(&p, &P, fx, fy, &E) == 1 && slit__panel_move(&p, &P, 10, 5, &E) == 1 && !p.press_inside, "drag off");
+    CHECK(slit__panel_move(&p, &P, fx, fy, &E) == 1 && p.press_inside == 1, "drag back inside restores press_inside");
+    CHECK(slit__panel_up(&p, &P, fx, fy, &E) == 1 && ev(SLIT__B_TOGGLE, 1, 1) && bx[2].value == 1,
+          "release inside toggles: " SHOWE);
+
+    /* Down + cancel_press (capture lost) cancels without firing */
+    CHECK(slit__panel_down(&p, &P, fx, fy, &E) == 1 && slit__panel_cancel_press(&p) == 1 && p.pressed < 0 && bx[2].value == 1,
+          "cancel_press cancels cleanly");
+
+    /* Scrollbar hover & leave */
+    CHECK(slit__panel_hover(&p, p.sb.thumb.l + 2, p.sb.thumb.t + 2) == 1 && p.hover_sb == SLIT__HIT_THUMB, "hover vthumb");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "fill 187 0 197 75 #584576\n") != 0, "hovered vthumb uses ACCENT colour");
+    CHECK(slit__panel_hover_leave(&p) == 1 && p.hover < 0 && p.hover_sb == SLIT__HIT_NONE, "hover_leave clears all");
+
+    /* RANGE smooth drag across cells */
+    slit__frag *rf = &frags[frag_of(9)];
+    int rx0 = p.content.l + rf->r.l + p.m.pad + 8;
+    int ry0 = p.content.t + rf->r.t - p.top * p.m.line_h + 8;
+    CHECK(slit__panel_down(&p, &P, rx0 + 12, ry0, &E) == 1 && p.drag == 3 && ev(SLIT__B_RANGE, 5, 20), "range down cell 1 -> 20");
+    CHECK(slit__panel_move(&p, &P, rx0 + 60, ry0, &E) == 1 && ev(SLIT__B_RANGE, 5, 80), "range move cell 7 -> 80");
+    CHECK(slit__panel_up(&p, &P, rx0 + 60, ry0, &E) == 1 && E.kind == 0 && p.drag == 0 && bx[9].value == 80, "range up ends drag");
+}
+
+static void access_keys(void) {
+    rec_port rp2; slit__port P2 = rec_port_make(&rp2, 8, 20);
+    slit__box b2[16]; slit__item it2[16]; wchar_t lbl2[512]; slit__frag fr2[64];
+    static wchar_t eb[16] = L"a";
+    memset(b2, 0, sizeof b2);
+    int n2 = 0;
+    #define ADDK(beh, id_, txt_) do { const wchar_t *t_ = (txt_); b2[n2].kind = SLIT__BOX; b2[n2].behaviour = (beh); b2[n2].id = (id_); b2[n2].text = t_; while (t_ && t_[b2[n2].len]) b2[n2].len++; n2++; } while (0)
+    #define BRKK() do { b2[n2++].kind = SLIT__BREAK; } while (0)
+    ADDK(SLIT__B_NONE, 0, L"R&D keeps its ampersand."); BRKK();           /* idx 0: plain text, never parses & */
+    ADDK(SLIT__B_TOGGLE, 1, L"&Mute"); BRKK();                              /* idx 2: explicit 'M' */
+    ADDK(SLIT__B_PRESS, 2, L"Detach && Close"); BRKK();                     /* idx 4: escaped && -> auto '1' */
+    ADDK(SLIT__B_PRESS, 3, L"&More"); b2[n2 - 1].flags = SLIT__BF_DEFAULT; BRKK(); /* idx 6: 'M' taken -> auto '2' */
+    ADDK(SLIT__B_PRESS, 4, L"&Apply"); BRKK();                              /* idx 8: explicit 'A' */
+    ADDK(SLIT__B_EDIT, 5, 0); b2[n2 - 1].buf = eb; b2[n2 - 1].cap = 16; BRKK(); /* idx 10: auto '3' */
+    #undef ADDK
+    #undef BRKK
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = b2; q.n = n2; q.items = it2; q.labels = lbl2; q.label_cap = 512;
+    q.frags = fr2; q.frag_cap = 64; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 12, 0 };
+    q.bar_w = 16; q.arrow_h = 16; q.min_thumb = 8; q.ring = 2; q.edit_lines = 1; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 320, 180 }) == 0, "access_keys layout");
+
+    CHECK(it2[0].key == 0 && it2[0].key_explicit == 0, "plain text preserves R&D without mnemonic");
+    CHECK(it2[2].key == 'M' && it2[2].key_explicit == 1, "explicit &Mute claims M");
+    CHECK(it2[4].key == '1' && it2[4].key_explicit == 2, "escaped && gets auto '1' and key_explicit=2");
+    CHECK(it2[6].key == '2' && it2[6].key_explicit == 2, "duplicate &More falls back to auto '2'");
+    CHECK(it2[8].key == 'A' && it2[8].key_explicit == 1, "explicit &Apply claims A");
+    CHECK(it2[10].key == '3' && it2[10].key_explicit == 0, "EDIT gets auto '3'");
+
+    /* Normal paint hides prefixes & does not paint keycaps */
+    rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, "f0 #221e2c 0 \"R&D keeps its ampersand.\"") != 0, "plain text passes DT_NOPREFIX (0)");
+    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"[ ] &Mute\"") != 0, "explicit &Mute passes HIDEPREFIX (1) when Alt is up");
+    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"Detach && Close\"") != 0, "escaped && passes HIDEPREFIX (1)");
+    CHECK(strstr(rp2.log, " f2 ") == 0, "no SLIT__FONT_KEY badges painted when Alt is up");
+
+    /* Alt held shows underlines + keycap badges */
+    CHECK(slit__panel_alt(&q, 1) == 1 && slit__panel_alt(&q, 1) == 0 && q.show_keys == 1, "Alt held toggles show_keys once");
+    rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, "f0 #221e2c 2 \"[ ] &Mute\"") != 0, "explicit &Mute switches to SHOWPREFIX (2) when Alt is down");
+    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"Detach && Close\"") != 0, "escaped && stays HIDEPREFIX (1) when Alt is down");
+    CHECK(strstr(rp2.log, "f2 #ffffff 8 \"M\"") != 0 && strstr(rp2.log, "f2 #ffffff 8 \"1\"") != 0 &&
+          strstr(rp2.log, "f2 #ffffff 8 \"2\"") != 0 && strstr(rp2.log, "f2 #ffffff 8 \"A\"") != 0,
+          "keycap badges painted with SLIT__FONT_KEY on focusable items");
+
+    /* Alt+<key> activates focus move + hides hints */
+    CHECK(slit__panel_key(&q, &P2, 'a', SLIT__M_ALT, &E) == 1 && q.focus == 8 && q.show_keys == 0 && E.kind == 0,
+          "Alt+A focuses &Apply and clears hints");
+    CHECK(slit__panel_key(&q, &P2, '1', SLIT__M_ALT, &E) == 1 && q.focus == 4, "Alt+1 focuses Detach && Close");
+    CHECK(slit__panel_key(&q, &P2, 'Z', SLIT__M_ALT, &E) == 0, "unused Alt+Z passes through");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_DOWN, SLIT__M_ALT, &E) == 0, "Alt+Down passes through");
+
+    /* No badges shown while edit area is open */
+    CHECK(slit__panel_edit_open(&q, &P2, 10) == 1 && slit__panel_alt(&q, 1) == 0 && q.show_keys == 0,
+          "Alt ignored while editing text");
+}
+
+static void hscroll_and_both_bars(void) {
+    /* 1. Wide fixed box triggers H scrollbar naturally (no_wrap=0) */
+    rec_port rp2; slit__port P2 = rec_port_make(&rp2, 8, 20);
+    slit__box b2[12]; slit__item it2[12]; wchar_t lbl2[512]; slit__frag fr2[32];
+    memset(b2, 0, sizeof b2);
+    b2[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"WideFixed", .len = 9, .width = 240 };
+    b2[1] = (slit__box){ .kind = SLIT__BREAK };
+    b2[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Row2", .len = 4, .width = 60 };
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = b2; q.n = 3; q.items = it2; q.labels = lbl2; q.label_cap = 512;
+    q.frags = fr2; q.frag_cap = 32; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 8, 0 };
+    q.bar_w = 16; q.arrow_h = 16; q.min_thumb = 12; q.ring = 2; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 200, 80 }) == 0, "wide fixed layout");
+    CHECK(!q.has_bar && q.has_hbar && q.content_w == 240 && q.view_w == 200 && q.scroll_x == 0,
+          "H bar only: has_bar=%d has_hbar=%d cw=%d vw=%d", q.has_bar, q.has_hbar, q.content_w, q.view_w);
+    CHECK(slit__panel_click(&q, &P2, q.hsb.right.l + 2, q.hsb.right.t + 2, &E) == 1 && q.scroll_x == 16,
+          "H right arrow steps scroll_x to 16: %d", q.scroll_x);
+    CHECK(slit__panel_hwheel(&q, 2) == 1 && q.scroll_x == 40, "hwheel maxes scroll_x at 240-200=40: %d", q.scroll_x);
+    rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, "text -36 0 196 20 ") != 0 && strstr(rp2.log, "fill 0 64 200 65 #e0d8ec\n") != 0,
+          "scrolled content shifted by -40px and geometric H scrollbar divider drawn");
+    CHECK(slit__panel_down(&q, &P2, q.hsb.thumb.l + 2, q.hsb.thumb.t + 2, &E) == 1 && q.drag == 2, "H thumb drag start");
+    CHECK(slit__panel_move(&q, &P2, 0, q.hsb.thumb.t + 2, &E) == 1 && q.scroll_x == 0, "H thumb drag back to 0");
+    CHECK(slit__panel_up(&q, &P2, 0, q.hsb.thumb.t + 2, &E) == 1 && q.drag == 0, "H thumb drag end");
+
+    /* 2. no_wrap=1 with both V and H scrollbars, corner junction fill, and 2D Tab reveal */
+    slit__box b3[20]; slit__item it3[20]; wchar_t lbl3[512]; slit__frag fr3[32];
+    memset(b3, 0, sizeof b3);
+    int k = 0;
+    for (int row = 0; row < 5; row++) {
+        b3[k++] = (slit__box){ .id = 10 + row, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Left", .len = 4, .width = 120 };
+        b3[k++] = (slit__box){ .id = 20 + row, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"RightCol", .len = 8, .width = 160 };
+        b3[k++] = (slit__box){ .kind = SLIT__BREAK };
+    }
+    memset(&q, 0, sizeof q);
+    q.box = b3; q.n = k; q.items = it3; q.labels = lbl3; q.label_cap = 512;
+    q.frags = fr3; q.frag_cap = 32; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 8, 0 };
+    q.bar_w = 16; q.arrow_h = 16; q.min_thumb = 12; q.ring = 2; q.no_wrap = 1; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 200, 100 }) == 0, "both bars layout");
+    CHECK(q.has_bar && q.has_hbar && q.view_w == 184 && q.visible == 4 && q.content_w == 284,
+          "both V and H bars: vw=%d vis=%d cw=%d", q.view_w, q.visible, q.content_w);
+    CHECK(q.sb.bar.b == 84 && q.hsb.bar.r == 184, "bars stop cleanly at 16x16 corner junction");
+    /* Click in the corner square triggers nothing */
+    CHECK(slit__panel_down(&q, &P2, 190, 90, &E) == 0 && q.drag == 0 && q.focus == 0, "corner square ignores clicks");
+
+    rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, "fill 184 84 200 100 #eeeaf4\n") != 0, "corner square filled with BG2");
+
+    /* Shift+Tab wraps to last item (row 4, RightCol x=124..284, line 4) -> reveals both V and H */
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_TAB, SLIT__M_SHIFT, &E) == 1 && q.focus == 13, "Shift+Tab to last RightCol");
+    CHECK(q.top == 1 && q.scroll_x == 100, "2D reveal sets top=1 and scroll_x=100: top=%d sx=%d", q.top, q.scroll_x);
+    /* Tab wraps back to row 0 Left (x=0..120, line 0) -> reveals top=0, scroll_x=0 */
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_TAB, 0, &E) == 1 && q.focus == 0, "Tab wraps to row 0 Left");
+    CHECK(q.top == 0 && q.scroll_x == 0, "2D reveal returns to top=0 and scroll_x=0: top=%d sx=%d", q.top, q.scroll_x);
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); return T_END("test_panel"); }

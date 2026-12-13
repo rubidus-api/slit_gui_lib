@@ -114,7 +114,8 @@ enum {
     SLIT_GUI_UNOWNED        = 2,
     SLIT_GUI_COMPACT        = 4,
     SLIT_GUI_TOUCH          = 8,
-    SLIT_GUI_QUIT_ON_CLOSE  = 16
+    SLIT_GUI_QUIT_ON_CLOSE  = 16,
+    SLIT_GUI_NO_WRAP        = 32
 };
 
 typedef struct slit_gui_desc {

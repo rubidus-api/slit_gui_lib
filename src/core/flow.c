@@ -64,8 +64,8 @@ static int cut(flow *s, const slit__item *it, int start, int avail, int line_emp
     return (is_high(it->text[start]) && len > 1) ? 2 : 1;   /* nothing fits: one character anyway */
 }
 
-int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
-               slit__frag *frags, int cap, int *lines) {
+int slit__flow_ex(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
+                  int no_wrap, slit__frag *frags, int cap, int *lines) {
     flow s = { p, m, frags, cap, 0, 0, 0, 0, 0 };
     int any = 0;
     for (int i = 0; i < n; i++) {
@@ -77,9 +77,13 @@ int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flo
         }
         int raw = a->width > 0 ? a->width : text_w(&s, a, 0, a->len);
         int w = raw;
-        if (a->width <= 0 && m->cell > 0 && raw <= m->width) {
+        if (a->width <= 0 && m->cell > 0 && (no_wrap || raw <= m->width)) {
             w = slit__align_up(raw, m->cell);
-            if (w > m->width) w = m->width;
+            if (!no_wrap && w > m->width) w = m->width;
+        }
+        if (no_wrap) {
+            if (!put(&s, i, 0, a->len, w)) return -1;
+            any = 1; continue;
         }
         int room = m->width - next_x(&s);
         if (w <= room || (s.n == s.first && a->width > 0)) {         /* fits (a fixed box is never cut) */
@@ -104,6 +108,11 @@ int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flo
     else if (!any) s.line = 0;
     *lines = s.line;
     return s.n;
+}
+
+int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
+               slit__frag *frags, int cap, int *lines) {
+    return slit__flow_ex(p, it, n, m, 0, frags, cap, lines);
 }
 
 int slit__scroll_clamp(int top, int lines, int visible) {
@@ -136,6 +145,33 @@ int slit__scrollbar_hit(const slit__scrollbar *sb, int x, int y) {
     if (slit__rect_has(sb->down, x, y)) return SLIT__HIT_DOWN;
     if (slit__rect_has(sb->thumb, x, y)) return SLIT__HIT_THUMB;
     if (slit__rect_has(sb->track, x, y)) return y < sb->thumb.t ? SLIT__HIT_PAGE_UP : SLIT__HIT_PAGE_DOWN;
+    return SLIT__HIT_NONE;
+}
+
+int slit__hscrollbar_layout(slit__rect v, int bar_h, int arrow_w, int min_thumb,
+                             int content_w, int view_w, int scroll_x, slit__hscrollbar *sb) {
+    if (content_w <= view_w || view_w <= 0) return 0;
+    sb->bar = (slit__rect){ v.l, v.b - bar_h, v.r, v.b };
+    sb->right = (slit__rect){ v.r - arrow_w, v.b - bar_h, v.r, v.b };
+    sb->left = (slit__rect){ v.r - 2 * arrow_w, v.b - bar_h, v.r - arrow_w, v.b };
+    sb->track = (slit__rect){ v.l, v.b - bar_h, v.r - 2 * arrow_w, v.b };
+    int tw = sb->track.r - sb->track.l;
+    if (tw < 0) tw = 0;
+    int w = (int)slit__scale_u32((unsigned)view_w, (unsigned)tw, (unsigned)content_w, 0);
+    if (w < min_thumb) w = min_thumb;
+    if (w > tw) w = tw;
+    scroll_x = slit__scroll_clamp(scroll_x, content_w, view_w);
+    unsigned max_x = (unsigned)(content_w - view_w);
+    int x = sb->track.l + (int)slit__scale_u32((unsigned)scroll_x, (unsigned)(tw - w), max_x, 0);
+    sb->thumb = (slit__rect){ x, sb->track.t, x + w, sb->track.b };
+    return 1;
+}
+
+int slit__hscrollbar_hit(const slit__hscrollbar *sb, int x, int y) {
+    if (slit__rect_has(sb->left, x, y)) return SLIT__HIT_UP;
+    if (slit__rect_has(sb->right, x, y)) return SLIT__HIT_DOWN;
+    if (slit__rect_has(sb->thumb, x, y)) return SLIT__HIT_THUMB;
+    if (slit__rect_has(sb->track, x, y)) return x < sb->thumb.l ? SLIT__HIT_PAGE_UP : SLIT__HIT_PAGE_DOWN;
     return SLIT__HIT_NONE;
 }
 

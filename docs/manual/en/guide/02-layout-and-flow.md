@@ -45,12 +45,23 @@ Two tools cover structured rows and toolbars:
 
 ![Fixed-width service table showing ellipsis, swatch pills, and action buttons](../../../../screenshots/comp-table.png)
 
-## Whole-line scrolling and scrollbar
+## Whole-line vertical and horizontal scrollbars
 
-When the described lines exceed the visible viewport height, a vertical scrollbar appears on the
-right (`16 DIPs` wide in compact mode, `32 DIPs` in touch mode) with up/down arrow buttons and a
-draggable thumb. Scrolling always moves by whole lines so partial rows never clip awkwardly at the
-top or bottom edge. Keyboard focus navigation automatically scrolls the newly focused box into view.
+Scrollbars are rendered geometrically from crisp rectangles and DPI-scaled arrow triangles with
+hover and active highlights (never relying on text glyphs):
+
+- **Vertical scrollbar**: appears on the right (`16 DIPs` wide in compact mode, `32 DIPs` in touch
+  mode) whenever described lines exceed the visible viewport height. Vertical scrolling always
+  moves by whole lines (`mouse wheel`, arrows, page clicks, draggable thumb) so partial rows never
+  clip at the top or bottom edge.
+- **Horizontal scrollbar (`SLIT_GUI_NO_WRAP`)**: appears along the bottom whenever content width
+  exceeds the viewport width — either naturally from a wide fixed-width column (`box.width`) or by
+  passing `SLIT_GUI_NO_WRAP` in `slit_gui_desc.flags` to keep long rows unwrapped. Supports arrow
+  buttons, track page clicks, thumb drag, horizontal touchpad tilt/wheel (`WM_MOUSEHWHEEL`), and
+  `Shift + mouse wheel`. When both scrollbars appear, they meet cleanly at a bottom-right corner
+  junction.
+- **2D focus reveal**: moving focus with `Tab`, `Shift+Tab`, arrow keys, or `Alt+<key>`
+  automatically scrolls the target box into view both vertically and horizontally.
 
 ![Sixty rows with slit_gui_fill right-aligning switches and whole-line scrolling](../../../../screenshots/comp-scroll.png)
 
@@ -168,5 +179,60 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         DispatchMessageW(&msg);
     }
     return (int)msg.wParam;
+}
+```
+
+## Wide grids with `SLIT_GUI_NO_WRAP` and horizontal scrolling
+
+When a table or toolbar has many columns, pass `SLIT_GUI_NO_WRAP` in `slit_gui_desc.flags` to keep
+each row on a single unwrapped line and enable two-axis scrolling alongside `Alt` access keys:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    int selected;
+} wide_grid_state;
+
+static void describe(slit_gui_win *w, void *u) {
+    wide_grid_state *st = u;
+    slit_gui_text(w, L"Wide Matrix (SLIT_GUI_NO_WRAP)", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    for (int r = 0; r < 14; r++) {
+        for (int c = 0; c < 6; c++) {
+            wchar_t lbl[16] = L"Cell R0C0";
+            lbl[6] = (wchar_t)(L'0' + (r % 10));
+            lbl[8] = (wchar_t)(L'0' + c);
+            int id = 100 + r * 10 + c;
+            slit_gui_put(w, &(slit_gui_box){
+                .id = id, .text = lbl, .len = -1, .behaviour = SLIT_GUI_B_PRESS,
+                .flags = (st->selected == id) ? SLIT_GUI_DEFAULT : 0u, .width = 108
+            });
+        }
+        slit_gui_break(w);
+    }
+    slit_gui_button(w, 1, L"&Reset", 0);
+    slit_gui_button(w, 2, L"&Close", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    wide_grid_state *st = u;
+    if (e->id == 2) { slit_gui_close(w); return false; }
+    st->selected = (e->id == 1) ? 0 : e->id;
+    return true;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    wide_grid_state st = { 0 };
+    slit_gui_win *w = NULL;
+    slit_gui_desc d = {
+        .kind = SLIT_GUI_PANEL, .title = L"SlitGUI Wide Grid",
+        .describe = describe, .on_event = on_event, .user = &st,
+        .flags = SLIT_GUI_COMPACT | SLIT_GUI_QUIT_ON_CLOSE | SLIT_GUI_NO_WRAP,
+        .width_dip = 320, .height_dip = 200, .max_boxes = 256,
+    };
+    if (slit_gui_create(&d, &w) != SLIT_GUI_OK) return 1;
+    return slit_gui_run();
 }
 ```

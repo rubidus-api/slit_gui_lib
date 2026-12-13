@@ -143,6 +143,7 @@ void slit__popup_fit_size(const slit__panel *p, int width_dip, int height_dip, i
     if (height_dip <= 0 && p) {
         int lines = p->lines > 0 ? p->lines : 1;
         ch = lines * p->m.line_h + (p->edit_area.b - p->edit_area.t);
+        if (p->has_hbar) ch += p->bar_w;
         if (ch < p->m.line_h) ch = p->m.line_h;
         if (work_h > 0 && ch > work_h) ch = work_h;
     }

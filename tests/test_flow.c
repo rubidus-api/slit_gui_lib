@@ -8,8 +8,8 @@
 #include <string.h>
 
 static rec_port rp; static slit__port P;
-static slit__item B(const wchar_t *s) { int n = 0; while (s[n]) n++; return (slit__item){ s, n, 0, SLIT__BOX, 0 }; }
-static const slit__item BRK = { 0, 0, 0, SLIT__BREAK, 0 }, FIL = { 0, 0, 0, SLIT__FILL, 0 };
+static slit__item B(const wchar_t *s) { int n = 0; while (s[n]) n++; return (slit__item){ .text = s, .len = n, .kind = SLIT__BOX }; }
+static const slit__item BRK = { .kind = SLIT__BREAK }, FIL = { .kind = SLIT__FILL };
 static slit__frag F[64]; static int L;
 static int run(const slit__item *it, int n, int width) {
     slit__flow_metrics m = { width, 20, 4, 4, 0, 0 };
@@ -166,8 +166,34 @@ static void audit_l2_flow(void) {
     CHECK(sb.thumb.t == sb.track.t && sb.thumb.b == sb.track.t, "clamped track height yields empty thumb without negative span");
 }
 
+static void no_wrap_and_hbar(void) {
+    slit__flow_metrics m = { 80, 20, 4, 4, 12, 0 };
+    slit__item it[] = { B(L"alpha"), B(L"beta"), FIL, B(L"gamma"), BRK, B(L"longwordoutsideview") };
+    int n = slit__flow_ex(&P, it, 6, &m, 1, F, 64, &L);
+    CHECK(n == 5 && L == 2, "no_wrap preserves explicit lines: n %d lines %d", n, L);
+    CHECK(F[0].line == 0 && F[1].line == 0 && F[3].line == 0 && F[3].r.r > 80, "line 0 stays unwrapped: right %d", F[3].r.r);
+    CHECK(F[2].r.l == F[2].r.r, "fill collapses to zero on overflowing line: %d..%d", F[2].r.l, F[2].r.r);
+    CHECK(F[4].line == 1 && F[4].r.l == 0 && F[4].r.r > 120, "line 1 single wide box unwrapped: %d", F[4].r.r);
+
+    slit__hscrollbar hb;
+    CHECK(slit__hscrollbar_layout((slit__rect){ 0, 0, 200, 100 }, 16, 16, 12, 200, 200, 0, &hb) == 0, "no hbar when it fits");
+    CHECK(slit__hscrollbar_layout((slit__rect){ 0, 0, 200, 100 }, 16, 16, 12, 400, 200, 0, &hb) == 1, "hbar on overflow");
+    CHECK(hb.bar.t == 84 && hb.bar.b == 100 && hb.bar.l == 0 && hb.bar.r == 200, "hbar at bottom");
+    CHECK(hb.right.l == 184 && hb.right.r == 200 && hb.left.l == 168 && hb.left.r == 184, "left/right arrows at right end");
+    CHECK(hb.track.l == 0 && hb.track.r == 168 && hb.thumb.l == 0 && hb.thumb.r == 84, "track and 50%% thumb");
+    slit__hscrollbar_layout((slit__rect){ 0, 0, 200, 100 }, 16, 16, 12, 400, 200, 200, &hb);
+    CHECK(hb.thumb.r == 168 && hb.thumb.l == 84, "at max scroll thumb meets left arrow");
+    CHECK(slit__hscrollbar_hit(&hb, 175, 92) == SLIT__HIT_UP && slit__hscrollbar_hit(&hb, 190, 92) == SLIT__HIT_DOWN, "hbar arrow hits");
+    CHECK(slit__hscrollbar_hit(&hb, 100, 92) == SLIT__HIT_THUMB && slit__hscrollbar_hit(&hb, 10, 92) == SLIT__HIT_PAGE_UP, "hbar thumb & page-left");
+    CHECK(slit__hscrollbar_hit(&hb, 100, 10) == SLIT__HIT_NONE, "outside hbar");
+    slit__hscrollbar_layout((slit__rect){ 0, 0, 200, 100 }, 16, 16, 12, 400, 200, 0, &hb);
+    CHECK(slit__hscrollbar_hit(&hb, 140, 92) == SLIT__HIT_PAGE_DOWN, "hbar page-right");
+    CHECK(slit__hscrollbar_layout((slit__rect){ 0, 0, 200, 100 }, 16, 16, 12, 100000000, 50, 50000000, &hb) == 1 &&
+          hb.thumb.r - hb.thumb.l == 12 && hb.thumb.r <= hb.track.r, "huge content_w keeps min_thumb inside track");
+}
+
 int main(void) {
     P = rec_port_make(&rp, 8, 16);
-    wraps(); breaks(); fills(); fixed_width(); long_text(); capacity(); scrolling(); hits(); grid_tabs(); audit_l2_flow();
+    wraps(); breaks(); fills(); fixed_width(); long_text(); capacity(); scrolling(); hits(); grid_tabs(); audit_l2_flow(); no_wrap_and_hbar();
     return T_END("test_flow");
 }

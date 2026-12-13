@@ -1,8 +1,8 @@
-**한국어** | [English](README.md) — **Slit GUI Library v0.0.3** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.3/slit_gui-0.0.3-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.3/slit-gui-manual-0.0.3-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.3/slit-gui-manual-0.0.3-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
+**한국어** | [English](README.md) — **Slit GUI Library v0.0.4** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.4/slit_gui-0.0.4-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.4/slit-gui-manual-0.0.4-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.4/slit-gui-manual-0.0.4-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
 
 # Slit GUI Library
 
-C23으로 쓴, Windows용 아주 작고 단순한 GUI 라이브러리입니다. 바탕은 단 하나, 텍스트 조각(text span)입니다. 판은 **0.0.3**입니다.
+C23으로 쓴, Windows용 아주 작고 단순한 GUI 라이브러리입니다. 바탕은 단 하나, 텍스트 조각(text span)입니다. 판은 **0.0.4**입니다.
 
 ![Slit GUI Library 코어 컨트롤](screenshots/comp-controls.png)
 
@@ -58,7 +58,7 @@ DOS 시절을 떠올려 보면 8MHz 남짓한 8비트 컴퓨터로도 매우 전
 겸한 CRT 없는 예제 14종이 있습니다. 구성요소별 상세 스크린샷, 완전한 `WndProc` + `wWinMain`/무 CRT `start`
 전체 소스 예제, API 문서는 [`docs/manual/`](docs/manual/ko/README.md), 온라인
 [rubidus-api.github.io/slit_gui_lib/ko/manual/](https://rubidus-api.github.io/slit_gui_lib/ko/manual/),
-[PDF 매뉴얼](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.3-ko.pdf)에서
+[PDF 매뉴얼](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.4-ko.pdf)에서
 볼 수 있습니다. 목록, 메뉴, 값, 대화상자, 고르개, 그림은 나중에 모듈로 들어옵니다.
 
 ## 빌드와 시험

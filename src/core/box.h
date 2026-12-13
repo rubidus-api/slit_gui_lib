@@ -45,8 +45,8 @@ int slit__box_label(const slit__box *b, int unicode, wchar_t *out, int cap);
 /* Overflow-safe 0..10 gauge cells for a RANGE value within lo..hi (no 64-bit divide). */
 int slit__range_full(int val, int lo, int hi);
 
-/* Focus, pressed: the state's look. has_fill 0 means the panel's background shows. */
-enum { SLIT__ST_FOCUS = 1, SLIT__ST_PRESSED = 2 };
+/* Focus, pressed, hover: the state's look. has_fill 0 means the panel's background shows. */
+enum { SLIT__ST_FOCUS = 1, SLIT__ST_PRESSED = 2, SLIT__ST_HOVER = 4 };
 typedef struct { int has_fill; unsigned fill, fg; int font; } slit__paint;
 slit__paint slit__box_paint(const slit__box *b, unsigned state, const slit__look *k);
 

@@ -71,6 +71,19 @@ static void paints(void) {
     b = mk(SLIT__B_PICK, L"Tab"); b.form = SLIT__PICK_TAB; b.value = 1; p = slit__box_paint(&b, 0, L);
     CHECK(p.fill == L->c[SLIT__C_SELECT] && p.font == SLIT__FONT_BOLD, "chosen tab: select, bold");
     b = mk(SLIT__B_EDIT, 0); CHECK(slit__box_paint(&b, 0, L).fill == L->c[SLIT__C_BG2], "edit: bg2 field");
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fill == L->c[SLIT__C_BG3], "hover edit: bg3 field");
+    b = mk(SLIT__B_TOGGLE, L"Mute");
+    p = slit__box_paint(&b, SLIT__ST_HOVER, L);
+    CHECK(p.has_fill && p.fill == L->c[SLIT__C_BG2] && p.fg == L->c[SLIT__C_FG], "hover toggle: bg2 tint");
+    b = mk(SLIT__B_PRESS, L"Run");
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fill == L->c[SLIT__C_SELECT], "hover press: select");
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER | SLIT__ST_PRESSED, L).fill == L->c[SLIT__C_SELECT], "pressed wins over hover");
+    b.flags = SLIT__BF_DEFAULT;
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fill == L->c[SLIT__C_ACCENT], "hover default keeps accent");
+    b.flags = SLIT__BF_DISABLED;
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fg == L->c[SLIT__C_LINE], "disabled ignores hover");
+    b = mk(SLIT__B_NONE, L"s"); b.flags = SLIT__BF_RGB; b.rgb = 0x202020;
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fill == 0x202020, "swatch ignores hover");
 }
 
 static void contrast(void) {
@@ -82,6 +95,8 @@ static void contrast(void) {
             CHECK(slit__contrast100(c[SLIT__C_FG], c[text_on[k]]) >= 450, "%s fg on role %d: %d", i ? "dark" : "light", text_on[k], slit__contrast100(c[SLIT__C_FG], c[text_on[k]]));
         CHECK(slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG2]) >= 450, "%s muted text", i ? "dark" : "light");
         CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 450, "%s accent pair", i ? "dark" : "light");
+        CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]) >= 450, "%s key badge on ring: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]));
+        CHECK(slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]) >= 300, "%s hover thumb on track: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]));
         CHECK(slit__contrast100(c[SLIT__C_DANGER], c[SLIT__C_BG]) >= 450, "%s danger text", i ? "dark" : "light");
         CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]) >= 300, "%s ring cue: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]));
         CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]) >= 300, "%s ring cue on active edit bar: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]));

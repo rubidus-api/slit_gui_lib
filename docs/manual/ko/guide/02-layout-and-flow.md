@@ -40,11 +40,20 @@ slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); s
 
 ![고정 너비 열, 말줄임표, 상태 배지, 동작 버튼이 포함된 서비스 표](../../../../screenshots/comp-table.png)
 
-## 줄 단위 스크롤과 스크롤 막대
+## 수직·수평 줄 스크롤과 기하학 스크롤 막대
 
-전체 줄 수가 보이는 영역보다 많아지면 오른쪽에 수직 스크롤 막대(컴팩트 16 DIP, 터치 32 DIP)가
-생깁니다. 스크롤은 항상 한 줄 단위로 움직여 행이 반쯤 잘려 보이지 않으며, 키보드로 포커스를 이동하면
-해당 상자가 화면 안으로 자동 스크롤됩니다.
+스크롤 막대는 텍스트 글자 대신 정밀한 사각형 트랙, 안쪽 막대 썸, DPI에 맞춰 그려지는 삼각형 화살표
+버튼(호버 및 클릭 강조 포함)으로 렌더링됩니다:
+
+- **수직 스크롤 막대**: 전체 줄 수가 보이는 영역보다 많아지면 오른쪽에 나타납니다(컴팩트 `16 DIP`,
+  터치 `32 DIP`). 스크롤은 항상 한 줄 단위로 움직여 행이 반쯤 잘리지 않으며 휠, 화살표 버튼,
+  트랙 페이지 클릭, 썸 드래그를 모두 지원합니다.
+- **수평 스크롤 막대 (`SLIT_GUI_NO_WRAP`)**: 고정 너비 열(`box.width`)이 창 폭을 넘거나
+  `slit_gui_desc.flags`에 `SLIT_GUI_NO_WRAP`을 주어 줄바꿈을 끌 때 아래쪽에 수평 스크롤 막대가
+  나타납니다. 좌우 화살표, 트랙 클릭, 썸 드래그, 수평 휠(`WM_MOUSEHWHEEL`), `Shift + 휠`로
+  스크롤할 수 있으며 두 막대가 동시에 보일 때는 오른쪽 아래 모서리를 깔끔하게 맞춥니다.
+- **2차원 포커스 자동 노출**: `Tab` / `Shift+Tab`, 방향키, `Alt+<키>`로 포커스를 옮기면 대상
+  컨트롤이 수직·수평 모두 화면 안에 들어오도록 자동으로 스크롤됩니다.
 
 ![slit_gui_fill로 오른쪽 끝에 스위치를 맞춘 60행 목록과 줄 스크롤](../../../../screenshots/comp-scroll.png)
 
@@ -159,5 +168,60 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         DispatchMessageW(&msg);
     }
     return (int)msg.wParam;
+}
+```
+
+## `SLIT_GUI_NO_WRAP` 넓은 격자와 가로 스크롤 예제
+
+열이 많은 표나 도구 모음을 줄바꿈 없이 한 줄씩 유지하려면 `slit_gui_desc.flags`에
+`SLIT_GUI_NO_WRAP`을 지정합니다. `Alt` 액세스 키와 결합한 완전한 단일 C23 예제입니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    int selected;
+} wide_grid_state;
+
+static void describe(slit_gui_win *w, void *u) {
+    wide_grid_state *st = u;
+    slit_gui_text(w, L"넓은 격자 (SLIT_GUI_NO_WRAP)", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    for (int r = 0; r < 14; r++) {
+        for (int c = 0; c < 6; c++) {
+            wchar_t lbl[16] = L"셀 R0C0";
+            lbl[3] = (wchar_t)(L'0' + (r % 10));
+            lbl[5] = (wchar_t)(L'0' + c);
+            int id = 100 + r * 10 + c;
+            slit_gui_put(w, &(slit_gui_box){
+                .id = id, .text = lbl, .len = -1, .behaviour = SLIT_GUI_B_PRESS,
+                .flags = (st->selected == id) ? SLIT_GUI_DEFAULT : 0u, .width = 108
+            });
+        }
+        slit_gui_break(w);
+    }
+    slit_gui_button(w, 1, L"&Reset", 0);
+    slit_gui_button(w, 2, L"&Close", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    wide_grid_state *st = u;
+    if (e->id == 2) { slit_gui_close(w); return false; }
+    st->selected = (e->id == 1) ? 0 : e->id;
+    return true;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    wide_grid_state st = { 0 };
+    slit_gui_win *w = NULL;
+    slit_gui_desc d = {
+        .kind = SLIT_GUI_PANEL, .title = L"SlitGUI 넓은 격자",
+        .describe = describe, .on_event = on_event, .user = &st,
+        .flags = SLIT_GUI_COMPACT | SLIT_GUI_QUIT_ON_CLOSE | SLIT_GUI_NO_WRAP,
+        .width_dip = 320, .height_dip = 200, .max_boxes = 256,
+    };
+    if (slit_gui_create(&d, &w) != SLIT_GUI_OK) return 1;
+    return slit_gui_run();
 }
 ```

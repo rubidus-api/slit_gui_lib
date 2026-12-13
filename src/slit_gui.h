@@ -48,7 +48,7 @@ typedef struct slit_gui_event {
 } slit_gui_event;
 
 enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8,
-       SLIT_GUI_QUIT_ON_CLOSE = 16 };
+       SLIT_GUI_QUIT_ON_CLOSE = 16, SLIT_GUI_NO_WRAP = 32 };
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
     const wchar_t *title;

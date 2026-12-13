@@ -2,6 +2,9 @@
  * RFC-0002). One window class; the panel inside; the edit area as a native EDIT. No C runtime. */
 #include "../slit_gui.h"
 #include "win_core.h"
+#ifndef WM_MOUSEHWHEEL
+#define WM_MOUSEHWHEEL 0x020E
+#endif
 typedef slit_gui_win slit__win;
 
 struct slit_gui_win {
@@ -12,7 +15,7 @@ struct slit_gui_win {
     HDC mdc; HBITMAP back, back_old; int back_w, back_h;
     HFONT font[SLIT__FONT_COUNT];
     int dpi, ime_note, ime_ext, in_key, committing, describing, closing, owned_hwnd;
-    slit__life life; int wheel_acc;
+    slit__life life; int wheel_acc, hwheel_acc, tracking_mouse, alt_used;
     int max_boxes, text_cap, text_used;
     wchar_t *text, status[128];
 };
@@ -492,37 +495,87 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         break;
     case WM_KEYDOWN: case WM_SYSKEYDOWN: {
         if (wp == VK_PROCESSKEY) break;
+        if (m == WM_SYSKEYDOWN && wp == VK_MENU) {
+            if (!(lp & (1L << 30))) w->alt_used = 0;
+            if (slit__panel_alt(&w->panel, 1)) InvalidateRect(h, NULL, FALSE);
+            break;
+        }
         int c = slit__panel_key(&w->panel, &w->port, (unsigned)wp, mods(), &e);
-        if (c) { after(w, 1, &e); handled = true; break; }
+        if (c) { if (m == WM_SYSKEYDOWN) w->alt_used = 1; after(w, 1, &e); handled = true; break; }
         if (w->owned_hwnd && w->d.kind != SLIT_GUI_CHILD && wp == VK_ESCAPE) {
             PostMessageW(h, WM_CLOSE, 0, 0); handled = true;
         }
         break;
     }
+    case WM_SYSCHAR:
+        if (w->alt_used) { res = 0; handled = true; }
+        break;
+    case WM_SYSKEYUP: case WM_KEYUP:
+        if (wp == VK_MENU) {
+            int was_shown = w->panel.show_keys;
+            if (slit__panel_alt(&w->panel, 0)) InvalidateRect(h, NULL, FALSE);
+            if (w->alt_used || was_shown) { w->alt_used = 0; res = 0; handled = true; }
+        }
+        break;
+    case WM_SYSCOMMAND:
+        if ((wp & 0xFFF0) == SC_KEYMENU && lp == 0) { res = 0; handled = true; }
+        break;
+    case WM_KILLFOCUS:
+        w->alt_used = 0;
+        if (slit__panel_alt(&w->panel, 0) | slit__panel_cancel_press(&w->panel))
+            InvalidateRect(h, NULL, FALSE);
+        break;
     case WM_LBUTTONDOWN: {
         if (is_interactive_host(w->d.kind) && !w->edit && GetFocus() != h) SetFocus(h);
-        int c = slit__panel_click(&w->panel, &w->port, (short)LOWORD(lp), (short)HIWORD(lp), &e);
-        if (w->panel.drag) SetCapture(h);
+        int c = slit__panel_down(&w->panel, &w->port, (short)LOWORD(lp), (short)HIWORD(lp), &e);
+        if (w->panel.drag || w->panel.pressed >= 0 || w->panel.press_sb != SLIT__HIT_NONE ||
+            w->panel.press_hsb != SLIT__HIT_NONE) SetCapture(h);
         after(w, c, &e);
         handled = true;
         break;
     }
-    case WM_MOUSEMOVE:
-        if (w->panel.drag) {
-            if (slit__panel_drag(&w->panel, (short)HIWORD(lp))) InvalidateRect(h, NULL, FALSE);
-            handled = true;
-        } else handled = w->owned_hwnd != 0;
-        break;
-    case WM_LBUTTONUP:
-        if (w->panel.drag) { slit__panel_drag_end(&w->panel); ReleaseCapture(); handled = true; }
+    case WM_MOUSEMOVE: {
+        if (!w->tracking_mouse) {
+            TRACKMOUSEEVENT tme = { sizeof tme, TME_LEAVE, h, 0 };
+            if (TrackMouseEvent(&tme)) w->tracking_mouse = 1;
+        }
+        int c = slit__panel_move(&w->panel, &w->port, (short)LOWORD(lp), (short)HIWORD(lp), &e);
+        if (c) { after(w, 1, &e); handled = true; }
         else handled = w->owned_hwnd != 0;
         break;
+    }
+    case WM_MOUSELEAVE:
+        w->tracking_mouse = 0;
+        if (slit__panel_hover_leave(&w->panel)) InvalidateRect(h, NULL, FALSE);
+        handled = w->owned_hwnd != 0;
+        break;
+    case WM_LBUTTONUP: {
+        bool had_cap = (GetCapture() == h);
+        int c = slit__panel_up(&w->panel, &w->port, (short)LOWORD(lp), (short)HIWORD(lp), &e);
+        if (had_cap) ReleaseCapture();
+        after(w, c, &e);
+        handled = c || had_cap || w->owned_hwnd != 0;
+        break;
+    }
     case WM_CAPTURECHANGED:
-        if (w->panel.drag || w->owned_hwnd) { slit__panel_drag_end(&w->panel); handled = w->owned_hwnd != 0; }
+        if (slit__panel_cancel_press(&w->panel)) InvalidateRect(h, NULL, FALSE);
+        handled = w->owned_hwnd != 0;
         break;
     case WM_MOUSEWHEEL: {
-        int notches = slit__wheel_step(&w->wheel_acc, (short)HIWORD(wp), WHEEL_DELTA);
-        if (notches && slit__panel_wheel(&w->panel, notches)) { InvalidateRect(h, NULL, FALSE); handled = true; }
+        if ((GetKeyState(VK_SHIFT) < 0) && w->panel.has_hbar) {
+            int notches = slit__wheel_step(&w->hwheel_acc, (short)HIWORD(wp), WHEEL_DELTA);
+            if (notches && slit__panel_hwheel(&w->panel, -notches)) { InvalidateRect(h, NULL, FALSE); handled = true; }
+            else handled = w->owned_hwnd != 0;
+        } else {
+            int notches = slit__wheel_step(&w->wheel_acc, (short)HIWORD(wp), WHEEL_DELTA);
+            if (notches && slit__panel_wheel(&w->panel, notches)) { InvalidateRect(h, NULL, FALSE); handled = true; }
+            else handled = w->owned_hwnd != 0;
+        }
+        break;
+    }
+    case WM_MOUSEHWHEEL: {
+        int notches = slit__wheel_step(&w->hwheel_acc, (short)HIWORD(wp), WHEEL_DELTA);
+        if (notches && slit__panel_hwheel(&w->panel, notches)) { InvalidateRect(h, NULL, FALSE); handled = true; }
         else handled = w->owned_hwnd != 0;
         break;
     }
@@ -687,8 +740,10 @@ static slit_gui_status win_alloc_init(const slit_gui_desc *d, int has_owner, con
     w->max_boxes = pl.max_boxes; w->text_cap = pl.text_cap; w->text = txt;
     w->panel = pan;
     w->panel.edit_lines = dn_in->edit_lines; w->panel.multi_lines = dn_in->multi_lines;
-    w->panel.unicode = (dn_in->flags & SLIT_GUI_UNICODE_GLYPHS) != 0; w->panel.look = &w->look;
+    w->panel.unicode = (dn_in->flags & SLIT_GUI_UNICODE_GLYPHS) != 0;
+    w->panel.look = &w->look;
     slit__panel_init(&w->panel);
+    w->panel.no_wrap = (dn_in->flags & SLIT_GUI_NO_WRAP) != 0;
     w->thread = GetCurrentThreadId();
     slit__life_init(&w->life);
     w->port = (slit__port){ w, g_fill, g_text, NULL, g_clip, g_measure, g_fit, g_clock, g_timer,
