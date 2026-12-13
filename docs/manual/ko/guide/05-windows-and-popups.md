@@ -20,9 +20,11 @@ Win32에서 제목 표시줄이 있는 최상위 창, 부모 창 안의 자식 �
   컨트롤입니다. 터치 친화 간격과 `edit_lines = 0`(하단 편집 줄 없음)이 기본이며, `WM_GETDLGCODE`에
   응답하고 클릭 시 포커스를 얻지만 `Esc`를 눌러도 스스로 파괴되지 않습니다. 크기와 위치는 부모가
   `MoveWindow` / `SetWindowPos`로 제어합니다.
-- **`SLIT_GUI_POPUP`**: 테두리 없이 항상 위에 뜨지만 포커스를 훔치지 않는(`WS_EX_NOACTIVATE`)
-  창입니다. 후보창, 드롭다운 메뉴, 코드 포인트 창에 쓰며, 처음에는 숨겨져 있고 컴팩트 간격과
-  `edit_lines = 0`이 기본입니다.
+- **`SLIT_GUI_POPUP`**: 1 px 외곽 테두리가 있고 항상 위에 뜨는 창입니다. 후보창, 코드 포인트
+  창, 풀다운 메뉴에 쓰며 처음에는 숨겨져 있고 컴팩트 간격과 `edit_lines = 0`이 기본입니다.
+  기본적으로는 포커스를 훔치지 않지만(`WS_EX_NOACTIVATE`), `desc.flags`에 `SLIT_GUI_FOCUSABLE`을
+  넣으면 `slit_gui_show_at` 시 포커스가 팝업으로 이동해 방향키·`Tab`·`Alt`·`Enter`로 항목을
+  선택할 수 있고, `Esc` 또는 바깥 클릭 시 자동으로 숨겨져 소유 창으로 포커스를 돌려줍니다.
 - **`SLIT_GUI_OVERLAY`**: 포커스를 훔치지 않을 뿐 아니라 마우스 클릭도 뒤 창으로 통과시키는
   (`WS_EX_TRANSPARENT`) 오버레이 창입니다. 조합 칩이나 수동 배지에 적합합니다.
 
@@ -414,5 +416,66 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         DispatchMessageW(&msg);
     }
     return (int)msg.wParam;
+}
+```
+
+## 포커스 가능한 풀다운 메뉴 (`SLIT_GUI_POPUP | SLIT_GUI_FOCUSABLE`)
+
+후보창이나 드롭다운 메뉴처럼 팝업이 열릴 때 포커스를 팝업 안으로 옮겨 항목을 이동·선택하고,
+항목 선택·`Esc`·바깥 클릭 시 자동으로 숨겨져 소유 창으로 돌아가게 하려면 `slit_gui_desc.flags`에
+`SLIT_GUI_FOCUSABLE`을, 메뉴 항목에는 `SLIT_GUI_ALIGN_LEFT`를 지정합니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    slit_gui_win *main, *menu;
+} menu_app;
+
+static void describe_menu(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_put(w, &(slit_gui_box){ .id = 10, .text = L"&New",  .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120 });
+    slit_gui_break(w);
+    slit_gui_put(w, &(slit_gui_box){ .id = 11, .text = L"&Open", .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120 });
+    slit_gui_break(w);
+    slit_gui_put(w, &(slit_gui_box){ .id = 12, .text = L"&Quit", .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120 });
+}
+
+static bool on_menu_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    menu_app *a = u;
+    if (e->id == 12) slit_gui_close(a->main);
+    else slit_gui_set_status(a->main, e->id == 10 ? L"새 파일 선택" : L"열기 선택");
+    slit_gui_hide(w);
+    return false;
+}
+
+static void describe_main(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_button(w, 1, L"&File menu", 0);
+}
+
+static bool on_main_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    menu_app *a = u;
+    if (e->id == 1) {
+        if (!a->menu) {
+            slit_gui_desc md = {
+                .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w),
+                .describe = describe_menu, .on_event = on_menu_event, .user = a,
+                .flags = SLIT_GUI_COMPACT | SLIT_GUI_FOCUSABLE,
+            };
+            if (slit_gui_create(&md, &a->menu) != SLIT_GUI_OK) return false;
+        }
+        RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
+        slit_gui_show_at(a->menu, (RECT){ r.left + 8, r.top + 36, r.left + 128, r.top + 60 });
+    }
+    return false;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    menu_app app = { 0 };
+    if (slit_gui_create_panel(L"풀다운 메뉴", describe_main, on_main_event, &app, 300, 160, &app.main) != SLIT_GUI_OK)
+        return 1;
+    return slit_gui_run();
 }
 ```

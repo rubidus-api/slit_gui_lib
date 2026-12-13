@@ -59,10 +59,13 @@ slit_gui_check(w, 10, L"Start automatically", app->autostart);
 - **Radio (`SLIT_GUI_RADIO`)**: renders `(*)` / `( )` before each option sharing the same `group`.
   `Left`/`Right` arrow keys move between choices in the row, and activating one sets its `value`
   to `1`.
-- **Choice (`SLIT_GUI_CHOICE`)**: renders a single compact inline selector `< Option >` over an
-  array of `n` strings (`min`..`max`). `Left`/`Right`, `Space`, `Enter`, or clicking cycles values.
-- **Tab (`SLIT_GUI_TAB`)**: renders horizontal page tabs sharing a `group`; the active tab is
-  highlighted cleanly above the page body.
+- **Choice (`SLIT_GUI_CHOICE`)**: renders an outlined inline dropdown selector displaying the
+  active string and a downward caret (`▼`) over an array of strings (`min`..`max`). Clicking it
+  or pressing `Space`, `Enter`, `F4`, or `Alt+Down` opens a focusable drop-down list popup aligned
+  underneath (`Up`/`Down`/`Enter`/`Esc`), while `Left`/`Right` step values directly without
+  opening the list.
+- **Tab (`SLIT_GUI_TAB`)**: renders horizontal page tabs sharing a `group`; the active tab shows a
+  bold title, selected surface tint, and crisp bottom accent bar.
 
 ![Multi-page tabs, inline error style, key badges, and disabled Default button](../../../../screenshots/comp-tabs.png)
 
@@ -77,11 +80,21 @@ slit_gui_radio(w, 3, 1, L"Right hand", hand == 3);
 slit_gui_choice(w, 11, themes, 3, theme_idx);
 ```
 
+## Text alignment inside boxes (`SLIT_GUI_ALIGN_*`)
+
+By default, clickable **action-style controls** (`SLIT_GUI_B_PRESS` buttons, `SLIT_GUI_TAB`,
+`SLIT_GUI_CHOICE`, and `SLIT_GUI_SWATCH` pills) center their text horizontally, while prose and
+form-row items (`SLIT_GUI_B_NONE`, `TOGGLE`, `RADIO`, `RANGE`, `EDIT`) align left. Override any box
+explicitly with one of `SLIT_GUI_ALIGN_LEFT`, `SLIT_GUI_ALIGN_CENTER`, or `SLIT_GUI_ALIGN_RIGHT`
+in `box.flags` (especially useful for left-aligned menu rows inside pull-down popups or right-aligned
+numeric columns).
+
 ## Numeric range (`SLIT_GUI_B_RANGE`)
 
-A range renders a 10-cell bar gauge alongside the numeric `value` (for example `[#####-----] 50` in
-ASCII or `■■■■■□□□□□ 50` with `SLIT_GUI_UNICODE_GLYPHS`). `Left`/`Right` (or `Home`/`End` and mouse
-clicks on either half) step `value` between `min` and `max` in increments of `step`.
+A range renders a 10-cell equal-width square bar gauge (`■■■■■□□□□□ 50`) alongside the numeric
+`value` in both default and Unicode modes, preventing width jitter as the bar fills. `Left`/`Right`,
+`Home`/`End`, mouse clicks, or smooth pointer dragging adjust `value` between `min` and `max` in
+increments of `step`.
 
 ```c
 slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
@@ -106,9 +119,10 @@ with zero dynamic allocation:
   frame, and a 2 px bottom accent bar. Pressing the left mouse button captures the pointer, fills
   with the selection colour and accent ring, and shifts the label downward by 1 px; releasing
   outside cancels safely, while `RANGE` bars smoothly drag across cells.
-- **Unicode vs ASCII glyphs**: by default, indicators use pure 7-bit ASCII (`[x]`, `(*)`, `< >`, `#`,
-  `-`) so tools work safely even on stripped WinPE or minimal font setups. Setting
-  `SLIT_GUI_UNICODE_GLYPHS` in `slit_gui_desc.flags` selects geometric glyphs (`■`, `□`, `◀`, `▶`).
+- **Unicode vs ASCII glyphs**: by default, checkbox/radio/choice indicators use 7-bit ASCII
+  (`[x]`, `(*)`, `< >`) while `RANGE` bars always render equal-width square blocks (`■` / `□`). Setting
+  `SLIT_GUI_UNICODE_GLYPHS` in `slit_gui_desc.flags` switches toggles, radios, and pickers to
+  geometric glyphs (`☑`, `◉`, `◀`, `▶`).
 - **On-demand `Alt` access keys**: hold `Alt` (outside an active bottom edit box) to reveal
   high-contrast single-character badges (`SLIT_GUI_KEY` font) on every visible focusable control
   and underline any explicit `&` mnemonic. Prefix `&` in interactive labels (for example `L"&Apply"`)

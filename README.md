@@ -1,9 +1,9 @@
-[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.4** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.4/slit_gui-0.0.4-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.4/slit-gui-manual-0.0.4-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.4/slit-gui-manual-0.0.4-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.5** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.5/slit_gui-0.0.5-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.5/slit-gui-manual-0.0.5-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.5/slit-gui-manual-0.0.5-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # Slit GUI Library
 
 A minimal, very simple GUI library for Windows, in C23, built on one primitive: the text span.
-Version **0.0.4**.
+Version **0.0.5**.
 
 ![Slit GUI Library core controls](screenshots/comp-controls.png)
 
@@ -63,7 +63,7 @@ and `slit_gui_run` with opt-in `SLIT_GUI_QUIT_ON_CLOSE`) and explicit Win32 wind
 CRT-free examples in [`examples/`](examples/) that double as tests. Full component guide, complete
 `WndProc` + `wWinMain` / CRT-free `start` examples, and API documentation live in [`docs/manual/`](docs/manual/en/README.md), online at
 [rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/),
-and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.4-en.pdf).
+and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.5-en.pdf).
 Lists, menus, values, dialogs, choosers and pictures come as modules later.
 
 ## Build and test

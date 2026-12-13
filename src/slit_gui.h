@@ -23,7 +23,8 @@ enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };                       /*
 enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_GUI_KEY,
        SLIT_GUI_BOLD = 0x10 };                                                /* style */
 enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,      /* box flags */
-       SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16 };
+       SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
+       SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64, SLIT_GUI_ALIGN_RIGHT = 128 };
 
 typedef struct slit_gui_box {
     int id, index;                  /* identity across rebuilds; plain text may leave both 0 */
@@ -48,7 +49,7 @@ typedef struct slit_gui_event {
 } slit_gui_event;
 
 enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8,
-       SLIT_GUI_QUIT_ON_CLOSE = 16, SLIT_GUI_NO_WRAP = 32 };
+       SLIT_GUI_QUIT_ON_CLOSE = 16, SLIT_GUI_NO_WRAP = 32, SLIT_GUI_FOCUSABLE = 64 };
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
     const wchar_t *title;

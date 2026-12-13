@@ -3,15 +3,16 @@
  * runs it as a test. */
 #include "drive.h"
 
-static slit_gui_win *pop, *ov;
+static slit_gui_win *pop, *ov, *menu;
 
 static void describe_main(slit_gui_win *w, void *u) {
     (void)u;
     slit_gui_text(w, L"Owner panel", SLIT_GUI_HEADING); slit_gui_break(w);
-    slit_gui_button(w, 1, L"Toggle popup", 0);
-    slit_gui_button(w, 2, L"Toggle overlay", 0);
+    slit_gui_button(w, 1, L"Toggle &popup", 0);
+    slit_gui_button(w, 2, L"Toggle &overlay", 0);
+    slit_gui_button(w, 3, L"&Menu...", 0);
     slit_gui_break(w);
-    slit_gui_text(w, L"Popups and overlays never steal focus from this window.", SLIT_GUI_MUTED);
+    slit_gui_text(w, L"Popups/overlays stay passive; Menu... (FOCUSABLE) takes keyboard focus.", SLIT_GUI_MUTED);
 }
 
 static void describe_pop(slit_gui_win *w, void *u) {
@@ -24,6 +25,27 @@ static void describe_pop(slit_gui_win *w, void *u) {
 static void describe_ov(slit_gui_win *w, void *u) {
     (void)u;
     slit_gui_text(w, L"\xD55C", SLIT_GUI_HEADING);
+}
+
+static void describe_menu(slit_gui_win *w, void *u) {
+    (void)u;
+    static const wchar_t *const items[] = { L"&New", L"&Open...", L"&Save", L"&Close menu" };
+    for (int i = 0; i < 4; i++) {
+        slit_gui_put(w, &(slit_gui_box){
+            .id = 10 + i, .text = items[i], .len = -1,
+            .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120
+        });
+        if (i < 3) slit_gui_break(w);
+    }
+}
+
+static bool on_menu_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    slit_gui_win *owner = u;
+    static const wchar_t *const names[] = { L"Menu: New", L"Menu: Open...", L"Menu: Save", L"Menu: Closed" };
+    int k = e->id - 10;
+    if (k >= 0 && k < 4) slit_gui_set_status(owner, names[k]);
+    slit_gui_hide(w);
+    return false;
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
@@ -56,10 +78,27 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
             slit_gui_desc do_ = { .kind = SLIT_GUI_OVERLAY, .owner = slit_gui_hwnd(w), .describe = describe_ov };
             if (slit_gui_create(&do_, &ov) != SLIT_GUI_OK) { ex_say(L"ABORT: overlay create"); ExitProcess(4); }
         }
-        RECT a = { r.left + 140, r.top + 40, r.left + 200, r.top + 68 };
-        slit_gui_show_at(ov, a);
-        if (!slit_gui_visible(ov)) { ex_say(L"ABORT: overlay not visible"); ExitProcess(4); }
-        if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: overlay stole focus"); ExitProcess(4); }
+        if (slit_gui_visible(ov)) {
+            slit_gui_hide(ov);
+        } else {
+            RECT a = { r.left + 140, r.top + 40, r.left + 200, r.top + 68 };
+            slit_gui_show_at(ov, a);
+            if (!slit_gui_visible(ov)) { ex_say(L"ABORT: overlay not visible"); ExitProcess(4); }
+            if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: overlay stole focus"); ExitProcess(4); }
+        }
+    } else if (e->id == 3) {
+        if (!menu) {
+            slit_gui_desc dm = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w), .describe = describe_menu,
+                                 .on_event = on_menu_event, .user = w,
+                                 .flags = SLIT_GUI_COMPACT | SLIT_GUI_FOCUSABLE };
+            if (slit_gui_create(&dm, &menu) != SLIT_GUI_OK) { ex_say(L"ABORT: menu create"); ExitProcess(4); }
+        }
+        if (slit_gui_visible(menu)) {
+            slit_gui_hide(menu);
+        } else {
+            RECT a = { r.left + 210, r.top + 40, r.left + 320, r.top + 68 };
+            slit_gui_show_at(menu, a);
+        }
     }
     return false;
 }

@@ -72,8 +72,8 @@ and flags in `slit_gui_desc`:
 
 | Mode | Row height (`line_h`) | Gap (`gap`) | Scrollbar width | Default for |
 |---|---|---|---|---|
-| Touch | `max(text_h + 8, 32)` DIPs | 8 DIPs | 32 DIPs | `SLIT_GUI_PANEL` |
-| Compact | `text_h + 8` DIPs | 4 DIPs | 16 DIPs | `SLIT_GUI_POPUP`, `SLIT_GUI_OVERLAY` |
+| Touch | `max(text_h + 6, 26)` DIPs | 6 DIPs | 22 DIPs | `SLIT_GUI_PANEL`, `SLIT_GUI_CHILD` |
+| Compact | `text_h + 6` DIPs | 4 DIPs | 16 DIPs | `SLIT_GUI_POPUP`, `SLIT_GUI_OVERLAY` |
 
 Pass `SLIT_GUI_COMPACT` on a `PANEL` when building dense dashboards or candidate lists, or pass
 `SLIT_GUI_TOUCH` on a `POPUP` that needs larger finger targets. Passing both flags together is

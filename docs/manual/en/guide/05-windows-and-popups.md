@@ -21,9 +21,11 @@ The four `slit_gui_kind` roles:
   (`desc.owner`). Defaults to touch spacing and `edit_lines = 0` (no reserved bottom status bar
   unless requested), responds to `WM_GETDLGCODE`, acquires focus on click, and never destroys
   itself on `Esc`. Positioned by its parent via `MoveWindow` or `SetWindowPos`.
-- **`SLIT_GUI_POPUP`**: borderless, topmost, non-activating window (`WS_EX_NOACTIVATE`) used for
-  candidate lists, drop-down menus, and code-point inspectors. Starts hidden; defaults to compact
-  spacing and `edit_lines = 0`.
+- **`SLIT_GUI_POPUP`**: bordered (`1 px` frame), topmost floating window used for candidate lists,
+  code-point inspectors, and pull-down menus. Starts hidden; defaults to compact spacing and
+  `edit_lines = 0`. By default it is non-activating (`WS_EX_NOACTIVATE`); add
+  `SLIT_GUI_FOCUSABLE` in `desc.flags` to make it activate on `slit_gui_show_at`, accept keyboard
+  navigation (`Tab`, arrows, `Alt`, `Enter`), and dismiss back to its owner on `Esc` or focus loss.
 - **`SLIT_GUI_OVERLAY`**: borderless, topmost, non-activating, **click-through** window
   (`WS_EX_TRANSPARENT`) used for floating IME composition chips or passive badges. Starts hidden
   and never intercepts pointer input.
@@ -419,5 +421,66 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
         DispatchMessageW(&msg);
     }
     return (int)msg.wParam;
+}
+```
+
+## Interactive pull-down menus (`SLIT_GUI_POPUP | SLIT_GUI_FOCUSABLE`)
+
+When a popup needs to act like a pull-down menu or selectable palette — moving keyboard focus into
+its items and hiding when an item is chosen, `Esc` is pressed, or the user clicks outside — pass
+`SLIT_GUI_FOCUSABLE` in `slit_gui_desc.flags` and `SLIT_GUI_ALIGN_LEFT` on menu items:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    slit_gui_win *main, *menu;
+} menu_app;
+
+static void describe_menu(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_put(w, &(slit_gui_box){ .id = 10, .text = L"&New",  .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120 });
+    slit_gui_break(w);
+    slit_gui_put(w, &(slit_gui_box){ .id = 11, .text = L"&Open", .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120 });
+    slit_gui_break(w);
+    slit_gui_put(w, &(slit_gui_box){ .id = 12, .text = L"&Quit", .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_ALIGN_LEFT, .width = 120 });
+}
+
+static bool on_menu_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    menu_app *a = u;
+    if (e->id == 12) slit_gui_close(a->main);
+    else slit_gui_set_status(a->main, e->id == 10 ? L"Selected New" : L"Selected Open");
+    slit_gui_hide(w);
+    return false;
+}
+
+static void describe_main(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_button(w, 1, L"&File menu", 0);
+}
+
+static bool on_main_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    menu_app *a = u;
+    if (e->id == 1) {
+        if (!a->menu) {
+            slit_gui_desc md = {
+                .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w),
+                .describe = describe_menu, .on_event = on_menu_event, .user = a,
+                .flags = SLIT_GUI_COMPACT | SLIT_GUI_FOCUSABLE,
+            };
+            if (slit_gui_create(&md, &a->menu) != SLIT_GUI_OK) return false;
+        }
+        RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
+        slit_gui_show_at(a->menu, (RECT){ r.left + 8, r.top + 36, r.left + 128, r.top + 60 });
+    }
+    return false;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    menu_app app = { 0 };
+    if (slit_gui_create_panel(L"Pull-Down Menu", describe_main, on_main_event, &app, 300, 160, &app.main) != SLIT_GUI_OK)
+        return 1;
+    return slit_gui_run();
 }
 ```

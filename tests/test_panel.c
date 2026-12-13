@@ -74,7 +74,7 @@ static void layout(void) {
     CHECK(p.m.width == 184, "flowed beside the bar: %d", p.m.width);
     CHECK(p.focus == 2, "focus starts on the first focusable box: %d", p.focus);
     int k = frag_of(9);
-    CHECK(k >= 0 && frags[k].len == 15 && frags[k].r.r - frags[k].r.l == 136, "range box shows 15 units, 136 px (pre-sized for 100)");
+    CHECK(k >= 0 && frags[k].len == 13 && frags[k].r.r - frags[k].r.l == 120, "range box shows 13 units, 120 px (pre-sized for 100)");
     k = frag_of(16);
     CHECK(frags[k].r.r == 184 && frags[k].line == 6, "Cancel at the right edge of the last line: %d line %d", frags[k].r.r, frags[k].line);
     CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 }) == 0 && p.focus == 2, "relayout keeps focus");
@@ -122,12 +122,12 @@ static void clicks(void) {
     CHECK(click_box(5, -1) && ev(SLIT__B_PICK, 3, 1) && bx[4].value == 0, "click picks B");
     CHECK(click_box(7, 2) && ev(SLIT__B_PICK, 4, 1) && p.focus == 7, "click on the choice's left third steps back (wraps): " SHOWE);
     CHECK(click_box(7, 70) && ev(SLIT__B_PICK, 4, 0), "click on its right steps on: " SHOWE);
-    /* "[#####-----] 50": '[' at 4-12, cells of 8 px from 12, ']' at 92, then " 50" */
-    CHECK(click_box(9, 12 + 8 * 9 + 2) && ev(SLIT__B_RANGE, 5, 100), "click on the last cell: " SHOWE);
-    CHECK(click_box(9, 12 + 8 * 4 + 2) && ev(SLIT__B_RANGE, 5, 50), "click on the fifth cell: 50: " SHOWE);
-    CHECK(click_box(9, 12 + 2) && ev(SLIT__B_RANGE, 5, 10), "click on the first cell: 10: " SHOWE);
-    CHECK(click_box(9, 6) && ev(SLIT__B_RANGE, 5, 0), "click on '[': min: " SHOWE);
-    CHECK(click_box(9, 4 + 8 * 13) && E.kind == 0, "click on the number: nothing");
+    /* "■■■■■□□□□□ 50": cells of 8 px from 4, then " 50" */
+    CHECK(click_box(9, 4 + 8 * 9 + 2) && ev(SLIT__B_RANGE, 5, 100), "click on the last cell: " SHOWE);
+    CHECK(click_box(9, 4 + 8 * 4 + 2) && ev(SLIT__B_RANGE, 5, 50), "click on the fifth cell: 50: " SHOWE);
+    CHECK(click_box(9, 4 + 2) && ev(SLIT__B_RANGE, 5, 10), "click on the first cell: 10: " SHOWE);
+    CHECK(click_box(9, 2) && ev(SLIT__B_RANGE, 5, 0), "click on left padding: min: " SHOWE);
+    CHECK(click_box(9, 4 + 8 * 11) && E.kind == 0, "click on the number: nothing");
     CHECK(!click_box(0, -1) && p.focus == 9, "a heading takes no click and no focus");
     int down = slit__panel_click(&p, &P, p.sb.down.l + 2, p.sb.down.t + 2, &E);
     CHECK(down && p.top == 1 && E.kind == 0, "the down arrow at the bottom scrolls a line: top %d", p.top);
@@ -242,22 +242,22 @@ static void paint(void) {
 static void metrics(void) {
     slit__panel m; slit__panel_init(&m);
     slit__panel_metrics(&m, 16, 12, 96, 0);
-    CHECK(m.m.line_h == 24 && m.m.pad == 6 && m.m.gap == 4 && m.m.cell == 12 && m.m.tab == 48 &&
-          m.bar_w == 16 && m.arrow_h == 16 && m.min_thumb == 12 && m.ring == 2,
+    CHECK(m.m.line_h == 22 && m.m.pad == 6 && m.m.gap == 4 && m.m.cell == 12 && m.m.tab == 48 &&
+          m.bar_w == 16 && m.arrow_h == 16 && m.min_thumb == 12 && m.pad_x == 6 && m.pad_y == 4 && m.ring == 2,
           "compact 96 dpi: lh=%d gap=%d bar=%d tab=%d", m.m.line_h, m.m.gap, m.bar_w, m.m.tab);
     slit__panel_metrics(&m, 16, 12, 96, 1);
-    CHECK(m.m.line_h == 32 && m.m.pad == 6 && m.m.gap == 8 && m.m.cell == 12 && m.m.tab == 48 &&
-          m.bar_w == 32 && m.arrow_h == 32 && m.min_thumb == 24 && m.ring == 2,
+    CHECK(m.m.line_h == 26 && m.m.pad == 6 && m.m.gap == 6 && m.m.cell == 12 && m.m.tab == 48 &&
+          m.bar_w == 22 && m.arrow_h == 22 && m.min_thumb == 18 && m.pad_x == 10 && m.pad_y == 8 && m.ring == 2,
           "touch 96 dpi: lh=%d gap=%d bar=%d tab=%d", m.m.line_h, m.m.gap, m.bar_w, m.m.tab);
     slit__panel_metrics(&m, 30, 16, 96, 1);
-    CHECK(m.m.line_h == 38 && m.m.tab == 64, "touch large font keeps 30+8=%d", m.m.line_h);
+    CHECK(m.m.line_h == 36 && m.m.tab == 64, "touch large font keeps 30+6=%d", m.m.line_h);
     slit__panel_metrics(&m, 24, 18, 144, 1);
-    CHECK(m.m.line_h == 48 && m.m.gap == 12 && m.m.cell == 18 && m.m.tab == 72 &&
-          m.bar_w == 48 && m.min_thumb == 36 && m.ring == 3,
+    CHECK(m.m.line_h == 39 && m.m.gap == 9 && m.m.cell == 18 && m.m.tab == 72 &&
+          m.bar_w == 33 && m.min_thumb == 27 && m.pad_x == 15 && m.pad_y == 12 && m.ring == 3,
           "touch 144 dpi: lh=%d gap=%d bar=%d", m.m.line_h, m.m.gap, m.bar_w);
     slit__panel_metrics(&m, 24, 0, 144, 0);
-    CHECK(m.m.line_h == 36 && m.m.gap == 6 && m.m.cell == 0 && m.m.tab == 0 &&
-          m.bar_w == 24 && m.min_thumb == 18 && m.ring == 3,
+    CHECK(m.m.line_h == 33 && m.m.gap == 6 && m.m.cell == 0 && m.m.tab == 0 &&
+          m.bar_w == 24 && m.min_thumb == 18 && m.pad_x == 9 && m.pad_y == 6 && m.ring == 3,
           "compact 144 dpi no grid: lh=%d gap=%d bar=%d", m.m.line_h, m.m.gap, m.bar_w);
 }
 
@@ -267,7 +267,7 @@ static int prop_measure(void *ctx, const wchar_t *s, int n, int font, int *lh) {
     int w = 0;
     for (int i = 0; i < n; i++) {
         wchar_t c = s[i];
-        w += (c == L' ') ? 4 : (c == L'-') ? 5 : (c == L'x') ? 9 : (c == L'#') ? 10 : (c == L'W') ? 12 : 8;
+        w += (c == L' ') ? 4 : (c == L'x') ? 9 : (c == L'\x25A0' || c == L'\x25A1') ? 10 : (c == L'W') ? 12 : 8;
     }
     return w;
 }
@@ -329,11 +329,11 @@ static void presize_proportional(void) {
     b2[ir].value = 100; slit__panel_layout(&q, &PP, q.view);
     int w_r100 = fr2[fr_idx].r.r - fr2[fr_idx].r.l;
     CHECK(w_r0 == w_r100, "range 0 vs 100 keeps width (%d==%d)", w_r0, w_r100);
-    int rx = fr2[fr_idx].r.l + q.m.pad + 8;   /* '[' is 8px, each cell is cg=10px */
-    int ry = fr2[fr_idx].r.t + 10;
+    int rx = q.content.l + fr2[fr_idx].r.l + q.m.pad;   /* each cell is equal-width cg=10px */
+    int ry = q.content.t + fr2[fr_idx].r.t + 10;
     CHECK(slit__panel_click(&q, &PP, rx + 4 * 10 + 2, ry, &E) && E.value == 50, "prop range cell 4 -> 50: %d", E.value);
     CHECK(slit__panel_click(&q, &PP, rx + 9 * 10 + 2, ry, &E) && E.value == 100, "prop range cell 9 -> 100: %d", E.value);
-    CHECK(slit__panel_click(&q, &PP, fr2[fr_idx].r.l + q.m.pad + 2, ry, &E) && E.value == 0, "prop range '[' -> 0: %d", E.value);
+    CHECK(slit__panel_click(&q, &PP, q.content.l + fr2[fr_idx].r.l + 2, ry, &E) && E.value == 0, "prop range left pad -> 0: %d", E.value);
 
     /* 4. Empty EDIT preserves pre-sized minimum width (12 * 12 = 144 + 12 pad -> 156 -> ceil 12 = 156) */
     int fe = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == ie) { fe = k; break; }
@@ -405,9 +405,9 @@ static void audit_l2_panel_full(void) {
     CHECK(slit__panel_key(&q, &P2, SLIT__K_LEFT, 0, &E) && E.kind == 0, "wide range Left at INT_MIN clamped");
     int rf = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == 2) rf = k;
     CHECK(rf >= 0, "range frag present");
-    int rx = q.content.l + fr2[rf].r.l + q.m.pad + 8, ry = q.content.t + fr2[rf].r.t + 10;
+    int rx = q.content.l + fr2[rf].r.l + q.m.pad, ry = q.content.t + fr2[rf].r.t + 10;
     CHECK(slit__panel_click(&q, &P2, rx + 9 * 8 + 2, ry, &E) && E.value == 0x7FFFFFFF, "wide range click cell 9 -> INT_MAX");
-    CHECK(slit__panel_click(&q, &P2, rx - 4, ry, &E) && E.value == (-0x7FFFFFFF - 1), "wide range click '[' -> INT_MIN");
+    CHECK(slit__panel_click(&q, &P2, rx - 2, ry, &E) && E.value == (-0x7FFFFFFF - 1), "wide range click left pad -> INT_MIN");
 }
 
 static void hover_and_press(void) {
@@ -454,9 +454,9 @@ static void hover_and_press(void) {
     CHECK(strstr(rp.log, "fill 187 0 197 75 #584576\n") != 0, "hovered vthumb uses ACCENT colour");
     CHECK(slit__panel_hover_leave(&p) == 1 && p.hover < 0 && p.hover_sb == SLIT__HIT_NONE, "hover_leave clears all");
 
-    /* RANGE smooth drag across cells */
+    /* RANGE smooth drag across cells (no brackets: starts at +pad) */
     slit__frag *rf = &frags[frag_of(9)];
-    int rx0 = p.content.l + rf->r.l + p.m.pad + 8;
+    int rx0 = p.content.l + rf->r.l + p.m.pad;
     int ry0 = p.content.t + rf->r.t - p.top * p.m.line_h + 8;
     CHECK(slit__panel_down(&p, &P, rx0 + 12, ry0, &E) == 1 && p.drag == 3 && ev(SLIT__B_RANGE, 5, 20), "range down cell 1 -> 20");
     CHECK(slit__panel_move(&p, &P, rx0 + 60, ry0, &E) == 1 && ev(SLIT__B_RANGE, 5, 80), "range move cell 7 -> 80");
@@ -498,14 +498,14 @@ static void access_keys(void) {
     rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
     CHECK(strstr(rp2.log, "f0 #221e2c 0 \"R&D keeps its ampersand.\"") != 0, "plain text passes DT_NOPREFIX (0)");
     CHECK(strstr(rp2.log, "f0 #221e2c 1 \"[ ] &Mute\"") != 0, "explicit &Mute passes HIDEPREFIX (1) when Alt is up");
-    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"Detach && Close\"") != 0, "escaped && passes HIDEPREFIX (1)");
+    CHECK(strstr(rp2.log, "f0 #221e2c 9 \"Detach && Close\"") != 0, "escaped && button passes HIDEPREFIX | CENTER (9)");
     CHECK(strstr(rp2.log, " f2 ") == 0, "no SLIT__FONT_KEY badges painted when Alt is up");
 
     /* Alt held shows underlines + keycap badges */
     CHECK(slit__panel_alt(&q, 1) == 1 && slit__panel_alt(&q, 1) == 0 && q.show_keys == 1, "Alt held toggles show_keys once");
     rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
     CHECK(strstr(rp2.log, "f0 #221e2c 2 \"[ ] &Mute\"") != 0, "explicit &Mute switches to SHOWPREFIX (2) when Alt is down");
-    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"Detach && Close\"") != 0, "escaped && stays HIDEPREFIX (1) when Alt is down");
+    CHECK(strstr(rp2.log, "f0 #221e2c 9 \"Detach && Close\"") != 0, "escaped && button stays HIDEPREFIX | CENTER (9) when Alt is down");
     CHECK(strstr(rp2.log, "f2 #ffffff 8 \"M\"") != 0 && strstr(rp2.log, "f2 #ffffff 8 \"1\"") != 0 &&
           strstr(rp2.log, "f2 #ffffff 8 \"2\"") != 0 && strstr(rp2.log, "f2 #ffffff 8 \"A\"") != 0,
           "keycap badges painted with SLIT__FONT_KEY on focusable items");
@@ -580,4 +580,59 @@ static void hscroll_and_both_bars(void) {
     CHECK(q.top == 0 && q.scroll_x == 0, "2D reveal returns to top=0 and scroll_x=0: top=%d sx=%d", q.top, q.scroll_x);
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); return T_END("test_panel"); }
+static void alignment_and_frame(void) {
+    rec_port rp2; slit__port P2 = rec_port_make(&rp2, 8, 20);
+    static const wchar_t *const ch[] = { L"One" };
+    slit__box b2[12]; slit__item it2[12]; wchar_t lbl2[512]; slit__frag fr2[32];
+    memset(b2, 0, sizeof b2);
+    int k = 0;
+    b2[k++] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Note", .len = 4, .width = 100 };
+    b2[k++] = (slit__box){ .kind = SLIT__BREAK };
+    b2[k++] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"OK", .len = 2, .width = 100 };
+    b2[k++] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"LeftBtn", .len = 7, .flags = SLIT__BF_ALIGN_LEFT, .width = 100 };
+    b2[k++] = (slit__box){ .kind = SLIT__BREAK };
+    b2[k++] = (slit__box){ .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"RightTxt", .len = 8, .flags = SLIT__BF_ALIGN_RIGHT, .width = 100 };
+    b2[k++] = (slit__box){ .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_TAB, .text = L"Tab", .len = 3, .width = 80 };
+    b2[k++] = (slit__box){ .id = 5, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_CHOICE, .choices = ch, .max = 0, .width = 80 };
+    b2[k++] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"CenterTxt", .len = 9, .flags = SLIT__BF_ALIGN_CENTER, .width = 100 };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = b2; q.n = k; q.items = it2; q.labels = lbl2; q.label_cap = 512;
+    q.frags = fr2; q.frag_cap = 32; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    q.bar_w = 16; q.arrow_h = 16; q.min_thumb = 8; q.ring = 2; q.framed = 1; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 320, 100 }) == 0, "align & frame layout");
+    rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, " 4 \"Note\"") != 0, "plain text defaults left (ELLIPSIS=4)");
+    CHECK(strstr(rp2.log, " 12 \"OK\"") != 0, "button defaults center (ELLIPSIS|CENTER=12)");
+    CHECK(strstr(rp2.log, " 4 \"LeftBtn\"") != 0, "button honors ALIGN_LEFT (ELLIPSIS=4)");
+    CHECK(strstr(rp2.log, " 20 \"RightTxt\"") != 0, "text honors ALIGN_RIGHT (ELLIPSIS|RIGHT=20)");
+    CHECK(strstr(rp2.log, " 12 \"Tab\"") != 0 && strstr(rp2.log, " 12 \"One\"") != 0,
+          "tab and choice default center without literal brackets");
+    CHECK(strstr(rp2.log, " 12 \"CenterTxt\"") != 0, "text honors ALIGN_CENTER (ELLIPSIS|CENTER=12)");
+    CHECK(strstr(rp2.log, "fill 0 0 320 1 #937fb0\nfill 0 99 320 100 #937fb0\n") != 0, "framed panel draws 1px outer LINE ring");
+    slit__rect br;
+    CHECK(slit__panel_box_rect(&q, 2, &br) == 1 && br.l == 0 && br.r == 100 && br.t == 20 && br.b == 40,
+          "slit__panel_box_rect returns accurate client rect");
+
+    /* Verify colored RANGE cells, KEY badge borders, and HEADING hairline divider */
+    slit__box b4[8]; slit__item it4[8]; wchar_t lbl4[256]; slit__frag fr4[16];
+    memset(b4, 0, sizeof b4);
+    b4[0] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Sec", .len = 3, .style = SLIT__S_HEADING, .width = 80 };
+    b4[1] = (slit__box){ .kind = SLIT__BREAK };
+    b4[2] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"F2", .len = 2, .style = SLIT__S_KEY, .width = 40 };
+    b4[3] = (slit__box){ .id = 9, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE, .min = 0, .max = 100, .value = 50 };
+    memset(&q, 0, sizeof q);
+    q.box = b4; q.n = 4; q.items = it4; q.labels = lbl4; q.label_cap = 256;
+    q.frags = fr4; q.frag_cap = 16; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 240, 80 }) == 0, "polish layout");
+    rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, "fill 0 19 80 20 #e0d8ec\n") != 0, "heading draws bottom BG3 hairline");
+    CHECK(strstr(rp2.log, "fill 0 20 40 40 #eeeaf4\n") != 0, "SLIT__S_KEY paints BG2 pill fill");
+    CHECK(strstr(rp2.log, "f0 #584576 8 \"\xE2\x96\xA0\"") != 0 && strstr(rp2.log, "f0 #937fb0 8 \"\xE2\x96\xA1\"") != 0,
+          "range draws ACCENT filled square and LINE empty square");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); return T_END("test_panel"); }

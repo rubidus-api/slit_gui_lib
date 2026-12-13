@@ -63,8 +63,8 @@ slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); s
 
 | 모드 | 줄 높이 (`line_h`) | 간격 (`gap`) | 스크롤 막대 폭 | 기본 창 종류 |
 |---|---|---|---|---|
-| Touch | `max(text_h + 8, 32)` DIP | 8 DIP | 32 DIP | `SLIT_GUI_PANEL` |
-| Compact | `text_h + 8` DIP | 4 DIP | 16 DIP | `SLIT_GUI_POPUP`, `SLIT_GUI_OVERLAY` |
+| Touch | `max(text_h + 6, 26)` DIP | 6 DIP | 22 DIP | `SLIT_GUI_PANEL`, `SLIT_GUI_CHILD` |
+| Compact | `text_h + 6` DIP | 4 DIP | 16 DIP | `SLIT_GUI_POPUP`, `SLIT_GUI_OVERLAY` |
 
 촘촘한 표나 후보 목록을 `PANEL`에 담을 때는 `SLIT_GUI_COMPACT`를, 손가락으로 누르기 쉬운 팝업이
 필요할 때는 `SLIT_GUI_TOUCH`를 지정하세요. 두 플래그를 함께 넘기면 `SLIT_GUI_E_ARG` 오류가 반환됩니다.

@@ -6,6 +6,33 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-14
+
+### Added
+
+- Built-in focusable drop-down list popup (`SLIT_GUI_POPUP | SLIT_GUI_FOCUSABLE`) for every
+  `SLIT_GUI_CHOICE` selector: clicking the combo box or pressing `Space`, `Enter`, `F4`, or
+  `Alt+Down` opens a keyboard-navigable list anchored to the control (`Left`/`Right` continue quick
+  inline stepping).
+- Outer viewport margins (`pad_x`, `pad_y`) and `slit__panel_box_rect` helper.
+- Explicit box text alignment flags (`SLIT_GUI_ALIGN_LEFT = 32`, `SLIT_GUI_ALIGN_CENTER = 64`,
+  `SLIT_GUI_ALIGN_RIGHT = 128`) and centered default text alignment for buttons (`PRESS`), `TAB`,
+  `CHOICE`, and `SWATCH` pills.
+- Interactive focusable popup flag `SLIT_GUI_FOCUSABLE = 64` (allows `SLIT_GUI_POPUP` pull-down
+  menus to acquire focus on `slit_gui_show_at`, accept keyboard navigation, auto-hide on `Esc` or
+  `WA_INACTIVE`, and return focus cleanly to the owner), plus 1 px outer `LINE` framing on `POPUP`s.
+- Fixed `Toggle overlay` in `examples/popup.c` to hide on second click and added a `Menu...`
+  (`SLIT_GUI_FOCUSABLE`) pull-down menu demo.
+
+### Changed
+
+- Zero-resource minimalist visual polish: vertical pill inset between stacked controls (`line_h >= 22`),
+  1 px `LINE` borders on buttons/inputs/keycaps/combo boxes, bottom indicator bar on active tabs,
+  hairline rule beneath headings, geometric downward caret (`▼`) on `CHOICE` boxes, and accent- vs
+  muted-coloured equal-width `■`/`□` cells on `RANGE` sliders.
+- Refined touch target metrics (`max(text_h + 6, 26)` DIP row height, `6` DIP gap, `22` DIP
+  scrollbar) for cleaner minimal proportions.
+
 ## [0.0.4] - 2026-12-14
 
 ### Added

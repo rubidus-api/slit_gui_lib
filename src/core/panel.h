@@ -24,9 +24,11 @@ typedef struct {
     slit__flow_metrics m;                   /* m.width is set by layout */
     int bar_w, arrow_h, min_thumb;          /* the scroll bar, px */
     int ring;                               /* the focus ring's width, px (fills, D10) */
+    int pad_x, pad_y;                       /* outer content margins, px */
     int edit_lines, multi_lines;            /* the edit area's height in lines; 0: none */
     int unicode;                            /* the glyph set */
     int no_wrap;                            /* 1: leave lines unwrapped for horizontal scroll */
+    int framed;                             /* 1: 1 px LINE frame around view (for POPUPs) */
     const slit__look *look;
     const wchar_t *status; int status_len;  /* the idle edit line */
     /* state */
@@ -79,5 +81,7 @@ int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, sli
 
 /* Scroll so box b's lines and horizontal span are visible. */
 void slit__panel_reveal(slit__panel *p, int b);
+/* Computes box b's on-screen client rect (first fragment). Returns 1 if visible, 0 otherwise. */
+int slit__panel_box_rect(const slit__panel *p, int b, slit__rect *out);
 
 #endif

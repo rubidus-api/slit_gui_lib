@@ -29,8 +29,8 @@ static void labels(void) {
     int n = slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"< 3-set >") && n == 9, "choice: %s", u8(o));
     b.form = SLIT__PICK_TAB; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"Layout"), "tab: %s", u8(o));
     b = mk(SLIT__B_RANGE, L"Volume"); b.min = 0; b.max = 100; b.value = 60;
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[######----] 60"), "range: %s", u8(o));
-    b.min = -50; b.max = 50; b.value = -50; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[----------] -50"), "range min: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A1\x25A1\x25A1\x25A1 60"), "range: %s", u8(o));
+    b.min = -50; b.max = 50; b.value = -50; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1 -50"), "range min: %s", u8(o));
     b.value = 50; slit__box_label(&b, 1, o, 64);
     CHECK(eq(o, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0 50"), "unicode range: %s", u8(o));
     wchar_t buf[16] = L"one\r\ntwo";
@@ -109,11 +109,11 @@ static void audit_l2_box(void) {
     wchar_t out[64];
     slit__box r = mk(SLIT__B_RANGE, 0);
     r.min = (-0x7FFFFFFF - 1); r.max = 0x7FFFFFFF; r.value = r.min;
-    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"[----------] -2147483648"), "wide range min: %s", u8(out));
+    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1 -2147483648"), "wide range min: %s", u8(out));
     r.value = 0;
-    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"[#####-----] 0"), "wide range mid: %s", u8(out));
+    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A1\x25A1\x25A1\x25A1\x25A1 0"), "wide range mid: %s", u8(out));
     r.value = r.max;
-    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"[##########] 2147483647"), "wide range max: %s", u8(out));
+    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0 2147483647"), "wide range max: %s", u8(out));
 
     static const wchar_t *const ch[] = { L"lo", L"hi" };
     slit__box c = mk(SLIT__B_PICK, 0);
