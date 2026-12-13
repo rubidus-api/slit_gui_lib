@@ -1,6 +1,6 @@
 # SlitGUI 매뉴얼 (한국어)
 
-온라인 판: [rubidus-api.github.io/slit_gui_lib/ko/manual/](https://rubidus-api.github.io/slit_gui_lib/ko/manual/) · [PDF 판](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.1.0-m1-ko.pdf)
+온라인 판: [rubidus-api.github.io/slit_gui_lib/ko/manual/](https://rubidus-api.github.io/slit_gui_lib/ko/manual/) · [PDF 판](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.1-ko.pdf)
 
 ## 제1부 — 안내
 

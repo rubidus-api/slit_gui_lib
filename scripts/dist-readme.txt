@@ -2,7 +2,7 @@ SlitGUI @VERSION@ for Windows x64 (a preview of milestone M1: the core only)
 
 include/slit_gui.h   the public header
 lib/libslit.a        the core library (mingw-w64 gcc or clang); links kernel32, user32, gdi32, advapi32
-examples/            thirteen examples that are also tests; each .exe runs as is
+examples/            fourteen examples that are also tests; each .exe runs as is
 
   settings.exe      every core behaviour: check, radio, choice, range, one-line and multi-line edit
   candidates.exe    a Hanja candidate list as flowing boxes, pages of nine
@@ -17,6 +17,7 @@ examples/            thirteen examples that are also tests; each .exe runs as is
   rk_settings.exe   RubraKey settings shell: Input, Candidate, Hotkeys, Appearance tabs
   rk_manager.exe    RubraKey manager shell: menu bar + drop-down POPUP, .jmt editor, test EDIT
   rk_cleanup.exe    RubraKey cleanup tool shell: item checklist, backup toggle, Clean/Close
+  winapi_mix.exe    Host WndProc mixing WM_TIMER, WM_APP+1, GWLP_USERDATA, and slit_gui_attach
 
 Keys: Tab and Shift+Tab, Up and Down move; Space acts; Left and Right change a value; Enter or F2
 opens a text box in the edit line at the bottom, Enter (Ctrl+Enter for several lines) commits,
