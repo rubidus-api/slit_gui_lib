@@ -214,7 +214,22 @@ static void paint(void) {
     CHECK(strstr(rp.log, "\"Cancel\"") == 0, "the 7th line is scrolled out");
     CHECK(strstr(rp.log, "clip none\n") != 0, "clip released");
     CHECK(strstr(rp.log, "text 184 88 200 104 f0 #221e2c 8 \"^\"") != 0 && strstr(rp.log, "text 184 104 200 120 f0 #221e2c 8 \"v\"") != 0, "arrows centred, at the bottom");
-    CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\n") != 0 && strstr(rp.log, "\"ready\"") != 0, "the idle edit line shows the status");
+    CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\nfill 0 120 200 121 #937fb0\n") != 0 && strstr(rp.log, "\"ready\"") != 0, "the idle edit line shows divider and status");
+
+    /* active edit mode highlights the bottom bar, adds the focus ring, and raises the prompt contrast */
+    CHECK(slit__panel_edit_open(&p, &P, 12) == 1, "open edit mode for paint check");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "fill 0 120 200 140 #fffae8\n") != 0 && strstr(rp.log, "fill 0 120 200 140 #eeeaf4\n") == 0,
+          "active edit bar uses distinct EDIT_BG fill");
+    CHECK(strstr(rp.log, "fill 0 120 200 122 #96530f\nfill 0 138 200 140 #96530f\nfill 0 122 2 138 #96530f\nfill 198 122 200 138 #96530f\n") != 0,
+          "active edit bar draws focus ring");
+    CHECK(strstr(rp.log, "f0 #221e2c 0 \"Name\"") != 0, "active edit prompt uses full FG colour");
+
+    /* closing edit mode restores the muted idle bar */
+    CHECK(key(SLIT__K_ESC, 0) == 1 && p.editing < 0, "Esc exits edit mode");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\nfill 0 120 200 121 #937fb0\n") != 0,
+          "idle edit bar restored after Esc");
 }
 
 static void metrics(void) {

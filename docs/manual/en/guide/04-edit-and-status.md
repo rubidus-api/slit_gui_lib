@@ -13,8 +13,10 @@ undo work out of the box.
 
 Define a caller-owned `wchar_t` buffer (`buf`, capacity `cap` in UTF-16 code units) and pass it to
 `slit_gui_edit`. While closed, the box renders the current contents of `buf` on a soft shaded
-surface. Pressing `Enter`, `F2`, or clicking the box opens it at the bottom with the field's label
-shown to its left:
+surface and the idle bottom status bar carries a subtle top rule. Pressing `Enter`, `F2`, or
+clicking the box activates edit mode: the bottom bar switches to a distinct highlighted
+background with the focus ring around its frame and the field's label in full foreground contrast,
+returning to the muted idle status bar on commit or `Esc`:
 
 ![Active single-line edit bar docked at the bottom of the window](../../../../screenshots/comp-edit-single.png)
 

@@ -77,13 +77,15 @@ static void contrast(void) {
     const slit__look *ls[2] = { &slit__look_light, &slit__look_dark };
     for (int i = 0; i < 2; i++) {
         const unsigned *c = ls[i]->c;
-        const int text_on[] = { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_SELECT };
-        for (int k = 0; k < 4; k++)
+        const int text_on[] = { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_SELECT };
+        for (int k = 0; k < 5; k++)
             CHECK(slit__contrast100(c[SLIT__C_FG], c[text_on[k]]) >= 450, "%s fg on role %d: %d", i ? "dark" : "light", text_on[k], slit__contrast100(c[SLIT__C_FG], c[text_on[k]]));
         CHECK(slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG2]) >= 450, "%s muted text", i ? "dark" : "light");
         CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 450, "%s accent pair", i ? "dark" : "light");
         CHECK(slit__contrast100(c[SLIT__C_DANGER], c[SLIT__C_BG]) >= 450, "%s danger text", i ? "dark" : "light");
         CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]) >= 300, "%s ring cue: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]));
+        CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]) >= 300, "%s ring cue on active edit bar: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]));
+        CHECK(c[SLIT__C_EDIT_BG] != c[SLIT__C_BG] && c[SLIT__C_EDIT_BG] != c[SLIT__C_BG2], "%s active edit bar differs from bg/bg2", i ? "dark" : "light");
         CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]) >= 300, "%s thumb cue on the track: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]));
     }
 }

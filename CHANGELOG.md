@@ -6,6 +6,15 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-14
+
+### Changed
+
+- Distinct visual cue for active bottom edit mode: added `SLIT__C_EDIT_BG` (warm cream in light
+  theme, elevated warm tone in dark theme, matching `WM_CTLCOLOREDIT`), painted the focus ring
+  around `edit_area` while editing, elevated the edit prompt label to full foreground colour, and
+  added a 1px top divider line on the idle status bar.
+
 ## [0.0.2] - 2026-12-13
 
 ### Added

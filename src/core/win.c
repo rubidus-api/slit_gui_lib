@@ -148,7 +148,7 @@ static void read_look(slit__win *w) {
     HIGHCONTRASTW hc = { sizeof hc, 0, 0 };
     if (SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON)) {
         unsigned *c = w->look.c;                 /* D10: the system's colours */
-        c[SLIT__C_BG] = c[SLIT__C_BG2] = c[SLIT__C_BG3] = rgbof(GetSysColor(COLOR_WINDOW));
+        c[SLIT__C_BG] = c[SLIT__C_BG2] = c[SLIT__C_BG3] = c[SLIT__C_EDIT_BG] = rgbof(GetSysColor(COLOR_WINDOW));
         c[SLIT__C_FG] = c[SLIT__C_MUTED] = c[SLIT__C_LINE] = c[SLIT__C_DANGER] = rgbof(GetSysColor(COLOR_WINDOWTEXT));
         c[SLIT__C_ACCENT] = c[SLIT__C_SELECT] = c[SLIT__C_RING] = rgbof(GetSysColor(COLOR_HIGHLIGHT));
         c[SLIT__C_ON_ACCENT] = rgbof(GetSysColor(COLOR_HIGHLIGHTTEXT));
@@ -484,8 +484,8 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
     case WM_CTLCOLOREDIT:
         if ((HWND)lp == w->edit) {
             HDC dc = (HDC)wp;
-            SetTextColor(dc, cref(w->look.c[SLIT__C_FG])); SetBkColor(dc, cref(w->look.c[SLIT__C_BG2]));
-            SetDCBrushColor(dc, cref(w->look.c[SLIT__C_BG2]));
+            SetTextColor(dc, cref(w->look.c[SLIT__C_FG])); SetBkColor(dc, cref(w->look.c[SLIT__C_EDIT_BG]));
+            SetDCBrushColor(dc, cref(w->look.c[SLIT__C_EDIT_BG]));
             res = (LRESULT)GetStockObject(DC_BRUSH);
             handled = true;
         }
