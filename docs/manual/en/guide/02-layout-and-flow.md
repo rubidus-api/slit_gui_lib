@@ -67,3 +67,94 @@ and flags in `slit_gui_desc`:
 Pass `SLIT_GUI_COMPACT` on a `PANEL` when building dense dashboards or candidate lists, or pass
 `SLIT_GUI_TOUCH` on a `POPUP` that needs larger finger targets. Passing both flags together is
 rejected with `SLIT_GUI_E_ARG`.
+
+## Complete layout program (`wWinMain`)
+
+This self-contained program combines `4U` tab-stop alignment (`Host` / `Port`), fixed-width columns
+with ellipsis clipping, `slit_gui_fill`, whole-line scrolling, and `SLIT_GUI_COMPACT`:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    wchar_t host[64];
+    wchar_t port[16];
+    bool active[12];
+} layout_app;
+
+static void describe(slit_gui_win *w, void *u) {
+    layout_app *a = u;
+    slit_gui_text(w, L"Connection (4U aligned)", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_text(w, L"Host", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 1, a->host, 64, 0);
+    slit_gui_break(w);
+    slit_gui_text(w, L"Port", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 2, a->port, 16, 0);
+    slit_gui_break(w);
+
+    slit_gui_put(w, &(slit_gui_box){ .text = L"Endpoint Name (ellipsis when clipped)", .len = -1,
+                                     .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 180 });
+    slit_gui_fill(w);
+    slit_gui_put(w, &(slit_gui_box){ .text = L"Enabled", .len = -1,
+                                     .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 64 });
+    slit_gui_break(w);
+
+    for (int i = 0; i < 12; i++) {
+        wchar_t label[32] = L"Worker-";
+        label[7] = (wchar_t)(L'A' + i);
+        slit_gui_put(w, &(slit_gui_box){ .text = label, .len = 8, .width = 180 });
+        slit_gui_fill(w);
+        slit_gui_put(w, &(slit_gui_box){ .id = 100, .index = i, .behaviour = SLIT_GUI_B_TOGGLE,
+                                         .value = a->active[i] });
+        slit_gui_break(w);
+    }
+
+    slit_gui_fill(w);
+    slit_gui_button(w, 3, L"Close", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    layout_app *a = u;
+    if (e->id == 100 && e->index >= 0 && e->index < 12) {
+        a->active[e->index] = e->value != 0;
+        return true;
+    }
+    if (e->id == 3) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    layout_app app = { .host = L"127.0.0.1", .port = L"8080" };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"SlitGUI Layout",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .flags = SLIT_GUI_COMPACT,
+        .width_dip = 360,
+        .height_dip = 260,
+        .max_boxes = 128,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

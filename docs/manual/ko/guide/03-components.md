@@ -111,3 +111,104 @@ slit_gui_range(w, 5, volume, 0, 100, 10);
 | `F2` | 포커스된 `EDIT` 상자의 편집 줄 열기 |
 | `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | 한 화면 또는 맨 위/아래로 줄 스크롤 |
 | `Esc` | `CANCEL` 버튼이 있으면 실행, 없으면 창 닫기 |
+
+## 전체 구성요소 종합 예제 (`wWinMain`)
+
+아래 전체 소스는 코어의 모든 동작(`PRESS`, `TOGGLE`, `RADIO`, `CHOICE`, `TAB`, `RANGE`, `EDIT`),
+모든 스타일(`NORMAL`, `MUTED`, `HEADING`, `ERROR | BOLD`, `KEY`), 색상 견본(`SLIT_GUI_SWATCH`),
+그리고 `DEFAULT` / `CANCEL` / `DISABLED` 버튼을 `wWinMain` 안에서 한 번에 보여 줍니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    int tab;
+    bool mute;
+    int hand;
+    int layout;
+    int volume;
+    wchar_t name[64];
+} showcase_app;
+
+static const wchar_t *const layouts[] = { L"두벌식", L"세벌식", L"390" };
+
+static void describe(slit_gui_win *w, void *u) {
+    showcase_app *a = u;
+    slit_gui_tab(w, 1, 1, L"컨트롤", a->tab == 0);
+    slit_gui_tab(w, 2, 1, L"검증", a->tab == 1);
+    slit_gui_break(w);
+
+    if (a->tab == 0) {
+        slit_gui_text(w, L"코어 컨트롤", SLIT_GUI_HEADING); slit_gui_break(w);
+        slit_gui_check(w, 10, L"소리 끄기", a->mute); slit_gui_break(w);
+        slit_gui_radio(w, 11, 2, L"왼손", a->hand == 0);
+        slit_gui_radio(w, 12, 2, L"오른손", a->hand == 1); slit_gui_break(w);
+        slit_gui_text(w, L"배열", SLIT_GUI_NORMAL);
+        slit_gui_choice(w, 13, layouts, 3, a->layout); slit_gui_break(w);
+        slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
+        slit_gui_range(w, 14, a->volume, 0, 100, 10); slit_gui_break(w);
+        slit_gui_text(w, L"강조색", SLIT_GUI_NORMAL);
+        slit_gui_put(w, &(slit_gui_box){ .text = L"#9B1B30", .len = -1, .style = SLIT_GUI_KEY,
+                                         .flags = SLIT_GUI_SWATCH, .swatch = RGB(155, 27, 48) });
+        slit_gui_break(w);
+    } else {
+        bool valid = a->name[0] != 0;
+        slit_gui_text(w, L"이름", SLIT_GUI_NORMAL);
+        slit_gui_edit(w, 20, a->name, 64, 0); slit_gui_break(w);
+        if (!valid) slit_gui_text(w, L"이름을 비울 수 없습니다", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
+        else slit_gui_text(w, L"확인 버튼에 Enter를 눌러 적용", SLIT_GUI_MUTED);
+        slit_gui_break(w);
+    }
+
+    slit_gui_fill(w);
+    slit_gui_button(w, 30, L"확인", SLIT_GUI_DEFAULT | (a->name[0] ? 0u : SLIT_GUI_DISABLED));
+    slit_gui_button(w, 31, L"취소", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    showcase_app *a = u;
+    switch (e->id) {
+    case 1: a->tab = 0; return true;
+    case 2: a->tab = 1; return true;
+    case 10: a->mute = e->value != 0; return true;
+    case 11: a->hand = 0; return true;
+    case 12: a->hand = 1; return true;
+    case 13: a->layout = e->value; return true;
+    case 14: a->volume = e->value; return true;
+    case 20: return true;
+    case 30: case 31: slit_gui_close(w); return false;
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    showcase_app app = { .volume = 50, .name = L"SlitGUI" };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"구성요소 종합 예제",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .flags = SLIT_GUI_UNICODE_GLYPHS,
+        .width_dip = 380,
+        .height_dip = 280,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

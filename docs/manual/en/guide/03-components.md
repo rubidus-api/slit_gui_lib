@@ -118,3 +118,104 @@ Summary of keyboard interaction when no edit session is active:
 | `F2` | Open the focused `EDIT` box for typing |
 | `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | Scroll the panel by page or jump to top/bottom |
 | `Esc` | Trigger `CANCEL` button if present, otherwise close the window |
+
+## Complete component showcase (`wWinMain`)
+
+The full program below combines every core behaviour (`PRESS`, `TOGGLE`, `RADIO`, `CHOICE`, `TAB`,
+`RANGE`, `EDIT`), every text style (`NORMAL`, `MUTED`, `HEADING`, `ERROR | BOLD`, `KEY`), a colour
+swatch (`SLIT_GUI_SWATCH`), and `DEFAULT` / `CANCEL` / `DISABLED` button flags inside `wWinMain`:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    int tab;
+    bool mute;
+    int hand;
+    int layout;
+    int volume;
+    wchar_t name[64];
+} showcase_app;
+
+static const wchar_t *const layouts[] = { L"2-set", L"3-set", L"390" };
+
+static void describe(slit_gui_win *w, void *u) {
+    showcase_app *a = u;
+    slit_gui_tab(w, 1, 1, L"Controls", a->tab == 0);
+    slit_gui_tab(w, 2, 1, L"Validation", a->tab == 1);
+    slit_gui_break(w);
+
+    if (a->tab == 0) {
+        slit_gui_text(w, L"Core Controls", SLIT_GUI_HEADING); slit_gui_break(w);
+        slit_gui_check(w, 10, L"Mute sound", a->mute); slit_gui_break(w);
+        slit_gui_radio(w, 11, 2, L"Left hand", a->hand == 0);
+        slit_gui_radio(w, 12, 2, L"Right hand", a->hand == 1); slit_gui_break(w);
+        slit_gui_text(w, L"Layout", SLIT_GUI_NORMAL);
+        slit_gui_choice(w, 13, layouts, 3, a->layout); slit_gui_break(w);
+        slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
+        slit_gui_range(w, 14, a->volume, 0, 100, 10); slit_gui_break(w);
+        slit_gui_text(w, L"Accent", SLIT_GUI_NORMAL);
+        slit_gui_put(w, &(slit_gui_box){ .text = L"#9B1B30", .len = -1, .style = SLIT_GUI_KEY,
+                                         .flags = SLIT_GUI_SWATCH, .swatch = RGB(155, 27, 48) });
+        slit_gui_break(w);
+    } else {
+        bool valid = a->name[0] != 0;
+        slit_gui_text(w, L"Name", SLIT_GUI_NORMAL);
+        slit_gui_edit(w, 20, a->name, 64, 0); slit_gui_break(w);
+        if (!valid) slit_gui_text(w, L"Name cannot be empty", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
+        else slit_gui_text(w, L"Press Enter on OK to apply", SLIT_GUI_MUTED);
+        slit_gui_break(w);
+    }
+
+    slit_gui_fill(w);
+    slit_gui_button(w, 30, L"OK", SLIT_GUI_DEFAULT | (a->name[0] ? 0u : SLIT_GUI_DISABLED));
+    slit_gui_button(w, 31, L"Cancel", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    showcase_app *a = u;
+    switch (e->id) {
+    case 1: a->tab = 0; return true;
+    case 2: a->tab = 1; return true;
+    case 10: a->mute = e->value != 0; return true;
+    case 11: a->hand = 0; return true;
+    case 12: a->hand = 1; return true;
+    case 13: a->layout = e->value; return true;
+    case 14: a->volume = e->value; return true;
+    case 20: return true;
+    case 30: case 31: slit_gui_close(w); return false;
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    showcase_app app = { .volume = 50, .name = L"SlitGUI" };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"Component Showcase",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .flags = SLIT_GUI_UNICODE_GLYPHS,
+        .width_dip = 380,
+        .height_dip = 280,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

@@ -63,3 +63,87 @@ When no edit box is open, the bottom bar acts as a clean single-line status stri
 `slit_gui_set_status(w, L"Saved configuration")` from `on_event` or after any command to give brief
 feedback without adding layout clutter inside `describe`. Calling `slit_gui_set_status(w, NULL)`
 clears the status text.
+
+## Complete edit and status program (`wWinMain`)
+
+This self-contained program exposes a single-line title field, a `SLIT_GUI_MULTILINE` note buffer
+with `edit_lines = 1` and `multi_lines = 6`, an **Edit Notes** button calling `slit_gui_edit_open`,
+and status-bar feedback on commit:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    wchar_t title[64];
+    wchar_t notes[512];
+} edit_app;
+
+static void describe(slit_gui_win *w, void *u) {
+    edit_app *a = u;
+    slit_gui_button(w, 1, L"Edit Notes", 0);
+    slit_gui_button(w, 2, L"Clear Status", 0);
+    slit_gui_fill(w);
+    slit_gui_button(w, 3, L"Close", SLIT_GUI_CANCEL);
+    slit_gui_break(w);
+
+    slit_gui_text(w, L"Title", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 10, a->title, 64, 0);
+    slit_gui_break(w);
+
+    slit_gui_text(w, L"Notes", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 11, a->notes, 512, SLIT_GUI_MULTILINE);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)u;
+    if (e->id == 1) {
+        slit_gui_edit_open(w, 11, 0);
+        return false;
+    }
+    if (e->id == 2) {
+        slit_gui_set_status(w, NULL);
+        return false;
+    }
+    if (e->id == 3) {
+        slit_gui_close(w);
+        return false;
+    }
+    if (e->kind == SLIT_GUI_B_EDIT) {
+        slit_gui_set_status(w, e->id == 10 ? L"Title updated" : L"Notes committed");
+        return true;
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    edit_app app = { .title = L"config.ini", .notes = L"line 1\r\nline 2" };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"Edit and Status",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .width_dip = 380,
+        .height_dip = 260,
+        .edit_lines = 1,
+        .multi_lines = 6,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

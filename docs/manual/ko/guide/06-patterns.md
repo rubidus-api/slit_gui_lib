@@ -45,3 +45,104 @@ SlitGUI는 `slit_gui_create`가 `SLIT_GUI_OK`를 반환한 뒤 **힙 메모리�
 - `text_units`: 한 화면 전체 레이블이 쓰는 총 UTF-16 코드 단위 수 (`0`이면 기본 `4096`).
 
 한도를 넘기면 `slit_gui_put` / `slit_gui_break` / `slit_gui_fill`이 `SLIT_GUI_E_FULL`을 반환합니다.
+
+## 완전한 서비스 대시보드 프로그램 (`wWinMain`)
+
+`CHOICE` 필터, 고정 너비 열, `SLIT_GUI_SWATCH` 상태 배지, 행별 `(id, index)` `RANGE`·`PRESS`
+동작 및 `max_boxes = 256` 설정을 포함한 전체 프로그램입니다:
+
+```c
+#include "src/slit_gui.h"
+
+enum { SVC_COUNT = 3, ID_FILTER = 1, ID_LOAD = 100, ID_ACT = 200, ID_CLOSE = 9 };
+
+typedef struct {
+    int filter;
+    struct { const wchar_t *name; int running; int load; } rows[SVC_COUNT];
+} table_app;
+
+static const wchar_t *const filter_opts[] = { L"전체", L"실행 중", L"중지됨" };
+
+static void describe(slit_gui_win *w, void *u) {
+    table_app *a = u;
+    slit_gui_text(w, L"서비스", SLIT_GUI_HEADING);
+    slit_gui_choice(w, ID_FILTER, filter_opts, 3, a->filter);
+    slit_gui_break(w);
+
+    slit_gui_put(w, &(slit_gui_box){ .text = L"서비스", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 140 });
+    slit_gui_put(w, &(slit_gui_box){ .text = L"상태", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 56 });
+    slit_gui_put(w, &(slit_gui_box){ .text = L"부하", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 150 });
+    slit_gui_put(w, &(slit_gui_box){ .text = L"동작", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 64 });
+    slit_gui_break(w);
+
+    for (int i = 0; i < SVC_COUNT; i++) {
+        if (a->filter == 1 && !a->rows[i].running) continue;
+        if (a->filter == 2 && a->rows[i].running) continue;
+        COLORREF bg = a->rows[i].running ? RGB(29, 110, 55) : RGB(155, 27, 48);
+        slit_gui_put(w, &(slit_gui_box){ .text = a->rows[i].name, .len = -1, .width = 140 });
+        slit_gui_put(w, &(slit_gui_box){ .text = a->rows[i].running ? L"RUN" : L"STOP", .len = -1,
+                                         .flags = SLIT_GUI_SWATCH, .swatch = bg, .width = 56 });
+        slit_gui_put(w, &(slit_gui_box){ .id = ID_LOAD, .index = i, .behaviour = SLIT_GUI_B_RANGE,
+                                         .value = a->rows[i].load, .min = 0, .max = 100, .step = 20, .width = 150 });
+        slit_gui_put(w, &(slit_gui_box){ .id = ID_ACT, .index = i, .text = a->rows[i].running ? L"중지" : L"시작",
+                                         .len = -1, .behaviour = SLIT_GUI_B_PRESS, .width = 64 });
+        slit_gui_break(w);
+    }
+    slit_gui_fill(w);
+    slit_gui_button(w, ID_CLOSE, L"닫기", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    table_app *a = u;
+    if (e->id == ID_FILTER) { a->filter = e->value; return true; }
+    if (e->id == ID_LOAD && e->index >= 0 && e->index < SVC_COUNT) {
+        a->rows[e->index].load = e->value;
+        return true;
+    }
+    if (e->id == ID_ACT && e->index >= 0 && e->index < SVC_COUNT) {
+        a->rows[e->index].running = !a->rows[e->index].running;
+        if (!a->rows[e->index].running) a->rows[e->index].load = 0;
+        return true;
+    }
+    if (e->id == ID_CLOSE) { slit_gui_close(w); }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    table_app app = {
+        .rows = {
+            { L"입력 엔진", 1, 60 },
+            { L"후보 팝업 서비스", 1, 40 },
+            { L"UIA 브리지", 0, 0 },
+        },
+    };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"서비스 표",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .flags = SLIT_GUI_UNICODE_GLYPHS | SLIT_GUI_COMPACT,
+        .width_dip = 500,
+        .height_dip = 220,
+        .max_boxes = 256,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

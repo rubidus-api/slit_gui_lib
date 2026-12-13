@@ -59,3 +59,94 @@ slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); s
 
 촘촘한 표나 후보 목록을 `PANEL`에 담을 때는 `SLIT_GUI_COMPACT`를, 손가락으로 누르기 쉬운 팝업이
 필요할 때는 `SLIT_GUI_TOUCH`를 지정하세요. 두 플래그를 함께 넘기면 `SLIT_GUI_E_ARG` 오류가 반환됩니다.
+
+## 완전한 배치 프로그램 (`wWinMain`)
+
+`4U` 탭 격자 정렬(`Host` / `Port`), 말줄임표가 적용되는 고정 열, `slit_gui_fill`, 줄 스크롤,
+`SLIT_GUI_COMPACT`를 한 파일에 담은 `wWinMain` 전체 소스입니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    wchar_t host[64];
+    wchar_t port[16];
+    bool active[12];
+} layout_app;
+
+static void describe(slit_gui_win *w, void *u) {
+    layout_app *a = u;
+    slit_gui_text(w, L"연결 (4U 정렬)", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_text(w, L"Host", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 1, a->host, 64, 0);
+    slit_gui_break(w);
+    slit_gui_text(w, L"Port", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 2, a->port, 16, 0);
+    slit_gui_break(w);
+
+    slit_gui_put(w, &(slit_gui_box){ .text = L"작업자 이름 (넘치면 말줄임표 표시)", .len = -1,
+                                     .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 180 });
+    slit_gui_fill(w);
+    slit_gui_put(w, &(slit_gui_box){ .text = L"사용", .len = -1,
+                                     .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 64 });
+    slit_gui_break(w);
+
+    for (int i = 0; i < 12; i++) {
+        wchar_t label[32] = L"Worker-";
+        label[7] = (wchar_t)(L'A' + i);
+        slit_gui_put(w, &(slit_gui_box){ .text = label, .len = 8, .width = 180 });
+        slit_gui_fill(w);
+        slit_gui_put(w, &(slit_gui_box){ .id = 100, .index = i, .behaviour = SLIT_GUI_B_TOGGLE,
+                                         .value = a->active[i] });
+        slit_gui_break(w);
+    }
+
+    slit_gui_fill(w);
+    slit_gui_button(w, 3, L"닫기", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    layout_app *a = u;
+    if (e->id == 100 && e->index >= 0 && e->index < 12) {
+        a->active[e->index] = e->value != 0;
+        return true;
+    }
+    if (e->id == 3) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    layout_app app = { .host = L"127.0.0.1", .port = L"8080" };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"SlitGUI 배치 예제",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .flags = SLIT_GUI_COMPACT,
+        .width_dip = 360,
+        .height_dip = 260,
+        .max_boxes = 128,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

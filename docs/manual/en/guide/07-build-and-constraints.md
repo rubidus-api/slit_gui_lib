@@ -3,23 +3,82 @@
 SlitGUI targets clean C23 compilation with GCC (`mingw-w64`) and Clang (`llvm-mingw`) for Windows
 x64, x86, and arm64. MSVC is not a supported toolchain.
 
-## Compiling and linking without a C runtime
+## Building standard `wWinMain` applications
+
+For typical Windows executables using the standard C runtime and a `wWinMain` (or console `main`)
+entry point, compile the core files and link with `-mwindows -municode`:
+
+```sh
+x86_64-w64-mingw32-gcc -std=c2x -Os -Wall -Wextra -Werror -mwindows -municode \
+  -o app.exe app.c src/core/*.c -lkernel32 -luser32 -lgdi32 -ladvapi32
+```
+
+## Compiling and linking without a C runtime (`start`)
 
 To link standalone tiny binaries with no dependency on `msvcrt.dll` or Universal CRT:
 
-1. Include freestanding `memset`, `memcpy`, and `memmove` implementations (`examples/nocrt.c`),
+1. Use `void start(void)` calling `ExitProcess` instead of `wWinMain`.
+2. Include freestanding `memset`, `memcpy`, and `memmove` implementations (`examples/nocrt.c`),
    compiled with `-fno-tree-loop-distribute-patterns` so the optimizer keeps them standalone.
-2. Compile objects with `-std=c2x -Os -fno-stack-protector -fno-stack-check -ffunction-sections -fdata-sections`.
-3. Link with `-nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s` against only the
+3. Compile objects with `-std=c2x -Os -fno-stack-protector -fno-stack-check -ffunction-sections -fdata-sections`.
+4. Link with `-nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s` against only the
    four required system import libraries:
+
+```c
+#include "src/slit_gui.h"
+
+static void describe(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"CRT-free SlitGUI", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_button(w, 1, L"Close", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)u;
+    if (e->id == 1) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w;
+    (void)u;
+    PostQuitMessage(0);
+}
+
+void start(void) {
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"SlitGUI No-CRT",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .width_dip = 280,
+        .height_dip = 140,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        ExitProcess(1);
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    ExitProcess((UINT)msg.wParam);
+}
+```
 
 ```sh
 x86_64-w64-mingw32-gcc -std=c2x -Os -fno-stack-protector -fno-stack-check \
   -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns \
-  -c src/core/*.c examples/nocrt.c examples/settings.c
+  -c src/core/*.c examples/nocrt.c app.c
 
 x86_64-w64-mingw32-gcc -nostdlib -e start -Wl,--subsystem,windows \
-  -Wl,--gc-sections -s -o settings.exe settings.o nocrt.o *.o \
+  -Wl,--gc-sections -s -o app.exe app.o nocrt.o *.o \
   -lkernel32 -luser32 -lgdi32 -ladvapi32
 ```
 

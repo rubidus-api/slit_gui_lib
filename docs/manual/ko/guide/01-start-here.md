@@ -24,34 +24,73 @@ SlitGUI 창은 `slit_gui_desc`의 콜백으로 구동되는 즉각 서술(immedi
 표준 Win32 메시지 루프(`GetMessageW`, `TranslateMessage`, `DispatchMessageW`) 위에서 돌므로
 키보드 이동, 마우스 입력, DPI 변경이 백그라운드 스레드나 폴링 없이 자연스럽게 동작합니다.
 
-## 최소 예제 프로그램
+## 완전한 최소 프로그램 (`wWinMain`)
 
-공개 헤더는 [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h) 하나입니다. 모든 호출은 `slit_gui_win` 포인터
-하나를 통해 이루어지며, 창을 만든 스레드에서만 호출해야 합니다.
+공개 헤더는 [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h) 하나입니다. 모든 호출은 `slit_gui_win` 포인터 하나를 통해 이루어지며, 창을 만든 스레드에서만 호출해야 합니다. 아래는 `#include`부터 `wWinMain`과 메시지 루프까지 곧바로 컴파일해 실행할 수 있는 전체 C23 Win32 코드입니다(콘솔 `int main(void)`에서도 본문은 동일하며, C 런타임 없는 `void start(void)` 진입점은 7장에서 다룹니다):
 
 ```c
 #include "src/slit_gui.h"
 
-typedef struct { bool mute; } app_state;
+typedef struct {
+    bool mute;
+} app_state;
 
 static void describe(slit_gui_win *w, void *u) {
     app_state *a = u;
-    slit_gui_text(w, L"오디오", SLIT_GUI_HEADING); slit_gui_break(w);
-    slit_gui_check(w, 1, L"소리 끄기", a->mute); slit_gui_break(w);
+    slit_gui_text(w, L"오디오", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_check(w, 1, L"소리 끄기", a->mute);
+    slit_gui_break(w);
     slit_gui_fill(w);
     slit_gui_button(w, 2, L"닫기", SLIT_GUI_CANCEL);
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     app_state *a = u;
-    if (e->id == 1) { a->mute = e->value; return true; }
-    if (e->id == 2) { slit_gui_close(w); }
+    if (e->id == 1) {
+        a->mute = e->value != 0;
+        return true;
+    }
+    if (e->id == 2) {
+        slit_gui_close(w);
+    }
     return false;
 }
 
 static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
+    (void)w;
+    (void)u;
     PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst;
+    (void)prev;
+    (void)cmd;
+    (void)show;
+
+    app_state app = { 0 };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"SlitGUI 최소 예제",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .width_dip = 320,
+        .height_dip = 160,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
 }
 ```
 

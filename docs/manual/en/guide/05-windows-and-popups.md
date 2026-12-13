@@ -56,3 +56,93 @@ For system-wide display helpers — such as an IME candidate popup shown over an
 focused window inside a text-service host — set **`SLIT_GUI_UNOWNED`** in `desc.flags` with
 `owner = NULL`. Trying to create a `POPUP` or `OVERLAY` with `owner == NULL` without
 `SLIT_GUI_UNOWNED` fails with `SLIT_GUI_E_ARG`.
+
+## Complete owner + popup + overlay program (`wWinMain`)
+
+This self-contained program launches a `SLIT_GUI_PANEL` and toggles both an anchored
+`SLIT_GUI_POPUP` and a click-through `SLIT_GUI_OVERLAY` without stealing focus from the panel:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    slit_gui_win *pop;
+    slit_gui_win *ov;
+} popup_app;
+
+static void describe_pop(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"1 Candidate A", SLIT_GUI_NORMAL);
+    slit_gui_text(w, L"2 Candidate B", SLIT_GUI_NORMAL);
+}
+
+static void describe_ov(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"IME ON", SLIT_GUI_HEADING);
+}
+
+static void describe_main(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"Non-activating windows", SLIT_GUI_HEADING); slit_gui_break(w);
+    slit_gui_button(w, 1, L"Toggle Popup", 0);
+    slit_gui_button(w, 2, L"Toggle Overlay", 0); slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_button(w, 3, L"Close", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    popup_app *a = u;
+    RECT r;
+    GetWindowRect(slit_gui_hwnd(w), &r);
+    if (e->id == 1) {
+        if (!a->pop) {
+            slit_gui_desc dp = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w),
+                                 .describe = describe_pop };
+            if (slit_gui_create(&dp, &a->pop) != SLIT_GUI_OK) return false;
+        }
+        if (slit_gui_visible(a->pop)) slit_gui_hide(a->pop);
+        else slit_gui_show_at(a->pop, (RECT){ r.left + 12, r.top + 48, r.left + 180, r.top + 72 });
+    } else if (e->id == 2) {
+        if (!a->ov) {
+            slit_gui_desc dov = { .kind = SLIT_GUI_OVERLAY, .owner = slit_gui_hwnd(w),
+                                  .describe = describe_ov };
+            if (slit_gui_create(&dov, &a->ov) != SLIT_GUI_OK) return false;
+        }
+        if (slit_gui_visible(a->ov)) slit_gui_hide(a->ov);
+        else slit_gui_show_at(a->ov, (RECT){ r.left + 200, r.top + 48, r.left + 280, r.top + 72 });
+    } else if (e->id == 3) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    popup_app app = { 0 };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"Popups and Overlays",
+        .describe = describe_main,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .width_dip = 340,
+        .height_dip = 170,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

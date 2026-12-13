@@ -27,34 +27,73 @@ Because the window runs a real Win32 message loop (`GetMessageW`, `TranslateMess
 `DispatchMessageW`), keyboard navigation, mouse input, DPI changes, and standard message routing
 work without polling or background threads.
 
-## A minimal program
+## Complete minimal program (`wWinMain`)
 
-The complete header is [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h). Every caller uses one handle type
-(`slit_gui_win`) and operates on a single thread — the thread that created the window.
+The complete header is [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h). Every caller uses one handle type (`slit_gui_win`) and operates on a single thread — the thread that created the window. Below is a full, self-contained C23 Win32 program from `#include` through `wWinMain` and its message loop (`int main(void)` in a console build uses the exact same body, while CRT-free builds use `void start(void)` shown in Chapter 7):
 
 ```c
 #include "src/slit_gui.h"
 
-typedef struct { bool mute; } app_state;
+typedef struct {
+    bool mute;
+} app_state;
 
 static void describe(slit_gui_win *w, void *u) {
     app_state *a = u;
-    slit_gui_text(w, L"Audio", SLIT_GUI_HEADING); slit_gui_break(w);
-    slit_gui_check(w, 1, L"Mute output", a->mute); slit_gui_break(w);
+    slit_gui_text(w, L"Audio", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_check(w, 1, L"Mute output", a->mute);
+    slit_gui_break(w);
     slit_gui_fill(w);
     slit_gui_button(w, 2, L"Close", SLIT_GUI_CANCEL);
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     app_state *a = u;
-    if (e->id == 1) { a->mute = e->value; return true; }
-    if (e->id == 2) { slit_gui_close(w); }
+    if (e->id == 1) {
+        a->mute = e->value != 0;
+        return true;
+    }
+    if (e->id == 2) {
+        slit_gui_close(w);
+    }
     return false;
 }
 
 static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
+    (void)w;
+    (void)u;
     PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst;
+    (void)prev;
+    (void)cmd;
+    (void)show;
+
+    app_state app = { 0 };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"SlitGUI Minimal",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .width_dip = 320,
+        .height_dip = 160,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
 }
 ```
 

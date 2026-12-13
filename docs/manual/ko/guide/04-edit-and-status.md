@@ -59,3 +59,86 @@ if (e->id == BTN_EDIT) {
 편집 상자가 닫혀 있을 때 아래쪽 줄은 깔끔한 상태 표시줄 역할을 합니다. `on_event`나 명령 실행 뒤
 `slit_gui_set_status(w, L"설정을 저장했습니다")`를 호출하면 레이아웃을 어지럽히지 않고 짧은 결과를
 알릴 수 있으며, `NULL`을 넘기면 지워집니다.
+
+## 완전한 편집 및 상태 줄 프로그램 (`wWinMain`)
+
+한 줄 `EDIT` 제목 입력, `edit_lines = 1`·`multi_lines = 6` 설정의 `SLIT_GUI_MULTILINE` 노트 버퍼,
+`slit_gui_edit_open` 호출 버튼, `slit_gui_set_status` 상태 피드백을 모두 포함한 전체 코드입니다:
+
+```c
+#include "src/slit_gui.h"
+
+typedef struct {
+    wchar_t title[64];
+    wchar_t notes[512];
+} edit_app;
+
+static void describe(slit_gui_win *w, void *u) {
+    edit_app *a = u;
+    slit_gui_button(w, 1, L"메모 편집", 0);
+    slit_gui_button(w, 2, L"상태 지우기", 0);
+    slit_gui_fill(w);
+    slit_gui_button(w, 3, L"닫기", SLIT_GUI_CANCEL);
+    slit_gui_break(w);
+
+    slit_gui_text(w, L"제목", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 10, a->title, 64, 0);
+    slit_gui_break(w);
+
+    slit_gui_text(w, L"메모", SLIT_GUI_NORMAL);
+    slit_gui_edit(w, 11, a->notes, 512, SLIT_GUI_MULTILINE);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)u;
+    if (e->id == 1) {
+        slit_gui_edit_open(w, 11, 0);
+        return false;
+    }
+    if (e->id == 2) {
+        slit_gui_set_status(w, NULL);
+        return false;
+    }
+    if (e->id == 3) {
+        slit_gui_close(w);
+        return false;
+    }
+    if (e->kind == SLIT_GUI_B_EDIT) {
+        slit_gui_set_status(w, e->id == 10 ? L"제목을 갱신했습니다" : L"메모를 반영했습니다");
+        return true;
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w; (void)u;
+    PostQuitMessage(0);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    edit_app app = { .title = L"config.ini", .notes = L"첫째 줄\r\n둘째 줄" };
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"편집 및 상태 줄",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .user = &app,
+        .width_dip = 380,
+        .height_dip = 260,
+        .edit_lines = 1,
+        .multi_lines = 6,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    return (int)msg.wParam;
+}
+```

@@ -3,24 +3,83 @@
 SlitGUI는 Windows x64, x86, arm64용 GCC(`mingw-w64`) 및 Clang(`llvm-mingw`) C23 빌드를 지원합니다.
 MSVC는 지원 대상에서 제외합니다.
 
-## C 런타임 없이 컴파일·링크하기
+## 일반 `wWinMain` 프로그램 빌드하기
+
+표준 C 런타임과 `wWinMain`(또는 콘솔 `main`) 진입점을 쓰는 일반적인 Windows 실행 파일은
+`-mwindows -municode` 옵션으로 코어 파일과 함께 링크합니다:
+
+```sh
+x86_64-w64-mingw32-gcc -std=c2x -Os -Wall -Wextra -Werror -mwindows -municode \
+  -o app.exe app.c src/core/*.c -lkernel32 -luser32 -lgdi32 -ladvapi32
+```
+
+## C 런타임 없이 컴파일·링크하기 (`start`)
 
 `msvcrt.dll`이나 Universal CRT 의존성이 전혀 없는 소형 단독 실행 파일을 만들려면:
 
-1. 독립형 `memset`, `memcpy`, `memmove` 구현(`examples/nocrt.c`)을 포함하고
+1. `wWinMain` 대신 `ExitProcess`로 끝나는 `void start(void)` 진입점을 씁니다.
+2. 독립형 `memset`, `memcpy`, `memmove` 구현(`examples/nocrt.c`)을 포함하고
    `-fno-tree-loop-distribute-patterns` 옵션으로 컴파일해 자기 참조 호출 변환을 막습니다.
-2. `-std=c2x -Os -fno-stack-protector -fno-stack-check -ffunction-sections -fdata-sections`로
+3. `-std=c2x -Os -fno-stack-protector -fno-stack-check -ffunction-sections -fdata-sections`로
    오브젝트를 컴파일합니다.
-3. `-nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s`로 필수 시스템 라이브러리 네
+4. `-nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s`로 필수 시스템 라이브러리 네
    개만 링크합니다:
+
+```c
+#include "src/slit_gui.h"
+
+static void describe(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"무 CRT SlitGUI", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_button(w, 1, L"닫기", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)u;
+    if (e->id == 1) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+static void on_close(slit_gui_win *w, void *u) {
+    (void)w;
+    (void)u;
+    PostQuitMessage(0);
+}
+
+void start(void) {
+    slit_gui_desc desc = {
+        .kind = SLIT_GUI_PANEL,
+        .title = L"SlitGUI 무 CRT",
+        .describe = describe,
+        .on_event = on_event,
+        .on_close = on_close,
+        .width_dip = 280,
+        .height_dip = 140,
+    };
+    slit_gui_win *win = NULL;
+    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
+        ExitProcess(1);
+    }
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    ExitProcess((UINT)msg.wParam);
+}
+```
 
 ```sh
 x86_64-w64-mingw32-gcc -std=c2x -Os -fno-stack-protector -fno-stack-check \
   -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns \
-  -c src/core/*.c examples/nocrt.c examples/settings.c
+  -c src/core/*.c examples/nocrt.c app.c
 
 x86_64-w64-mingw32-gcc -nostdlib -e start -Wl,--subsystem,windows \
-  -Wl,--gc-sections -s -o settings.exe settings.o nocrt.o *.o \
+  -Wl,--gc-sections -s -o app.exe app.o nocrt.o *.o \
   -lkernel32 -luser32 -lgdi32 -ladvapi32
 ```
 
