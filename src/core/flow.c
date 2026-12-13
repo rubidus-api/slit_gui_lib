@@ -124,10 +124,19 @@ int slit__scroll_clamp(int top, int lines, int visible) {
 int slit__scrollbar_layout(slit__rect v, int bar_w, int arrow_h, int min_thumb,
                            int lines, int visible, int top, slit__scrollbar *sb) {
     if (lines <= visible || visible <= 0) return 0;
+    int bar_h = v.b - v.t;
+    if (bar_h < 0) bar_h = 0;
     sb->bar = (slit__rect){ v.r - bar_w, v.t, v.r, v.b };
-    sb->down = (slit__rect){ v.r - bar_w, v.b - arrow_h, v.r, v.b };
-    sb->up = (slit__rect){ v.r - bar_w, v.b - 2 * arrow_h, v.r, v.b - arrow_h };
-    sb->track = (slit__rect){ v.r - bar_w, v.t, v.r, v.b - 2 * arrow_h };
+    if (arrow_h > 0 && bar_h / 2 < arrow_h) {
+        int mid = v.t + bar_h / 2;
+        sb->track = (slit__rect){ v.r - bar_w, v.t, v.r, v.t };
+        sb->up = (slit__rect){ v.r - bar_w, v.t, v.r, mid };
+        sb->down = (slit__rect){ v.r - bar_w, mid, v.r, v.b };
+    } else {
+        sb->down = (slit__rect){ v.r - bar_w, v.b - arrow_h, v.r, v.b };
+        sb->up = (slit__rect){ v.r - bar_w, v.b - 2 * arrow_h, v.r, v.b - arrow_h };
+        sb->track = (slit__rect){ v.r - bar_w, v.t, v.r, v.b - 2 * arrow_h };
+    }
     int th = sb->track.b - sb->track.t;
     if (th < 0) th = 0;
     int h = (int)slit__scale_u32((unsigned)visible, (unsigned)th, (unsigned)lines, 0);
@@ -151,10 +160,19 @@ int slit__scrollbar_hit(const slit__scrollbar *sb, int x, int y) {
 int slit__hscrollbar_layout(slit__rect v, int bar_h, int arrow_w, int min_thumb,
                              int content_w, int view_w, int scroll_x, slit__hscrollbar *sb) {
     if (content_w <= view_w || view_w <= 0) return 0;
+    int bar_len = v.r - v.l;
+    if (bar_len < 0) bar_len = 0;
     sb->bar = (slit__rect){ v.l, v.b - bar_h, v.r, v.b };
-    sb->right = (slit__rect){ v.r - arrow_w, v.b - bar_h, v.r, v.b };
-    sb->left = (slit__rect){ v.r - 2 * arrow_w, v.b - bar_h, v.r - arrow_w, v.b };
-    sb->track = (slit__rect){ v.l, v.b - bar_h, v.r - 2 * arrow_w, v.b };
+    if (arrow_w > 0 && bar_len / 2 < arrow_w) {
+        int mid = v.l + bar_len / 2;
+        sb->track = (slit__rect){ v.l, v.b - bar_h, v.l, v.b };
+        sb->left = (slit__rect){ v.l, v.b - bar_h, mid, v.b };
+        sb->right = (slit__rect){ mid, v.b - bar_h, v.r, v.b };
+    } else {
+        sb->right = (slit__rect){ v.r - arrow_w, v.b - bar_h, v.r, v.b };
+        sb->left = (slit__rect){ v.r - 2 * arrow_w, v.b - bar_h, v.r - arrow_w, v.b };
+        sb->track = (slit__rect){ v.l, v.b - bar_h, v.r - 2 * arrow_w, v.b };
+    }
     int tw = sb->track.r - sb->track.l;
     if (tw < 0) tw = 0;
     int w = (int)slit__scale_u32((unsigned)view_w, (unsigned)tw, (unsigned)content_w, 0);

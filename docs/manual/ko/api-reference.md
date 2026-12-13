@@ -117,7 +117,9 @@ enum {
     SLIT_GUI_TOUCH          = 8,
     SLIT_GUI_QUIT_ON_CLOSE  = 16,
     SLIT_GUI_NO_WRAP        = 32,
-    SLIT_GUI_FOCUSABLE      = 64
+    SLIT_GUI_FOCUSABLE      = 64,
+    SLIT_GUI_TIGHT          = 128,
+    SLIT_GUI_HIDDEN         = 256
 };
 
 typedef struct slit_gui_desc {
@@ -143,7 +145,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out)` | 호출자가 만든 `HWND`에 부착(`GWLP_USERDATA` 미사용) |
 | `bool slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)` | 호출자 `WndProc`에서 메시지 라우팅; 소비 시 `*out` 설정 후 `true` 반환 |
 | `slit_gui_status slit_gui_detach(slit_gui_win *w)` | `DestroyWindow` 전에 부착된 `slit_gui_win` 명시적 분리(`WM_NCDESTROY`에서도 자동 정리) |
-| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 자체 `HWND`를 여는 통합 팩토리(`PANEL`/`CHILD` 준비, `POPUP`/`OVERLAY` 숨김 생성). `d->flags`에 `SLIT_GUI_QUIT_ON_CLOSE`를 넣으면 `WM_DESTROY`에서 `PostQuitMessage(0)` 호출 |
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 자체 `HWND`를 여는 통합 팩토리(`PANEL`/`CHILD`는 `SLIT_GUI_HIDDEN`이 없으면 바로 표시, `POPUP`/`OVERLAY`는 숨김 생성). `d->flags`에 `SLIT_GUI_QUIT_ON_CLOSE`를 넣으면 `WM_DESTROY`에서 `PostQuitMessage(0)` 호출 |
 | `slit_gui_status slit_gui_create_panel(const wchar_t *title, describe, on_event, user, int width_dip, int height_dip, slit_gui_win **out)` | `SLIT_GUI_QUIT_ON_CLOSE`를 켠 `SLIT_GUI_PANEL`을 바로 여는 인라인 문법 설탕 래퍼 |
 | `slit_gui_status slit_gui_create_child(HWND parent, describe, on_event, user, slit_gui_win **out)` | `parent` 안에 `WS_CHILD \| WS_TABSTOP` 기반 `SLIT_GUI_CHILD` 자식 패널을 여는 인라인 문법 설탕(`edit_lines = 0`) |
 | `slit_gui_status slit_gui_create_popup(HWND owner, describe, on_event, user, slit_gui_win **out)` | `owner`가 소유하는 숨겨진 비활성 `SLIT_GUI_POPUP`을 만드는 인라인 문법 설탕 |
@@ -159,6 +161,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | `(id, index)` 상자의 하단 `EDIT` 편집 줄 열기 |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | 내부 Win32 `HWND` 핸들 반환 |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | 창 현재 DPI 기준으로 DIP(1/96인치)를 픽셀로 변환 |
+| `bool slit_gui_box_rect(const slit_gui_win *w, int id, int index, RECT *out_rect)` | 화면에 보이는 상자 `(id, index)`의 클라이언트 픽셀 `RECT` 조회(`id == 0`인 `B_NONE` 제외, 숨겨지거나 없으면 `false`) |
 
 ## `describe` 함수와 한 줄 편의 함수
 

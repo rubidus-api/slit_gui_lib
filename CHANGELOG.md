@@ -6,6 +6,27 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.6] - 2026-12-14
+
+### Added
+
+- `SLIT_GUI_TIGHT` window flag (`128`) for compact horizontal toolbars: omits `cell` width rounding
+  and `4U` tab-stop snapping so adjacent controls pack by `gap` alone while retaining internal
+  anti-jitter presizing.
+- `SLIT_GUI_HIDDEN` window flag (`256`) so `SLIT_GUI_PANEL` and `SLIT_GUI_CHILD` windows stay hidden
+  after `slit_gui_create` until caller preparation completes and `slit_gui_show` runs.
+- `slit_gui_box_rect(w, id, index, &out_rect)` public helper (backed by `slit__panel_find_box_rect`)
+  returning the viewport-clipped client-pixel `RECT` of a visible control for Win32 tooltips and
+  anchors.
+
+### Fixed
+
+- Clamped vertical mouse-wheel scroll step to `min(visible, 3)` lines per notch so wrapped 1-row
+  (`visible == 1`) toolbars step cleanly one row at a time.
+- Clamped short vertical and horizontal scrollbar layouts when viewport size is smaller than two
+  arrow buttons so up/down (or left/right) arrows split available space cleanly without overlapping
+  or negative coordinates.
+
 ## [0.0.5] - 2026-12-14
 
 ### Added

@@ -49,9 +49,12 @@ static void desc_normalize(void) {
     CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == SLIT__WF_FOCUSABLE, "focusable popup accepted");
     in = (slit__desc_spec){ SLIT__K_OVERLAY, 1, 1, SLIT__WF_FOCUSABLE, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "focusable overlay rejected");
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_TIGHT | SLIT__WF_HIDDEN, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == (SLIT__WF_TIGHT | SLIT__WF_HIDDEN),
+          "tight and hidden accepted and preserved");
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_COMPACT | SLIT__WF_TOUCH, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "compact+touch conflict rejected");
-    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x80u, 0, 0, 0, 0, 0, 0, 0 };
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x200u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "out-of-range win flags rejected");
 
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0u, -1, 0, 0, 0, 0, 0, 0 };

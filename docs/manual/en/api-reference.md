@@ -118,7 +118,9 @@ enum {
     SLIT_GUI_TOUCH          = 8,
     SLIT_GUI_QUIT_ON_CLOSE  = 16,
     SLIT_GUI_NO_WRAP        = 32,
-    SLIT_GUI_FOCUSABLE      = 64
+    SLIT_GUI_FOCUSABLE      = 64,
+    SLIT_GUI_TIGHT          = 128,
+    SLIT_GUI_HIDDEN         = 256
 };
 
 typedef struct slit_gui_desc {
@@ -144,7 +146,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out)` | Bind SlitGUI to a caller-created `HWND` without touching `GWLP_USERDATA` |
 | `bool slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)` | Route a message inside the caller's `WndProc`; returns `true` and fills `*out` if handled |
 | `slit_gui_status slit_gui_detach(slit_gui_win *w)` | Unbind an attached `slit_gui_win` explicitly before `DestroyWindow`; auto-runs on `WM_NCDESTROY` otherwise |
-| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Convenience factory creating its own `HWND` (`PANEL`/`CHILD` ready; `POPUP`/`OVERLAY` hidden). Pass `SLIT_GUI_QUIT_ON_CLOSE` in `d->flags` to call `PostQuitMessage(0)` on `WM_DESTROY` |
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Convenience factory creating its own `HWND` (`PANEL`/`CHILD` ready unless `SLIT_GUI_HIDDEN`; `POPUP`/`OVERLAY` hidden). Pass `SLIT_GUI_QUIT_ON_CLOSE` in `d->flags` to call `PostQuitMessage(0)` on `WM_DESTROY` |
 | `slit_gui_status slit_gui_create_panel(const wchar_t *title, describe, on_event, user, int width_dip, int height_dip, slit_gui_win **out)` | Inline syntactic sugar over `slit_gui_create` opening a `SLIT_GUI_PANEL` with `SLIT_GUI_QUIT_ON_CLOSE` |
 | `slit_gui_status slit_gui_create_child(HWND parent, describe, on_event, user, slit_gui_win **out)` | Inline syntactic sugar opening a `WS_CHILD \| WS_TABSTOP` `SLIT_GUI_CHILD` pane inside `parent` (`edit_lines = 0`) |
 | `slit_gui_status slit_gui_create_popup(HWND owner, describe, on_event, user, slit_gui_win **out)` | Inline syntactic sugar creating a hidden non-activating `SLIT_GUI_POPUP` owned by `owner` |
@@ -160,6 +162,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | Open the bottom `EDIT` bar for box `(id, index)` |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | Return underlying Win32 `HWND` |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | Convert DIPs (1/96 in) to pixels for `w`'s current DPI |
+| `bool slit_gui_box_rect(const slit_gui_win *w, int id, int index, RECT *out_rect)` | Query a visible box's client-pixel `RECT` by `(id, index)` (ignores `B_NONE` with `id == 0`; returns `false` if hidden or absent) |
 
 ## `describe` functions and inline helpers
 

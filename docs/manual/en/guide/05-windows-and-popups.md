@@ -311,7 +311,17 @@ Use these lifecycle functions to toggle popups cleanly without tearing them down
   (such as the current candidate page or chip glyph) changed.
 - `slit_gui_close(w)`: destroy the window and trigger `on_close`.
 
+- `slit_gui_box_rect(w, id, index, &rc)`: query a visible control's client-pixel `RECT` (clipped to the viewport and excluding `SLIT_GUI_B_NONE` with `id == 0`), e.g. to update Win32 `TOOLTIPS_CLASSW` tool rectangles without reimplementing flow math.
+
 ![IME candidate POPUP, composition chip OVERLAY, and code-point POPUP](../../../../screenshots/app-ime-popups.png)
+
+## Deferred window reveal (`SLIT_GUI_HIDDEN`) and wait feedback
+
+Create top-level or child surfaces hidden before exposing them to the user so uninitialized frames never flash on screen:
+
+1. **Create hidden → Prepare → First frame → Show**: pass `SLIT_GUI_HIDDEN` in `slit_gui_desc.flags` (or create your own `HWND` without `WS_VISIBLE` and bind with `slit_gui_attach`), restore window placement/state, ensure the first layout/paint frame is populated, and only then call `slit_gui_show(w)` or `ShowWindow`.
+2. **Immediate lightweight wait feedback**: before slow startup work or potentially blocking I/O (network paths, archives, font enumeration, directory scans, child processes), show a lightweight, non-activating GDI wait card (`SLIT_GUI_POPUP` / `SLIT_GUI_OVERLAY` with `UpdateWindow`) so the UI never appears frozen, then close or hide it as soon as the main content is ready.
+3. **Never synchronously `stat` remote/UNC paths on startup**: when restoring recent folders or session layout at boot, avoid blocking `GetFileAttributes` / `stat` calls on network or UNC targets on the UI thread.
 
 ## Ownership and `SLIT_GUI_UNOWNED`
 

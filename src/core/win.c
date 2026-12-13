@@ -350,6 +350,15 @@ slit_gui_status slit_gui_close(slit__win *w) {   /* after the current message: n
 }
 HWND slit_gui_hwnd(const slit__win *w) { return (w && slit__life_alive(&w->life)) ? w->hwnd : NULL; }
 int slit_gui_px(const slit__win *w, int dip) { return slit__px(dip, w ? w->dpi : 96); }
+bool slit_gui_box_rect(const slit__win *w, int id, int index, RECT *out_rect) {
+    if (!out_rect) return false;
+    *out_rect = (RECT){ 0, 0, 0, 0 };
+    if (check_win(w) != SLIT_GUI_OK) return false;
+    slit__rect r;
+    if (!slit__panel_find_box_rect(&w->panel, id, index, &r)) return false;
+    *out_rect = (RECT){ r.l, r.t, r.r, r.b };
+    return true;
+}
 
 static unsigned mods(void) {
     return (GetKeyState(VK_SHIFT) < 0 ? SLIT__M_SHIFT : 0) | (GetKeyState(VK_CONTROL) < 0 ? SLIT__M_CTRL : 0) |
@@ -872,6 +881,10 @@ slit_gui_status slit_gui_show(slit__win *w) {
     int dpi = dpi_of(w->hwnd);
     if (dpi != w->dpi) { w->dpi = dpi; make_fonts(w); }
     read_look(w);
+    if (slit__life_alive(&w->life) && w->hwnd) {
+        RECT cr; GetClientRect(w->hwnd, &cr);
+        back_buffer(w, cr.right, cr.bottom);
+    }
     rebuild(w);
     if (slit__life_alive(&w->life) && w->hwnd)
         ShowWindow(w->hwnd, is_interactive_host(w) ? SW_SHOW : SW_SHOWNOACTIVATE);
@@ -916,6 +929,7 @@ static slit_gui_status win_alloc_init(const slit_gui_desc *d, int has_owner, con
     w->panel.look = &w->look;
     slit__panel_init(&w->panel);
     w->panel.no_wrap = (dn_in->flags & SLIT_GUI_NO_WRAP) != 0;
+    w->panel.tight = (dn_in->flags & SLIT_GUI_TIGHT) != 0;
     w->panel.framed = (dn_in->kind == SLIT_GUI_POPUP);
     w->thread = GetCurrentThreadId();
     slit__life_init(&w->life);
@@ -996,9 +1010,11 @@ slit_gui_status slit_gui_create(const slit_gui_desc *d, slit__win **out) {
     int cx = dn.kind == SLIT_GUI_PANEL ? CW_USEDEFAULT : 0, cy = dn.kind == SLIT_GUI_PANEL ? CW_USEDEFAULT : 0;
     int cw = dn.kind == SLIT_GUI_PANEL ? 100 : dn.kind == SLIT_GUI_CHILD ? 0 : 1;
     int ch = dn.kind == SLIT_GUI_PANEL ? 100 : dn.kind == SLIT_GUI_CHILD ? 0 : 1;
+    DWORD style = kinds[dn.kind].style;
+    if (dn.kind == SLIT_GUI_CHILD && (dn.flags & SLIT_GUI_HIDDEN)) style &= ~WS_VISIBLE;
     DWORD ex = kinds[dn.kind].ex;
     if (dn.kind == SLIT_GUI_POPUP && (dn.flags & SLIT_GUI_FOCUSABLE)) ex &= ~WS_EX_NOACTIVATE;
-    HWND h = CreateWindowExW(ex, L"SlitGUI", d->title ? d->title : L"", kinds[dn.kind].style,
+    HWND h = CreateWindowExW(ex, L"SlitGUI", d->title ? d->title : L"", style,
                              cx, cy, cw, ch, d->owner, NULL, inst, w);
     if (!h) { slit__life_detach(&w->life); win_release(w); return SLIT_GUI_E_SYSTEM; }
     if (dn.kind == SLIT_GUI_OVERLAY) SetLayeredWindowAttributes(h, 0, 235, LWA_ALPHA);
@@ -1006,10 +1022,14 @@ slit_gui_status slit_gui_create(const slit_gui_desc *d, slit__win **out) {
     w->dpi = dpi_of(h); make_fonts(w);
     if (dn.kind == SLIT_GUI_PANEL) {
         RECT r = { 0, 0, slit__px(dn.width_dip, w->dpi), slit__px(dn.height_dip, w->dpi) };
-        AdjustWindowRectEx(&r, kinds[0].style, FALSE, 0);
+        AdjustWindowRectEx(&r, style, FALSE, 0);
         SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-        if (slit__life_alive(&w->life)) rebuild(w);
-        if (slit__life_alive(&w->life) && w->hwnd) ShowWindow(h, SW_SHOW);
+        if (slit__life_alive(&w->life) && w->hwnd) {
+            RECT cr; GetClientRect(h, &cr);
+            back_buffer(w, cr.right, cr.bottom);
+            rebuild(w);
+        }
+        if (slit__life_alive(&w->life) && w->hwnd && !(dn.flags & SLIT_GUI_HIDDEN)) ShowWindow(h, SW_SHOW);
     } else if (dn.kind == SLIT_GUI_CHILD) {
         if (dn.width_dip > 0 && dn.height_dip > 0)
             SetWindowPos(h, NULL, 0, 0, slit__px(dn.width_dip, w->dpi), slit__px(dn.height_dip, w->dpi),

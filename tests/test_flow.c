@@ -164,6 +164,14 @@ static void audit_l2_flow(void) {
     CHECK(slit__scrollbar_layout((slit__rect){ 0, 0, 200, 20 }, 16, 16, 8, 50, 5, 10, &sb) == 1,
           "tiny viewport scrollbar");
     CHECK(sb.thumb.t == sb.track.t && sb.thumb.b == sb.track.t, "clamped track height yields empty thumb without negative span");
+    CHECK(slit__scrollbar_layout((slit__rect){ 0, 0, 200, 22 }, 16, 16, 12, 3, 1, 0, &sb) == 1 &&
+          sb.up.l == 184 && sb.up.t == 0 && sb.up.r == 200 && sb.up.b == 11 &&
+          sb.down.l == 184 && sb.down.t == 11 && sb.down.r == 200 && sb.down.b == 22 &&
+          sb.track.t == sb.track.b && sb.thumb.t == sb.thumb.b,
+          "1-row vertical scrollbar splits up/down arrows cleanly: up %d..%d down %d..%d",
+          sb.up.t, sb.up.b, sb.down.t, sb.down.b);
+    CHECK(slit__scrollbar_hit(&sb, 190, 5) == SLIT__HIT_UP &&
+          slit__scrollbar_hit(&sb, 190, 16) == SLIT__HIT_DOWN, "1-row vertical arrow hits");
 }
 
 static void no_wrap_and_hbar(void) {
@@ -190,6 +198,12 @@ static void no_wrap_and_hbar(void) {
     CHECK(slit__hscrollbar_hit(&hb, 140, 92) == SLIT__HIT_PAGE_DOWN, "hbar page-right");
     CHECK(slit__hscrollbar_layout((slit__rect){ 0, 0, 200, 100 }, 16, 16, 12, 100000000, 50, 50000000, &hb) == 1 &&
           hb.thumb.r - hb.thumb.l == 12 && hb.thumb.r <= hb.track.r, "huge content_w keeps min_thumb inside track");
+    CHECK(slit__hscrollbar_layout((slit__rect){ 0, 0, 20, 100 }, 16, 16, 12, 100, 20, 0, &hb) == 1 &&
+          hb.left.l == 0 && hb.left.r == 10 && hb.right.l == 10 && hb.right.r == 20 &&
+          hb.track.l == hb.track.r && hb.thumb.l == hb.thumb.r,
+          "narrow hbar splits left/right arrows cleanly");
+    CHECK(slit__hscrollbar_hit(&hb, 5, 92) == SLIT__HIT_UP &&
+          slit__hscrollbar_hit(&hb, 15, 92) == SLIT__HIT_DOWN, "narrow hbar arrow hits");
 }
 
 int main(void) {

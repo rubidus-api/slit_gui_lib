@@ -635,4 +635,76 @@ static void alignment_and_frame(void) {
           "range draws ACCENT filled square and LINE empty square");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); return T_END("test_panel"); }
+static void tight_toolbar_and_rects(void) {
+    rec_port rpt = { 0 }; slit__port Pt = rec_port_make(&rpt, 8, 20);
+    slit__box bt[8]; slit__item itt[8]; wchar_t lblt[256]; slit__frag frt[32];
+    memset(bt, 0, sizeof bt);
+    bt[0] = (slit__box){ .id = 10, .index = 0, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Go", .len = 2 };
+    bt[1] = (slit__box){ .id = 11, .index = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"On", .len = 2, .value = 0 };
+    bt[2] = (slit__box){ .id = 12, .index = 0, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Find", .len = 4 };
+    bt[3] = (slit__box){ .id = 0,  .index = 0, .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Sep", .len = 3 };
+    bt[4] = (slit__box){ .id = 99, .index = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Tag", .len = 3 };
+    bt[5] = (slit__box){ .id = 13, .index = 0, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Help", .len = 4 };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bt; q.n = 6; q.items = itt; q.labels = lblt; q.label_cap = 256;
+    q.frags = frt; q.frag_cap = 32;
+    q.tight = 1; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    slit__panel_metrics(&q, 16, 12, 96, 0);
+    CHECK(q.m.cell == 12 && q.m.tab == 0, "tight metrics clear tab stop while keeping cell: cell=%d tab=%d", q.m.cell, q.m.tab);
+
+    /* Wide 1-row toolbar: boxes pack strictly by m.gap (4 px), without 12 px rounding or 48 px tab snaps */
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 400, 40 }) == 0, "tight wide layout");
+    CHECK(frt[0].r.l == 0 && frt[0].r.r == 28 && frt[1].r.l == 32 && frt[1].r.r == 92 &&
+          frt[2].r.l == 96 && frt[2].r.r == 140,
+          "tight packing separates by 4px gap: [%d..%d] [%d..%d] [%d..%d]",
+          frt[0].r.l, frt[0].r.r, frt[1].r.l, frt[1].r.r, frt[2].r.l, frt[2].r.r);
+    bt[1].value = 1;
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 400, 40 }) == 0 && frt[2].r.l == 96,
+          "tight toggle keeps anti-jitter presize offset: %d", frt[2].r.l);
+
+    /* 1-row wrapped toolbar (visible == 1): wheel steps by 1 line and short scrollbar stays usable */
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 112, 30 }) == 0, "1-row wrapped layout");
+    CHECK(q.visible == 1 && q.lines >= 3 && q.has_bar, "1-row wraps into %d lines with bar", q.lines);
+    CHECK(q.sb.up.t >= q.content.t && q.sb.up.b == q.sb.down.t && q.sb.down.b <= q.content.b &&
+          q.sb.up.b - q.sb.up.t > 0 && q.sb.down.b - q.sb.down.t > 0,
+          "1-row scrollbar arrows stay inside content");
+    CHECK(slit__panel_wheel(&q, -1) && q.top == 1 && slit__panel_wheel(&q, -1) && q.top == 2,
+          "1-row wheel down steps one row at a time: top=%d", q.top);
+    CHECK(slit__panel_wheel(&q, 1) && q.top == 1 && slit__panel_wheel(&q, 1) && q.top == 0,
+          "1-row wheel up steps one row at a time: top=%d", q.top);
+    CHECK(slit__panel_click(&q, &Pt, q.sb.down.l + 2, q.sb.down.t + 2, &E) && q.top == 1 &&
+          slit__panel_click(&q, &Pt, q.sb.up.l + 2, q.sb.up.t + 2, &E) && q.top == 0,
+          "1-row scrollbar arrow clicks step line by line");
+    rec_port_clear(&rpt); slit__panel_paint(&q, &Pt);
+    CHECK(rpt.log[0] != 0, "1-row paint succeeds");
+
+    /* visible == 2 steps by 2 lines per notch */
+    q.top = 0;
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 112, 52 }) == 0 && q.visible == 2 && q.lines >= 4,
+          "2-row layout: vis=%d lines=%d", q.visible, q.lines);
+    CHECK(slit__panel_wheel(&q, -1) && q.top == 2, "2-row wheel steps by 2: top=%d", q.top);
+
+    /* Box rect lookup: visible filtering, B_NONE id rules, and clipping against scrollbar/scroll_x */
+    slit__rect br;
+    q.top = 0;
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 112, 30 }) == 0, "rect query layout");
+    CHECK(slit__panel_find_box_rect(&q, 10, 0, &br) == 1 && br.l == q.content.l && br.t == q.content.t && br.r <= q.sb.bar.l,
+          "visible box 10 rect returned in client coords");
+    CHECK(slit__panel_find_box_rect(&q, 11, 2, &br) == 0, "off-screen row returns 0 before scroll");
+    CHECK(slit__panel_wheel(&q, -1) && q.top == 1 && slit__panel_find_box_rect(&q, 11, 2, &br) == 1 && slit__panel_find_box_rect(&q, 10, 0, &br) == 0,
+          "scrolled-into-view box 11 found, scrolled-off box 10 hidden");
+    CHECK(slit__panel_find_box_rect(&q, 0, 0, &br) == 0, "B_NONE id=0 ignored in find_box_rect");
+    CHECK(slit__panel_find_box_rect(&q, 999, 0, &br) == 0, "unknown id returns 0");
+
+    /* Non-zero id B_NONE + horizontal clipping */
+    q.no_wrap = 1; q.top = 0; q.scroll_x = 0;
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 220, 48 }) == 0 && q.has_hbar, "hscroll rect layout");
+    CHECK(slit__panel_find_box_rect(&q, 99, 1, &br) == 1 && br.r <= q.content.r, "non-zero B_NONE box rect found and clipped");
+    q.scroll_x = 12;
+    CHECK(slit__panel_find_box_rect(&q, 10, 0, &br) == 1 && br.l == q.content.l && br.r == q.content.l + 16,
+          "partially scrolled box rect clipped at left edge: %d..%d", br.l, br.r);
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); return T_END("test_panel"); }

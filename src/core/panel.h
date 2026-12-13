@@ -28,6 +28,7 @@ typedef struct {
     int edit_lines, multi_lines;            /* the edit area's height in lines; 0: none */
     int unicode;                            /* the glyph set */
     int no_wrap;                            /* 1: leave lines unwrapped for horizontal scroll */
+    int tight;                              /* 1: pack boxes by gap without 4U tab-stop alignment */
     int framed;                             /* 1: 1 px LINE frame around view (for POPUPs) */
     const slit__look *look;
     const wchar_t *status; int status_len;  /* the idle edit line */
@@ -70,7 +71,7 @@ int slit__panel_cancel_press(slit__panel *p);
 int slit__panel_drag(slit__panel *p, int y);
 int slit__panel_hdrag(slit__panel *p, int x);
 void slit__panel_drag_end(slit__panel *p);
-int slit__panel_wheel(slit__panel *p, int notches);      /* + up; 3 lines a notch */
+int slit__panel_wheel(slit__panel *p, int notches);      /* + up; up to 3 lines a notch (clamped to visible) */
 int slit__panel_hwheel(slit__panel *p, int notches);     /* + right */
 int slit__panel_alt(slit__panel *p, int on);
 
@@ -83,5 +84,6 @@ int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, sli
 void slit__panel_reveal(slit__panel *p, int b);
 /* Computes box b's on-screen client rect (first fragment). Returns 1 if visible, 0 otherwise. */
 int slit__panel_box_rect(const slit__panel *p, int b, slit__rect *out);
+int slit__panel_find_box_rect(const slit__panel *p, int id, int index, slit__rect *out);
 
 #endif

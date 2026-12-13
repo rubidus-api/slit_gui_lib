@@ -49,7 +49,8 @@ typedef struct slit_gui_event {
 } slit_gui_event;
 
 enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8,
-       SLIT_GUI_QUIT_ON_CLOSE = 16, SLIT_GUI_NO_WRAP = 32, SLIT_GUI_FOCUSABLE = 64 };
+       SLIT_GUI_QUIT_ON_CLOSE = 16, SLIT_GUI_NO_WRAP = 32, SLIT_GUI_FOCUSABLE = 64,
+       SLIT_GUI_TIGHT = 128, SLIT_GUI_HIDDEN = 256 };
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
     const wchar_t *title;
@@ -69,7 +70,7 @@ typedef struct slit_gui_desc {
 slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out); /* bind to caller HWND (GWLP_USERDATA untouched) */
 bool            slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out);
 slit_gui_status slit_gui_detach(slit_gui_win *w);
-slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out);   /* convenience wrapper: PANEL shown; POPUP/OVERLAY hidden */
+slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out);   /* convenience wrapper: PANEL/CHILD shown unless HIDDEN; POPUP/OVERLAY hidden */
 
 /* Symmetric 4-role syntactic sugar over slit_gui_create. */
 static inline slit_gui_status slit_gui_create_panel(
@@ -135,6 +136,7 @@ slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text);   /* 
 slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index);      /* as a click on it */
 HWND slit_gui_hwnd(const slit_gui_win *w);
 int  slit_gui_px(const slit_gui_win *w, int dip);      /* the one DIP conversion (D11) */
+bool slit_gui_box_rect(const slit_gui_win *w, int id, int index, RECT *out_rect); /* client px; false if hidden/absent */
 
 /* ---- inside describe ---- */
 slit_gui_status slit_gui_put(slit_gui_win *w, const slit_gui_box *b);   /* copies b and its text */

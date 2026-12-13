@@ -308,7 +308,17 @@ SlitGUI는 기준 사각형 바로 옆에 창을 배치하고, 화면 가장자�
   다시 그리기를 요청합니다.
 - `slit_gui_close(w)`: 창을 파괴하고 `on_close`를 호출합니다.
 
+- `slit_gui_box_rect(w, id, index, &rc)`: 화면에 보이는 컨트롤 `(id, index)`의 클라이언트 픽셀 `RECT`를 얻습니다(스크롤 막대/뷰포트 기준 클리핑, `id == 0`인 `SLIT_GUI_B_NONE` 제외). 네이티브 Win32 `TOOLTIPS_CLASSW` 영역을 계산할 때 흐름 배치를 재구현하지 않고 바로 쓸 수 있습니다.
+
 ![IME 후보 POPUP, 조합 칩 OVERLAY, 코드 포인트 POPUP 구성 예제](../../../../screenshots/app-ime-popups.png)
+
+## 창 표시 지연(`SLIT_GUI_HIDDEN`) 및 대기 안내 지침
+
+최초 초기화나 데이터 준비 도중 내용이 빈 창 테두리가 번쩍이지 않도록 수명주기를 다음과 같이 분리합니다:
+
+1. **숨김 생성 → 준비 → 첫 프레임 → 표시**: `slit_gui_desc.flags`에 `SLIT_GUI_HIDDEN`을 지정하거나(또는 `WS_VISIBLE` 없이 `HWND`를 만들어 `slit_gui_attach`), 위치·크기 복원, 데이터 수집, 첫 프레임 렌더링까지 끝낸 뒤 `slit_gui_show(w)` 또는 `ShowWindow`로 드러냅니다.
+2. **블로킹 I/O 직전 즉각적인 경량 대기 안내**: 시작 단계나 느린 경로·네트워크·아카이브·하위 폴더 탐색·글꼴 로딩·자식 프로세스 기동 등 블로킹 가능성이 있는 작업 앞에서는 포커스를 빼앗지 않는 순수 GDI 경량 대기 카드(`SLIT_GUI_POPUP` / `SLIT_GUI_OVERLAY` + `UpdateWindow`)를 먼저 띄우고, 결과가 준비되면 즉시 닫아 본 화면으로 전환합니다.
+3. **시작 경로에서 원격/UNC 동기 `stat` 금지**: 직전 경로나 설정 복원 시 네트워크/UNC 경로에 대해 UI 스레드에서 동기 `stat`/`GetFileAttributes`를 호출해 시작이 멈추지 않도록 합니다.
 
 ## 소유 창 관계와 `SLIT_GUI_UNOWNED`
 

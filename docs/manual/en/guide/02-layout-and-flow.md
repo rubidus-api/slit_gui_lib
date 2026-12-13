@@ -50,10 +50,12 @@ Two tools cover structured rows and toolbars:
 Scrollbars are rendered geometrically from crisp rectangles and DPI-scaled arrow triangles with
 hover and active highlights (never relying on text glyphs):
 
-- **Vertical scrollbar**: appears on the right (`16 DIPs` wide in compact mode, `32 DIPs` in touch
+- **Vertical scrollbar**: appears on the right (`16 DIPs` wide in compact mode, `22 DIPs` in touch
   mode) whenever described lines exceed the visible viewport height. Vertical scrolling always
-  moves by whole lines (`mouse wheel`, arrows, page clicks, draggable thumb) so partial rows never
-  clip at the top or bottom edge.
+  moves by whole lines (`mouse wheel` steps `min(visible, 3)` lines so 1-row wrapped toolbars step
+  cleanly one row at a time, plus arrows, page clicks, and draggable thumb) so partial rows never
+  clip at the top or bottom edge; when viewport height is shorter than two arrows, the up and down
+  buttons share the available height without overlapping.
 - **Horizontal scrollbar (`SLIT_GUI_NO_WRAP`)**: appears along the bottom whenever content width
   exceeds the viewport width — either naturally from a wide fixed-width column (`box.width`) or by
   passing `SLIT_GUI_NO_WRAP` in `slit_gui_desc.flags` to keep long rows unwrapped. Supports arrow
@@ -78,6 +80,11 @@ and flags in `slit_gui_desc`:
 Pass `SLIT_GUI_COMPACT` on a `PANEL` when building dense dashboards or candidate lists, or pass
 `SLIT_GUI_TOUCH` on a `POPUP` that needs larger finger targets. Passing both flags together is
 rejected with `SLIT_GUI_E_ARG`.
+
+For embedded horizontal toolbars (`SLIT_GUI_CHILD | SLIT_GUI_COMPACT | SLIT_GUI_TIGHT`), adding
+**`SLIT_GUI_TIGHT`** disables `cell` rounding and `4U` tab-stop snapping so adjacent buttons and
+toggles pack tightly separated only by `gap` while still preserving fixed anti-jitter glyph widths
+inside dynamic controls.
 
 ## Complete layout program (`WndProc` + `wWinMain`)
 

@@ -46,8 +46,10 @@ slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); s
 버튼(호버 및 클릭 강조 포함)으로 렌더링됩니다:
 
 - **수직 스크롤 막대**: 전체 줄 수가 보이는 영역보다 많아지면 오른쪽에 나타납니다(컴팩트 `16 DIP`,
-  터치 `32 DIP`). 스크롤은 항상 한 줄 단위로 움직여 행이 반쯤 잘리지 않으며 휠, 화살표 버튼,
-  트랙 페이지 클릭, 썸 드래그를 모두 지원합니다.
+  터치 `22 DIP`). 스크롤은 항상 한 줄 단위로 움직이며(마우스 휠은 한 노치당 `min(visible, 3)`줄씩
+  이동해 `1`줄 높이 툴바가 줄바꿈된 경우에도 한 줄씩 정확히 이동), 화살표 버튼, 트랙 페이지 클릭,
+  썸 드래그를 모두 지원합니다. 높이가 화살표 두 개보다 짧은 창에서는 위·아래 화살표가 높이를
+  절반씩 나눠 겹치지 않게 유지합니다.
 - **수평 스크롤 막대 (`SLIT_GUI_NO_WRAP`)**: 고정 너비 열(`box.width`)이 창 폭을 넘거나
   `slit_gui_desc.flags`에 `SLIT_GUI_NO_WRAP`을 주어 줄바꿈을 끌 때 아래쪽에 수평 스크롤 막대가
   나타납니다. 좌우 화살표, 트랙 클릭, 썸 드래그, 수평 휠(`WM_MOUSEHWHEEL`), `Shift + 휠`로
@@ -68,6 +70,11 @@ slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); s
 
 촘촘한 표나 후보 목록을 `PANEL`에 담을 때는 `SLIT_GUI_COMPACT`를, 손가락으로 누르기 쉬운 팝업이
 필요할 때는 `SLIT_GUI_TOUCH`를 지정하세요. 두 플래그를 함께 넘기면 `SLIT_GUI_E_ARG` 오류가 반환됩니다.
+
+가로형 임베디드 툴바(`SLIT_GUI_CHILD | SLIT_GUI_COMPACT | SLIT_GUI_TIGHT`)에는 **`SLIT_GUI_TIGHT`**
+플래그를 함께 줄 수 있습니다. `SLIT_GUI_TIGHT`는 `cell` 올림과 `4U` 탭 정지 스냅을 꺼서 인접한
+버튼과 체크 상자를 `gap` 간격만으로 촘촘히 붙이되, 동적 컨트롤 내부의 글리프 흔들림 방지 폭은
+그대로 유지합니다.
 
 ## 완전한 배치 프로그램 (`WndProc` + `wWinMain`)
 
