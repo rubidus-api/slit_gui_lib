@@ -29,6 +29,10 @@ SlitGUI 창은 **Win32 메시지 소유권(`WndProc`)**과 **UI 서술(`slit_gui
 후보 `POPUP`이나 click-through `OVERLAY`처럼 테두리 없는 보조 창에는 작은 편의 래퍼인
 `slit_gui_create`도 함께 쓸 수 있습니다(5장 참조).
 
+![일반 Win32 앱과 SlitGUI 부착 앱의 메시지 흐름 비교](../../figures/msg-flow-compare-ko.svg)
+
+![slit_gui_handle_msg 내부의 이벤트·서술·GDI 그리기 순환](../../figures/slit-event-cycle-ko.svg)
+
 ## 완전한 최소 프로그램 (`wWinMain` + `WndProc`)
 
 공개 헤더는 [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h) 하나입니다. 아래 코드는 `RegisterClassW`, `CreateWindowExW`, `slit_gui_attach`, `GetMessageW`, 그리고 `slit_gui_handle_msg`를 부르는 `WndProc`까지 Win32 전체 흐름이 그대로 드러난 단일 C23 프로그램입니다:

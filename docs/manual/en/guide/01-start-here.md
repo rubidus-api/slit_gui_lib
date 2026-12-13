@@ -33,6 +33,10 @@ A SlitGUI panel separates **Win32 message ownership** (`WndProc`) from **UI desc
 For borderless top-most helpers such as candidate `POPUP` and click-through `OVERLAY` windows,
 `slit_gui_create` remains available as a small convenience wrapper (Chapter 5).
 
+![Plain Win32 message flow compared with a SlitGUI-attached application](../../figures/msg-flow-compare-en.svg)
+
+![Event routing, describe rebuild, and GDI paint cycle inside slit_gui_handle_msg](../../figures/slit-event-cycle-en.svg)
+
 ## Complete minimal program (`wWinMain` + `WndProc`)
 
 The complete header is [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h). Below is a full, self-contained C23 program showing the entire Win32 lifecycle — `RegisterClassW`, `CreateWindowExW`, `slit_gui_attach`, `GetMessageW`, and `WndProc` calling `slit_gui_handle_msg`:

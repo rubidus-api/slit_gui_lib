@@ -22,8 +22,9 @@ This project follows Keep a Changelog.
 - Host C unit tests (`tests/test_win_core.c`, plus `tests/run.sh` under ASan/UBSan) and
   `scripts/dist.sh` for a Windows x64 package.
 - Bilingual developer manual (`docs/manual/en/`, `docs/manual/ko/`) with 15 live Windows 11
-  component screenshots (`screenshots/`) and complete `WndProc` + `wWinMain` / CRT-free `start`
-  programs, published as both online web pages and printable EN/KO PDF editions on GitHub Pages.
+  component screenshots (`screenshots/`), bilingual SVG message-flow diagrams (`docs/manual/figures/`),
+  and complete `WndProc` + `wWinMain` / CRT-free `start` programs, published as both online web
+  pages and printable EN/KO PDF editions on GitHub Pages.
 
 ### Changed
 
