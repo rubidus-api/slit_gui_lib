@@ -1,8 +1,10 @@
-**한국어** | [English](README.md) · [Pages](https://rubidus-api.github.io/slit_gui_lib/)
+**한국어** | [English](README.md) · [Pages](https://rubidus-api.github.io/slit_gui_lib/) · [매뉴얼](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
 
 # SlitGUI
 
 C23으로 쓴, Windows용 아주 작고 단순한 GUI 라이브러리입니다. 바탕은 단 하나, 텍스트 조각(text span)입니다.
+
+![SlitGUI 코어 컨트롤](screenshots/comp-controls.png)
 
 시스템에 가까이 있으면서 사용자와는 몇 마디만 주고받는 프로그램을 위한 것입니다. 입력기(IME), 드라이버의 사용자 모드 쪽,
 WinPE에서도 도는 아주 작은 도구가 그 예입니다.
@@ -27,8 +29,10 @@ WinPE에서도 도는 아주 작은 도구가 그 예입니다.
 
 마일스톤 M1 미리보기: [`src/slit_gui.h`](src/slit_gui.h) 아래에 코어(줄바꿈되는 같은 높이의 상자들,
 4U 탭 정지 격자 정렬, 아래쪽 편집 줄, 줄 단위 스크롤, `PANEL` / `POPUP` / `OVERLAY` 창, `SLIT_GUI_TOUCH`)가
-구현되어 있으며, [`examples/`](examples/)에 시험을 겸한 CRT 없는 예제 13종이 있습니다. 목록, 메뉴, 값, 대화상자,
-고르개, 그림은 나중에 모듈로 들어옵니다.
+구현되어 있으며, [`examples/`](examples/)에 시험을 겸한 CRT 없는 예제 13종이 있습니다. 구성요소별 상세 스크린샷과 안내,
+API 문서는 [`docs/manual/`](docs/manual/ko/README.md) 및 온라인
+[rubidus-api.github.io/slit_gui_lib/ko/manual/](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)에서
+볼 수 있습니다. 목록, 메뉴, 값, 대화상자, 고르개, 그림은 나중에 모듈로 들어옵니다.
 
 ## 빌드와 시험
 

@@ -1,0 +1,159 @@
+# API Reference
+
+Complete reference for the public core header [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h). All types,
+functions, and macros assume **one UI thread** per window handle.
+
+## Window kinds and status codes
+
+```c
+typedef struct slit_gui_win slit_gui_win;
+
+typedef enum {
+    SLIT_GUI_PANEL,
+    SLIT_GUI_POPUP,
+    SLIT_GUI_OVERLAY
+} slit_gui_kind;
+
+typedef enum {
+    SLIT_GUI_OK,
+    SLIT_GUI_E_ARG,
+    SLIT_GUI_E_THREAD,
+    SLIT_GUI_E_STATE,
+    SLIT_GUI_E_FULL,
+    SLIT_GUI_E_SYSTEM
+} slit_gui_status;
+```
+
+| Status code | Meaning |
+|---|---|
+| `SLIT_GUI_OK` | Call succeeded |
+| `SLIT_GUI_E_ARG` | Invalid argument, missing callback, conflicting flags, or unowned popup without `SLIT_GUI_UNOWNED` |
+| `SLIT_GUI_E_THREAD` | Called from a thread other than the window's creator thread |
+| `SLIT_GUI_E_STATE` | Operation invalid in the window's current state (for example `slit_gui_put` outside `describe`, or `slit_gui_show_at` on a `PANEL`) |
+| `SLIT_GUI_E_FULL` | Static arena capacity (`max_boxes` or `text_units`) exceeded during `describe` |
+| `SLIT_GUI_E_SYSTEM` | Underlying Win32 window/GDI allocation or creation failure |
+
+## Behaviours, forms, styles, and flags
+
+```c
+typedef enum {
+    SLIT_GUI_B_NONE,
+    SLIT_GUI_B_PRESS,
+    SLIT_GUI_B_TOGGLE,
+    SLIT_GUI_B_PICK,
+    SLIT_GUI_B_RANGE,
+    SLIT_GUI_B_EDIT
+} slit_gui_behaviour;
+
+enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
+enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_GUI_KEY,
+       SLIT_GUI_BOLD = 0x10 };
+enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
+       SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16 };
+```
+
+## `slit_gui_box`
+
+Describes one text span or interactive control emitted inside `describe`:
+
+```c
+typedef struct slit_gui_box {
+    int id, index;
+    const wchar_t *text; int len;
+    int behaviour;
+    int form;
+    int style;
+    unsigned flags;
+    COLORREF swatch;
+    int value, min, max, step;
+    int group;
+    const wchar_t *const *choices;
+    wchar_t *buf; int cap;
+    int width;
+} slit_gui_box;
+```
+
+| Field | Notes |
+|---|---|
+| `id`, `index` | Focus/event identity across rebuilds; leave `0` for `SLIT_GUI_B_NONE` |
+| `text`, `len` | Label text; `len = -1` measures up to the terminating `0` |
+| `behaviour` | One of `slit_gui_behaviour` |
+| `form` | For `SLIT_GUI_B_PICK`: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, or `SLIT_GUI_TAB` |
+| `style` | Text style (`NORMAL`..`KEY`), optionally combined with `SLIT_GUI_BOLD` |
+| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH` |
+| `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
+| `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment) |
+| `group` | Exclusive radio/tab group identifier |
+| `choices` | Array of label pointers for `SLIT_GUI_CHOICE` covering `min`..`max` |
+| `buf`, `cap` | Caller-owned `wchar_t` buffer and capacity (in UTF-16 units) for `SLIT_GUI_B_EDIT` |
+| `width` | Fixed box width in DIPs; `0` measures label content and advances to a `4U` stop |
+
+## `slit_gui_event`
+
+Passed to `on_event(w, e, user)`:
+
+```c
+typedef struct slit_gui_event {
+    int id, index;
+    int kind;
+    int value;
+    const wchar_t *text;
+} slit_gui_event;
+```
+
+`kind` matches the box's `slit_gui_behaviour`. For `TOGGLE`, `PICK`, and `RANGE`, `value` holds
+the new integer state. For `EDIT`, `text` points to the caller buffer `buf` immediately after the
+commit.
+
+## `slit_gui_desc` and window flags
+
+```c
+enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8 };
+
+typedef struct slit_gui_desc {
+    slit_gui_kind kind;
+    const wchar_t *title;
+    void (*describe)(slit_gui_win *w, void *user);
+    bool (*on_event)(slit_gui_win *w, const slit_gui_event *e, void *user);
+    void (*on_close)(slit_gui_win *w, void *user);
+    void *user;
+    HWND owner;
+    unsigned flags;
+    int font_dip;
+    int width_dip, height_dip;
+    int max_boxes, text_units;
+    int edit_lines, multi_lines;
+} slit_gui_desc;
+```
+
+## Window lifecycle functions
+
+| Signature | Purpose |
+|---|---|
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Create window (`PANEL` shown; `POPUP`/`OVERLAY` hidden) |
+| `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | Position and show `POPUP` or `OVERLAY` at screen-pixel `anchor` |
+| `slit_gui_status slit_gui_show(slit_gui_win *w)` | Show hidden window |
+| `slit_gui_status slit_gui_hide(slit_gui_win *w)` | Hide window without destroying |
+| `bool slit_gui_visible(const slit_gui_win *w)` | Return whether `w` is currently visible |
+| `slit_gui_status slit_gui_close(slit_gui_win *w)` | Destroy window and invoke `on_close`; `w` is invalid afterward |
+| `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | Request a fresh `describe` pass and repaint |
+| `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | Set or clear the bottom idle status text |
+| `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | Open the bottom `EDIT` bar for box `(id, index)` |
+| `HWND slit_gui_hwnd(const slit_gui_win *w)` | Return underlying Win32 `HWND` |
+| `int slit_gui_px(const slit_gui_win *w, int dip)` | Convert DIPs (1/96 in) to pixels for `w`'s current DPI |
+
+## `describe` functions and inline helpers
+
+| Function | Equivalent action inside `describe` |
+|---|---|
+| `slit_gui_put(w, &box)` | Copy `box` and its `text` into the window arena |
+| `slit_gui_break(w)` | End the current flow line |
+| `slit_gui_fill(w)` | Expand to consume the remainder of the current line |
+| `slit_gui_text(w, text, style)` | Emit non-interactive `SLIT_GUI_B_NONE` text span |
+| `slit_gui_button(w, id, label, flags)` | Emit `SLIT_GUI_B_PRESS` button |
+| `slit_gui_check(w, id, label, on)` | Emit `SLIT_GUI_B_TOGGLE` check box |
+| `slit_gui_radio(w, id, group, label, on)` | Emit `SLIT_GUI_RADIO` option |
+| `slit_gui_tab(w, id, group, label, on)` | Emit `SLIT_GUI_TAB` tab header |
+| `slit_gui_choice(w, id, choices, n, value)` | Emit `SLIT_GUI_CHOICE` inline picker over `0`..`n-1` |
+| `slit_gui_range(w, id, value, lo, hi, step)` | Emit `SLIT_GUI_B_RANGE` bar gauge |
+| `slit_gui_edit(w, id, buf, cap, flags)` | Emit `SLIT_GUI_B_EDIT` box bound to `buf` |

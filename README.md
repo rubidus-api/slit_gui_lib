@@ -1,8 +1,10 @@
-[한국어](README.ko.md) | **English** · [Pages](https://rubidus-api.github.io/slit_gui_lib/)
+[한국어](README.ko.md) | **English** · [Pages](https://rubidus-api.github.io/slit_gui_lib/) · [Manual](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # SlitGUI
 
 A minimal, very simple GUI library for Windows, in C23, built on one primitive: the text span.
+
+![SlitGUI core controls](screenshots/comp-controls.png)
 
 SlitGUI is for programs close to the system that talk to the user in a few words: input methods
 (IMEs), the user-mode side of drivers, and very small tools, WinPE included.
@@ -31,8 +33,10 @@ library. It does not decode image files.
 Preview of milestone M1: the core (wrapping equal-height boxes, 4U tab-stop grid alignment, the
 edit line at the bottom, whole-line scrolling, `PANEL` / `POPUP` / `OVERLAY` windows, and
 `SLIT_GUI_TOUCH`) behind [`src/slit_gui.h`](src/slit_gui.h), with 13 CRT-free examples in
-[`examples/`](examples/) that double as tests. Lists, menus, values, dialogs, choosers and pictures
-come as modules later.
+[`examples/`](examples/) that double as tests. Full component guide and API documentation live in
+[`docs/manual/`](docs/manual/en/README.md) and online at
+[rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/).
+Lists, menus, values, dialogs, choosers and pictures come as modules later.
 
 ## Build and test
 

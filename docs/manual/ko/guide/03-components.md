@@ -1,0 +1,113 @@
+# 구성요소
+
+코어의 모든 화면 요소는 `slit_gui_put`(또는 `src/slit_gui.h`의 한 줄 편의 함수)으로 놓습니다.
+`slit_gui_box` 구조체 하나로 글자, 시각 스타일, 플래그, 동작, 현재 값을 모두 표현합니다.
+
+![한 창에 모인 코어 컨트롤과 스타일](../../../../screenshots/comp-controls.png)
+
+## 일반 텍스트와 스타일 (`SLIT_GUI_B_NONE`)
+
+동작이 없는 일반 텍스트(`SLIT_GUI_B_NONE`, 기본값 0)는 탭 이동 포커스를 받지 않으며 다섯 가지
+스타일과 `SLIT_GUI_BOLD` 조합으로 화면 구조를 구분합니다:
+
+| 스타일 상수 | 표시 모양 | 주요 용도 |
+|---|---|---|
+| `SLIT_GUI_NORMAL` | 기본 전경색 | 입력 항목 이름, 본문 |
+| `SLIT_GUI_MUTED` | 흐린 보조색 | 도움말, 개수 요약, 줄바꿈 설명 |
+| `SLIT_GUI_HEADING` | 강조된 제목 스타일 | 구역 제목 |
+| `SLIT_GUI_ERROR` | 경고/오류 색 | 입력 검증 오류 메시지 |
+| `SLIT_GUI_KEY` | 키캡/배지 강조 스타일 | 단축키 표기, 줄 번호, 분류 태그 |
+| `... \| SLIT_GUI_BOLD` | 굵은 글꼴 조합 | 강조된 상태나 오류 문구 |
+
+```c
+slit_gui_text(w, L"연결 끝점", SLIT_GUI_HEADING);
+slit_gui_text(w, L"포트는 1..65535 범위여야 합니다", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
+slit_gui_text(w, L"Ctrl+S", SLIT_GUI_KEY);
+```
+
+## 버튼 (`SLIT_GUI_B_PRESS`)
+
+버튼 상자는 `Space`, `Enter` 또는 클릭 시 `SLIT_GUI_B_PRESS` 이벤트를 한 번 전달합니다. 세 가지
+플래그로 버튼 역할을 지정할 수 있습니다:
+
+- `SLIT_GUI_DEFAULT`: 강조색 배경으로 칠해지며, 편집 줄이 열려 있지 않고 다른 컨트롤이 `Enter`를
+  가로채지 않을 때 `Enter` 키로 바로 실행됩니다.
+- `SLIT_GUI_CANCEL`: 창 어디에서든 `Esc`를 누르면(단, 열린 편집 줄 취소가 우선) 이 버튼이 눌립니다.
+- `SLIT_GUI_DISABLED`: 흐리게 그려지며 키보드 포커스와 마우스 클릭을 모두 건너뜁니다.
+
+```c
+slit_gui_button(w, 22, L"적용", SLIT_GUI_DEFAULT | (valid ? 0u : SLIT_GUI_DISABLED));
+slit_gui_button(w, 30, L"닫기", SLIT_GUI_CANCEL);
+```
+
+## 체크 상자 (`SLIT_GUI_B_TOGGLE`)
+
+레이블 앞에 상태 표시(`[ ]` / `[x]` 또는 `SLIT_GUI_UNICODE_GLYPHS` 사용 시 유니코드 네모 기호)를
+그립니다. 활성화할 때마다 `value`가 `0`과 `1` 사이에서 토글되어 `on_event`에 `e->value`로 전달됩니다.
+
+```c
+slit_gui_check(w, 10, L"로그인 시 자동 실행", app->autostart);
+```
+
+## 선택 계열 (`SLIT_GUI_B_PICK`): 라디오·고르개·탭
+
+`SLIT_GUI_B_PICK`은 `form` 필드로 세 가지 상호 배타 선택 방식을 제공합니다:
+
+- **라디오 (`SLIT_GUI_RADIO`)**: 같은 `group`에 속한 항목 앞에 `(*)` / `( )` 표시를 붙입니다.
+  `Left`/`Right` 키로 같은 줄의 선택지를 오갈 수 있으며 선택 시 `value = 1`이 전달됩니다.
+- **고르개 (`SLIT_GUI_CHOICE`)**: `< 항목 >` 형태로 문자열 배열(`min`..`max`) 중 하나를 한 줄에서
+  고릅니다. `Left`/`Right`, `Space`, `Enter`, 클릭으로 값을 순환합니다.
+- **탭 (`SLIT_GUI_TAB`)**: 같은 `group`을 공유하는 상단 페이지 탭입니다. 선택된 탭이 강조됩니다.
+
+![다중 페이지 탭, 오류 강조, 키 배지, 동적 비활성화 기본 버튼](../../../../screenshots/comp-tabs.png)
+
+```c
+slit_gui_tab(w, 1, 1, L"일반", tab == 0);
+slit_gui_tab(w, 2, 1, L"네트워크", tab == 1);
+slit_gui_break(w);
+
+slit_gui_radio(w, 2, 1, L"왼손", hand == 2);
+slit_gui_radio(w, 3, 1, L"오른손", hand == 3);
+
+slit_gui_choice(w, 11, themes, 3, theme_idx);
+```
+
+## 범위 값 (`SLIT_GUI_B_RANGE`)
+
+10칸 막대 게이지와 숫자를 함께 표시합니다(ASCII `[#####-----] 50` 또는 유니코드
+`■■■■■□□□□□ 50`). `Left`/`Right`, `Home`/`End`, 좌우 영역 클릭으로 `min`~`max` 사이를 `step`
+단위로 증감합니다.
+
+```c
+slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
+slit_gui_range(w, 5, volume, 0, 100, 10);
+```
+
+## 색상 견본 (`SLIT_GUI_SWATCH`)
+
+`box.flags`에 `SLIT_GUI_SWATCH`를 켜면 상자 배경을 `box.swatch`(`COLORREF`) 색으로 채우고, 배경
+밝기를 계산해 글자색을 검정 또는 흰색으로 자동 맞춰 대비를 유지합니다. 읽기 전용 배지(`B_NONE`)와
+클릭 가능한 버튼(`B_PRESS`) 모두에 쓸 수 있습니다.
+
+![배경 밝기에 따라 검정/흰색 글자가 자동 전환되는 색상 견본](../../../../screenshots/comp-swatches.png)
+
+## 유니코드 기호 집합과 키보드 조작
+
+기본 표시 기호는 WinPE나 최소 글꼴 환경에서도 깨지지 않도록 순수 7비트 ASCII(`[x]`, `(*)`, `< >`,
+`#`, `-`)를 사용합니다. `slit_gui_desc.flags`에 `SLIT_GUI_UNICODE_GLYPHS`를 넣으면 깔끔한 기하
+기호(`■`, `□`, `◀`, `▶`, `▲`, `▼`)를 씁니다.
+
+![SLIT_GUI_UNICODE_GLYPHS와 컴팩트 밀도를 적용한 한자 후보 목록](../../../../screenshots/comp-candidates.png)
+
+편집 줄이 닫혀 있을 때의 키보드 조작 요약:
+
+| 키 | 동작 |
+|---|---|
+| `Tab` / `Shift+Tab` | 다음 / 이전 활성화 컨트롤로 포커스 이동(순환) |
+| `Up` / `Down` | 위 / 아래 줄로 포커스 이동 |
+| `Left` / `Right` | `RANGE` 증감, `CHOICE` 순환, `RADIO`/`TAB` 전환 |
+| `Space` | `PRESS` 실행, `TOGGLE` 반전, `CHOICE` 순환, `RADIO`/`TAB` 선택 |
+| `Enter` | 포커스된 `EDIT` 열기, 컨트롤 활성화, 또는 `DEFAULT` 버튼 실행 |
+| `F2` | 포커스된 `EDIT` 상자의 편집 줄 열기 |
+| `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | 한 화면 또는 맨 위/아래로 줄 스크롤 |
+| `Esc` | `CANCEL` 버튼이 있으면 실행, 없으면 창 닫기 |

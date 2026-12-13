@@ -1,0 +1,50 @@
+# 빌드와 제약 사항
+
+SlitGUI는 Windows x64, x86, arm64용 GCC(`mingw-w64`) 및 Clang(`llvm-mingw`) C23 빌드를 지원합니다.
+MSVC는 지원 대상에서 제외합니다.
+
+## C 런타임 없이 컴파일·링크하기
+
+`msvcrt.dll`이나 Universal CRT 의존성이 전혀 없는 소형 단독 실행 파일을 만들려면:
+
+1. 독립형 `memset`, `memcpy`, `memmove` 구현(`examples/nocrt.c`)을 포함하고
+   `-fno-tree-loop-distribute-patterns` 옵션으로 컴파일해 자기 참조 호출 변환을 막습니다.
+2. `-std=c2x -Os -fno-stack-protector -fno-stack-check -ffunction-sections -fdata-sections`로
+   오브젝트를 컴파일합니다.
+3. `-nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s`로 필수 시스템 라이브러리 네
+   개만 링크합니다:
+
+```sh
+x86_64-w64-mingw32-gcc -std=c2x -Os -fno-stack-protector -fno-stack-check \
+  -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns \
+  -c src/core/*.c examples/nocrt.c examples/settings.c
+
+x86_64-w64-mingw32-gcc -nostdlib -e start -Wl,--subsystem,windows \
+  -Wl,--gc-sections -s -o settings.exe settings.o nocrt.o *.o \
+  -lkernel32 -luser32 -lgdi32 -ladvapi32
+```
+
+이 방식으로 빌드한 각 예제 실행 파일은 약 **44~49 KB** 크기이며 임포트 DLL도 `KERNEL32.dll`,
+`USER32.dll`, `GDI32.dll`, `ADVAPI32.dll` 네 개뿐입니다.
+
+## 게스트 DLL 안전 불변식
+
+SlitGUI는 TSF 텍스트 서비스(IME DLL)처럼 다른 프로그램 프로세스 안에서도 안전하게 동작하도록
+설계했습니다:
+
+- **프로세스 전역 상태 변경 금지**: DPI 인식 모드, 로캘, 전역 훅, COM 초기화를 건드리지 않습니다.
+  고DPI API(`GetDpiForWindow`) 등은 필요 시 동적으로 조회합니다.
+- **생성 이후 동적 할당 금지**: 그리기(`WM_PAINT`)와 입력 처리 경로에서 힙 할당을 하지 않습니다.
+- **단일 스레드 소유권**: `slit_gui_win *`에 대한 모든 호출(`NULL` 점검 제외)은 창을 생성한
+  스레드에서 실행해야 하며, 다른 스레드에서 부르면 `SLIT_GUI_E_THREAD`를 반환합니다.
+- **모듈 격리**: 정적 아카이브에 번역 단위당 오브젝트 파일 하나로 넣고 `--gc-sections`로 링크해,
+  코어만 쓰는 빌드에 미사용 모듈 코드나 외부 DLL 의존이 섞이지 않습니다.
+
+## 저장소 시험과 패키징
+
+저장소 루트에서 실행합니다:
+
+- `sh tests/run.sh`: 플랫폼 독립 호스트 단위 시험(`test_*.c`)을 `-fsanitize=address,undefined`
+  아래 실행하고, `tests/lib-check.sh`로 코드 크기/줄 수 예산을 검사하며, `tests/win/build.sh`로
+  13개 Windows x64 예제를 크로스 빌드해 DLL 임포트와 모듈 격리를 검증합니다.
+- `sh scripts/dist.sh`: Windows x64용 패키지를 `dist/`에 묶습니다.

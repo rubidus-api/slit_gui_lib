@@ -1,0 +1,120 @@
+# Components
+
+Every visible element in the core is emitted with `slit_gui_put` (or one of the inline helpers in
+`src/slit_gui.h`). A `slit_gui_box` describes its text, optional style, flags, behaviour, and
+value.
+
+![All core behaviours and styles in one window](../../../../screenshots/comp-controls.png)
+
+## Plain text and visual styles (`SLIT_GUI_B_NONE`)
+
+Plain text has `behaviour = SLIT_GUI_B_NONE` (the zero default). It renders without a focus stop and
+communicates structure through five styles combined optionally with `SLIT_GUI_BOLD`:
+
+| Style constant | Appearance | Typical use |
+|---|---|---|
+| `SLIT_GUI_NORMAL` | Standard foreground colour | Field labels, body text |
+| `SLIT_GUI_MUTED` | Subdued secondary colour | Hints, counts, wrapping notes |
+| `SLIT_GUI_HEADING` | Emphasized section header | Group titles |
+| `SLIT_GUI_ERROR` | Danger / alert colour | Validation messages |
+| `SLIT_GUI_KEY` | Keycap / badge emphasis | Shortcut hints, line numbers, tags |
+| `... \| SLIT_GUI_BOLD` | Bold font variant | Emphasized status or errors |
+
+```c
+slit_gui_text(w, L"Endpoint", SLIT_GUI_HEADING);
+slit_gui_text(w, L"Port must be 1..65535", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
+slit_gui_text(w, L"Ctrl+S", SLIT_GUI_KEY);
+```
+
+## Buttons (`SLIT_GUI_B_PRESS`)
+
+A press box triggers a single `SLIT_GUI_B_PRESS` event when activated with `Space`, `Enter`, or a
+mouse click. Three optional `flags` tailor button roles:
+
+- `SLIT_GUI_DEFAULT`: filled with the accent colour; also triggered by pressing `Enter` when no
+  text edit is open and another non-edit box is not capturing `Enter`.
+- `SLIT_GUI_CANCEL`: triggered by pressing `Esc` from anywhere in the window (except while cancelling
+  an open edit session, which first cancels the edit).
+- `SLIT_GUI_DISABLED`: renders dimmed and is skipped by keyboard focus and pointer clicks.
+
+```c
+slit_gui_button(w, 22, L"Apply", SLIT_GUI_DEFAULT | (valid ? 0u : SLIT_GUI_DISABLED));
+slit_gui_button(w, 30, L"Close", SLIT_GUI_CANCEL);
+```
+
+## Check boxes (`SLIT_GUI_B_TOGGLE`)
+
+A toggle displays a state indicator before its label (`[ ]` / `[x]` in ASCII mode, or empty/checked
+box glyphs with `SLIT_GUI_UNICODE_GLYPHS`). Activating it flips `value` between `0` and `1` and
+delivers `e->value` to `on_event`.
+
+```c
+slit_gui_check(w, 10, L"Start automatically", app->autostart);
+```
+
+## Pickers (`SLIT_GUI_B_PICK`): Radio, Choice, and Tab
+
+`SLIT_GUI_B_PICK` covers three mutually exclusive selection patterns via `form`:
+
+- **Radio (`SLIT_GUI_RADIO`)**: renders `(*)` / `( )` before each option sharing the same `group`.
+  `Left`/`Right` arrow keys move between choices in the row, and activating one sets its `value`
+  to `1`.
+- **Choice (`SLIT_GUI_CHOICE`)**: renders a single compact inline selector `< Option >` over an
+  array of `n` strings (`min`..`max`). `Left`/`Right`, `Space`, `Enter`, or clicking cycles values.
+- **Tab (`SLIT_GUI_TAB`)**: renders horizontal page tabs sharing a `group`; the active tab is
+  highlighted cleanly above the page body.
+
+![Multi-page tabs, inline error style, key badges, and disabled Default button](../../../../screenshots/comp-tabs.png)
+
+```c
+slit_gui_tab(w, 1, 1, L"General", tab == 0);
+slit_gui_tab(w, 2, 1, L"Network", tab == 1);
+slit_gui_break(w);
+
+slit_gui_radio(w, 2, 1, L"Left hand", hand == 2);
+slit_gui_radio(w, 3, 1, L"Right hand", hand == 3);
+
+slit_gui_choice(w, 11, themes, 3, theme_idx);
+```
+
+## Numeric range (`SLIT_GUI_B_RANGE`)
+
+A range renders a 10-cell bar gauge alongside the numeric `value` (for example `[#####-----] 50` in
+ASCII or `■■■■■□□□□□ 50` with `SLIT_GUI_UNICODE_GLYPHS`). `Left`/`Right` (or `Home`/`End` and mouse
+clicks on either half) step `value` between `min` and `max` in increments of `step`.
+
+```c
+slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
+slit_gui_range(w, 5, volume, 0, 100, 10);
+```
+
+## Colour swatches (`SLIT_GUI_SWATCH`)
+
+Setting `SLIT_GUI_SWATCH` in `box.flags` fills the box background with `box.swatch` (`COLORREF`) and
+automatically switches the foreground text to black or white based on relative luminance so labels
+always stay legible. Swatches work both on plain read-only state badges (`SLIT_GUI_B_NONE`) and on
+clickable buttons (`SLIT_GUI_B_PRESS`).
+
+![Colour swatches demonstrating automatic black and white text contrast](../../../../screenshots/comp-swatches.png)
+
+## Unicode glyphs and keyboard navigation
+
+By default, indicators use pure 7-bit ASCII (`[x]`, `(*)`, `< >`, `#`, `-`) so tools work safely
+even on stripped WinPE or minimal font setups. Setting `SLIT_GUI_UNICODE_GLYPHS` in
+`slit_gui_desc.flags` selects crisp geometric symbols (`■`, `□`, `◀`, `▶`, `▲`, `▼`) when the
+installed system fonts support them.
+
+![Candidate picker using SLIT_GUI_UNICODE_GLYPHS and compact layout](../../../../screenshots/comp-candidates.png)
+
+Summary of keyboard interaction when no edit session is active:
+
+| Key | Action |
+|---|---|
+| `Tab` / `Shift+Tab` | Move focus to the next / previous enabled control (wrapping) |
+| `Up` / `Down` | Move focus to the previous / next row |
+| `Left` / `Right` | Adjust `RANGE`, cycle `CHOICE`, or switch `RADIO` / `TAB` |
+| `Space` | Activate `PRESS`, flip `TOGGLE`, cycle `CHOICE`, or select `RADIO`/`TAB` |
+| `Enter` | Open focused `EDIT`, activate focused control, or trigger `DEFAULT` |
+| `F2` | Open the focused `EDIT` box for typing |
+| `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | Scroll the panel by page or jump to top/bottom |
+| `Esc` | Trigger `CANCEL` button if present, otherwise close the window |

@@ -1,0 +1,158 @@
+# API 참조
+
+공개 코어 헤더 [`src/slit_gui.h`](https://github.com/rubidus-api/slit_gui_lib/blob/main/src/slit_gui.h)의 전체 참조입니다. 모든 타입, 함수,
+매크로는 창당 **단일 UI 스레드** 사용을 전제로 합니다.
+
+## 창 종류와 상태 코드
+
+```c
+typedef struct slit_gui_win slit_gui_win;
+
+typedef enum {
+    SLIT_GUI_PANEL,
+    SLIT_GUI_POPUP,
+    SLIT_GUI_OVERLAY
+} slit_gui_kind;
+
+typedef enum {
+    SLIT_GUI_OK,
+    SLIT_GUI_E_ARG,
+    SLIT_GUI_E_THREAD,
+    SLIT_GUI_E_STATE,
+    SLIT_GUI_E_FULL,
+    SLIT_GUI_E_SYSTEM
+} slit_gui_status;
+```
+
+| 상태 코드 | 의미 |
+|---|---|
+| `SLIT_GUI_OK` | 성공 |
+| `SLIT_GUI_E_ARG` | 잘못된 인자, 필수 콜백 누락, 충돌 플래그(`COMPACT \| TOUCH`), 또는 `SLIT_GUI_UNOWNED` 없이 `owner == NULL`인 팝업 |
+| `SLIT_GUI_E_THREAD` | 창을 생성한 스레드가 아닌 다른 스레드에서 호출함 |
+| `SLIT_GUI_E_STATE` | 현재 상태에서 허용되지 않은 호출(예: `describe` 밖에서 `slit_gui_put`, 또는 `PANEL`에 `slit_gui_show_at`) |
+| `SLIT_GUI_E_FULL` | `describe` 중 정적 아레나 한도(`max_boxes` 또는 `text_units`) 초과 |
+| `SLIT_GUI_E_SYSTEM` | Win32 창 또는 GDI 자원 할당·생성 실패 |
+
+## 동작, 형태, 스타일, 플래그
+
+```c
+typedef enum {
+    SLIT_GUI_B_NONE,
+    SLIT_GUI_B_PRESS,
+    SLIT_GUI_B_TOGGLE,
+    SLIT_GUI_B_PICK,
+    SLIT_GUI_B_RANGE,
+    SLIT_GUI_B_EDIT
+} slit_gui_behaviour;
+
+enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
+enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_GUI_KEY,
+       SLIT_GUI_BOLD = 0x10 };
+enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
+       SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16 };
+```
+
+## `slit_gui_box`
+
+`describe` 안에서 내보내는 텍스트 조각 또는 상호작용 컨트롤 하나를 기술합니다:
+
+```c
+typedef struct slit_gui_box {
+    int id, index;
+    const wchar_t *text; int len;
+    int behaviour;
+    int form;
+    int style;
+    unsigned flags;
+    COLORREF swatch;
+    int value, min, max, step;
+    int group;
+    const wchar_t *const *choices;
+    wchar_t *buf; int cap;
+    int width;
+} slit_gui_box;
+```
+
+| 필드 | 설명 |
+|---|---|
+| `id`, `index` | 재빌드 사이 포커스 및 이벤트 식별자 (`SLIT_GUI_B_NONE`은 `0` 사용) |
+| `text`, `len` | 표시 문자열과 길이 (`len = -1`이면 널 종료 문자까지 계산) |
+| `behaviour` | `slit_gui_behaviour` 중 하나 |
+| `form` | `SLIT_GUI_B_PICK`의 형태: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, `SLIT_GUI_TAB` |
+| `style` | 글자 스타일(`NORMAL`~`KEY`), 필요 시 `SLIT_GUI_BOLD` 비트 OR |
+| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH` 비트 마스크 |
+| `swatch` | `SLIT_GUI_SWATCH`가 켜졌을 때 배경을 채울 `COLORREF` 색상 |
+| `value`, `min`, `max`, `step` | 값 상태 (`TOGGLE`/`RADIO`/`TAB`: 0 또는 1, `CHOICE`: `min`~`max`, `RANGE`: 범위와 증감치) |
+| `group` | 상호 배타 라디오·탭 그룹 번호 |
+| `choices` | `SLIT_GUI_CHOICE`의 `min`..`max` 항목 문자열 배열 |
+| `buf`, `cap` | `SLIT_GUI_B_EDIT`용 호출자 버퍼와 UTF-16 단위 최대 용량 |
+| `width` | 고정 너비(DIP). `0`이면 글자 폭을 재고 `4U` 격자에 맞춰 커서 이동 |
+
+## `slit_gui_event`
+
+`on_event(w, e, user)`로 전달됩니다:
+
+```c
+typedef struct slit_gui_event {
+    int id, index;
+    int kind;
+    int value;
+    const wchar_t *text;
+} slit_gui_event;
+```
+
+`kind`는 해당 상자의 `slit_gui_behaviour`입니다. `TOGGLE`, `PICK`, `RANGE`에서는 `value`가 새
+정수 값을 담고, `EDIT`에서는 확정 직후 `text`가 호출자 버퍼 `buf`를 가리킵니다.
+
+## `slit_gui_desc` 및 창 플래그
+
+```c
+enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, SLIT_GUI_TOUCH = 8 };
+
+typedef struct slit_gui_desc {
+    slit_gui_kind kind;
+    const wchar_t *title;
+    void (*describe)(slit_gui_win *w, void *user);
+    bool (*on_event)(slit_gui_win *w, const slit_gui_event *e, void *user);
+    void (*on_close)(slit_gui_win *w, void *user);
+    void *user;
+    HWND owner;
+    unsigned flags;
+    int font_dip;
+    int width_dip, height_dip;
+    int max_boxes, text_units;
+    int edit_lines, multi_lines;
+} slit_gui_desc;
+```
+
+## 창 수명 함수
+
+| 시그니처 | 용도 |
+|---|---|
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 창 생성 (`PANEL` 즉시 표시, `POPUP`/`OVERLAY` 숨김 생성) |
+| `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | 화면 픽셀 기준 사각형 `anchor` 옆에 `POPUP`/`OVERLAY` 표시 |
+| `slit_gui_status slit_gui_show(slit_gui_win *w)` | 숨겨진 창 다시 표시 |
+| `slit_gui_status slit_gui_hide(slit_gui_win *w)` | 파괴하지 않고 창 숨기기 |
+| `bool slit_gui_visible(const slit_gui_win *w)` | 현재 가시 상태 반환 |
+| `slit_gui_status slit_gui_close(slit_gui_win *w)` | 창 파괴 및 `on_close` 호출(호출 후 `w` 무효) |
+| `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | 새 `describe` 호출 및 화면 다시 그리기 예약 |
+| `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | 하단 유휴 상태 줄 설정 또는 비우기 |
+| `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | `(id, index)` 상자의 하단 `EDIT` 편집 줄 열기 |
+| `HWND slit_gui_hwnd(const slit_gui_win *w)` | 내부 Win32 `HWND` 핸들 반환 |
+| `int slit_gui_px(const slit_gui_win *w, int dip)` | 창 현재 DPI 기준으로 DIP(1/96인치)를 픽셀로 변환 |
+
+## `describe` 함수와 한 줄 편의 함수
+
+| 함수 | `describe` 내부에서의 동작 |
+|---|---|
+| `slit_gui_put(w, &box)` | `box`와 `text`를 창 아레나에 복사 |
+| `slit_gui_break(w)` | 현재 흐름 줄 마침 |
+| `slit_gui_fill(w)` | 현재 줄의 남은 너비를 채움 |
+| `slit_gui_text(w, text, style)` | 상호작용 없는 `SLIT_GUI_B_NONE` 텍스트 조각 추가 |
+| `slit_gui_button(w, id, label, flags)` | `SLIT_GUI_B_PRESS` 버튼 추가 |
+| `slit_gui_check(w, id, label, on)` | `SLIT_GUI_B_TOGGLE` 체크 상자 추가 |
+| `slit_gui_radio(w, id, group, label, on)` | `SLIT_GUI_RADIO` 선택 항목 추가 |
+| `slit_gui_tab(w, id, group, label, on)` | `SLIT_GUI_TAB` 탭 추가 |
+| `slit_gui_choice(w, id, choices, n, value)` | `0`..`n-1` 범위의 `SLIT_GUI_CHOICE` 고르개 추가 |
+| `slit_gui_range(w, id, value, lo, hi, step)` | `SLIT_GUI_B_RANGE` 범위 게이지 추가 |
+| `slit_gui_edit(w, id, buf, cap, flags)` | `buf`에 연결된 `SLIT_GUI_B_EDIT` 편집 상자 추가 |
