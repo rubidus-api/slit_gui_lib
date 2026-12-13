@@ -1,0 +1,3 @@
+RANGE id 200 value 80
+PRESS id 300 value 0
+PRESS id 300 index 3 value 0

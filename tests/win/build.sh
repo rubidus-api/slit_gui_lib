@@ -1,0 +1,30 @@
+#!/bin/sh
+# Builds the library as a static archive (one object per source, H6 flags) and every example in
+# examples/ against it without a C runtime, for x64 (T007). For each example: the imports must be
+# kernel32, user32, gdi32 and advapi32 only, and the module isolation check holds: the link map
+# has no member of src/mod/ (a probe module in the archive must stay out).
+# usage: sh tests/win/build.sh   -> build/win/libslit.a, build/win/<example>.exe
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd); out=${BUILD_DIR:-$root/build}/win; mkdir -p "$out/obj"
+cc=x86_64-w64-mingw32-gcc
+flags="-std=c2x -Os -fno-stack-protector -fno-stack-check -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns -Wall -Wextra -Werror"
+rm -f "$out"/obj/*.o "$out/libslit.a" "$out"/*.exe "$out"/*.map
+for s in $(cd "$root" && find src -name '*.c' | sort); do
+  $cc $flags -c "$root/$s" -o "$out/obj/$(echo "$s" | tr / _ | sed 's/\.c$/.o/')"
+done
+echo 'int slit__probe_module(void) { return 42; }' | $cc $flags -x c -c - -o "$out/obj/src_mod_probe.o"
+x86_64-w64-mingw32-ar rcs "$out/libslit.a" "$out"/obj/*.o
+$cc $flags -c "$root/examples/nocrt.c" -o "$out/nocrt.o"
+fail=0
+for e in "$root"/examples/*.c; do
+  n=$(basename "$e" .c); [ "$n" = nocrt ] && continue
+  $cc $flags -c "$e" -o "$out/$n.o"
+  $cc -nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -Wl,-Map,"$out/$n.map" -s \
+    -o "$out/$n.exe" "$out/$n.o" "$out/nocrt.o" "$out/libslit.a" -lkernel32 -luser32 -lgdi32 -ladvapi32
+  imports=$(x86_64-w64-mingw32-objdump -p "$out/$n.exe" | sed -n 's/^\s*DLL Name: //p' | tr '\n' ' ')
+  bad=""; for d in $imports; do case $(echo "$d" | tr A-Z a-z) in kernel32.dll|user32.dll|gdi32.dll|advapi32.dll) ;; *) bad="$bad $d" ;; esac; done
+  iso=PASS; grep -q 'src_mod_' "$out/$n.map" && iso=FAIL
+  echo "example $n: $(wc -c < "$out/$n.exe") bytes; imports: $imports; isolation: $iso${bad:+; bad imports:$bad}"
+  [ "$iso" = PASS ] && [ -z "$bad" ] || fail=1
+done
+exit $fail

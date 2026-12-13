@@ -1,0 +1,5 @@
+PRESS id 1 value 0
+PRESS id 3 value 0
+PRESS id 3 value 0
+PRESS id 10 value 0
+EDIT id 20 value 0 text "# RubraKey layout|/name = custom-390|/shift_space = hanja|/x"

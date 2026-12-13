@@ -1,0 +1,5 @@
+EDIT id 1 value 0 text "ui"
+TOGGLE id 100 index 3 value 1
+TOGGLE id 100 index 4 value 1
+PRESS id 5 value 0
+PRESS id 6 value 0

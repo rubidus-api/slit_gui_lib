@@ -1,0 +1,4 @@
+PRESS id 1 value 0
+PICK id 2 value 1
+PRESS id 4 value 0
+PRESS id 6 value 0

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Builds and packages a preview for Windows x64 into dist/ (build/dist/ is the staging area):
+#   include/slit_gui.h, lib/libslit.a (the core, one object per source, H6 flags),
+#   examples/ (the sources, their expected event logs, and the built .exe files), README, LICENSE.
+# usage: sh scripts/dist.sh [version]      (default: the VERSION file)
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+ver=${1:-$(cat "$root/VERSION")}
+name=slit_gui-$ver-win-x64
+build=${BUILD_DIR:-$root/build}; stage=$build/dist/$name; dist=${DIST_DIR:-$root/dist}
+sh "$root/tests/win/build.sh" >/dev/null           # the examples, with the import and isolation checks
+rm -rf "$stage"; mkdir -p "$stage/include" "$stage/lib" "$stage/examples/expected" "$dist"
+cp "$root/src/slit_gui.h" "$stage/include/"
+x86_64-w64-mingw32-ar rcs "$stage/lib/libslit.a" "$build"/win/obj/src_core_*.o   # no probe module
+cp "$root"/examples/*.c "$root"/examples/*.h "$root/examples/README.md" "$stage/examples/"
+cp "$root"/examples/expected/*.txt "$stage/examples/expected/"
+for e in "$root"/examples/*.c; do n=$(basename "$e" .c); [ "$n" = nocrt ] || cp "$build/win/$n.exe" "$stage/examples/"; done
+cp "$root/LICENSE" "$stage/"
+sed "s/@VERSION@/$ver/" "$root/scripts/dist-readme.txt" > "$stage/README.txt"
+# the examples include ../src/slit_gui.h in the source tree; in the package it is ../include
+sed -i 's|#include "../src/slit_gui.h"|#include "../include/slit_gui.h"|' "$stage/examples/drive.h"
+rm -f "$dist/$name.zip"; rm -rf "$dist/$name"
+(cd "$build/dist" && zip -qr "$dist/$name.zip" "$name")
+cp -r "$stage" "$dist/$name"
+echo "dist: $dist/$name.zip ($(wc -c < "$dist/$name.zip") bytes), $(ls "$stage/examples"/*.exe | wc -l) examples"

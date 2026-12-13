@@ -1,0 +1,107 @@
+/* uses: src/core/base.c src/core/box.c */
+/* RFC-0001 D1, D10 on RFC-0002: the text a box shows (glyph table), the state's look, and the
+ * look table's contrast in light and dark. */
+#include "t.h"
+#include "../src/core/box.h"
+#include "../src/core/flow.h"
+#include <string.h>
+
+static wchar_t o[64];
+static int eq(const wchar_t *a, const wchar_t *b) { while (*a && *a == *b) a++, b++; return *a == *b; }
+static const char *u8(const wchar_t *s) { static char b[256]; int n = 0; while (s[n]) n++; slit__utf8_from16(b, sizeof b, s, n); return b; }
+
+static slit__box mk(int beh, const wchar_t *t) {
+    slit__box b; memset(&b, 0, sizeof b);
+    b.kind = SLIT__BOX; b.behaviour = (unsigned char)beh; b.text = t;
+    while (t && t[b.len]) b.len++;
+    return b;
+}
+
+static void labels(void) {
+    slit__box b = mk(SLIT__B_TOGGLE, L"Mute");
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[ ] Mute"), "off: %s", u8(o));
+    b.value = 1; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[x] Mute"), "on: %s", u8(o));
+    slit__box_label(&b, 1, o, 64); CHECK(eq(o, L"\x2611 Mute"), "unicode on: %s", u8(o));
+    b = mk(SLIT__B_PICK, L"A"); b.form = SLIT__PICK_RADIO; b.value = 1;
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"(*) A"), "radio: %s", u8(o));
+    static const wchar_t *const ch[] = { L"2-set", L"3-set" };
+    b = mk(SLIT__B_PICK, L"Layout"); b.form = SLIT__PICK_CHOICE; b.choices = ch; b.min = 0; b.max = 1; b.value = 1;
+    int n = slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"< 3-set >") && n == 9, "choice: %s", u8(o));
+    b.form = SLIT__PICK_TAB; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"Layout"), "tab: %s", u8(o));
+    b = mk(SLIT__B_RANGE, L"Volume"); b.min = 0; b.max = 100; b.value = 60;
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[######----] 60"), "range: %s", u8(o));
+    b.min = -50; b.max = 50; b.value = -50; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[----------] -50"), "range min: %s", u8(o));
+    b.value = 50; slit__box_label(&b, 1, o, 64);
+    CHECK(eq(o, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0 50"), "unicode range: %s", u8(o));
+    wchar_t buf[16] = L"one\r\ntwo";
+    b = mk(SLIT__B_EDIT, L"ignored"); b.buf = buf; b.cap = 16;
+    n = slit__box_label(&b, 0, o, 64); CHECK(n == 3 && eq(o, L"one"), "edit shows the first line: %s", u8(o));
+    b = mk(SLIT__B_TOGGLE, L"Mute");
+    CHECK(slit__box_label(&b, 0, o, 8) == -1 && slit__box_label(&b, 0, o, 9) == 8, "cap: 8 units need 9");
+    b = mk(SLIT__B_TOGGLE, 0);
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[ ]"), "empty toggle off: %s", u8(o));
+    b.value = 1; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[x]"), "empty toggle on: %s", u8(o));
+    slit__box_label(&b, 1, o, 64); CHECK(eq(o, L"\x2611"), "empty unicode toggle on: %s", u8(o));
+    b = mk(SLIT__B_TOGGLE, L""); b.value = 0;
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[ ]"), "zero-len toggle off: %s", u8(o));
+    b = mk(SLIT__B_PICK, 0); b.form = SLIT__PICK_RADIO;
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"( )"), "empty radio off: %s", u8(o));
+    b.value = 1; b.text = L"";
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"(*)"), "empty radio on: %s", u8(o));
+}
+
+static void paints(void) {
+    const slit__look *L = &slit__look_light;
+    slit__box b = mk(SLIT__B_PRESS, L"OK");
+    slit__paint p = slit__box_paint(&b, 0, L);
+    CHECK(p.has_fill && p.fill == L->c[SLIT__C_BG3] && p.fg == L->c[SLIT__C_FG], "press: bg3 fill");
+    b.flags = SLIT__BF_DEFAULT; p = slit__box_paint(&b, 0, L);
+    CHECK(p.fill == L->c[SLIT__C_ACCENT] && p.fg == L->c[SLIT__C_ON_ACCENT], "default: the accent pair");
+    p = slit__box_paint(&b, SLIT__ST_PRESSED, L);
+    CHECK(p.fill == L->c[SLIT__C_SELECT] && p.fg == L->c[SLIT__C_FG], "pressed: select");
+    b.flags = SLIT__BF_DEFAULT | SLIT__BF_DISABLED; p = slit__box_paint(&b, 0, L);
+    CHECK(p.fill == L->c[SLIT__C_BG3] && p.fg == L->c[SLIT__C_LINE] && !slit__box_focusable(&b), "disabled default: no accent");
+    b = mk(SLIT__B_NONE, L"x"); b.flags = SLIT__BF_RGB; b.rgb = 0x202020;
+    p = slit__box_paint(&b, 0, L); CHECK(p.has_fill && p.fill == 0x202020 && p.fg == 0xFFFFFF, "dark swatch: white text");
+    b.rgb = 0xF0F0A0; p = slit__box_paint(&b, 0, L); CHECK(p.fg == 0x000000, "light swatch: black text");
+    b = mk(SLIT__B_NONE, L"note"); b.style = SLIT__S_MUTED; p = slit__box_paint(&b, 0, L);
+    CHECK(!p.has_fill && p.fg == L->c[SLIT__C_MUTED] && !slit__box_focusable(&b), "muted note: no fill, not focusable");
+    b.style = SLIT__S_HEADING; CHECK(slit__box_paint(&b, 0, L).font == SLIT__FONT_BOLD, "heading: bold");
+    b.style = SLIT__S_KEY | SLIT__S_BOLD; CHECK(slit__box_paint(&b, 0, L).font == SLIT__FONT_BOLD, "bold wins over key");
+    b = mk(SLIT__B_PICK, L"Tab"); b.form = SLIT__PICK_TAB; b.value = 1; p = slit__box_paint(&b, 0, L);
+    CHECK(p.fill == L->c[SLIT__C_SELECT] && p.font == SLIT__FONT_BOLD, "chosen tab: select, bold");
+    b = mk(SLIT__B_EDIT, 0); CHECK(slit__box_paint(&b, 0, L).fill == L->c[SLIT__C_BG2], "edit: bg2 field");
+}
+
+static void contrast(void) {
+    const slit__look *ls[2] = { &slit__look_light, &slit__look_dark };
+    for (int i = 0; i < 2; i++) {
+        const unsigned *c = ls[i]->c;
+        const int text_on[] = { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_SELECT };
+        for (int k = 0; k < 4; k++)
+            CHECK(slit__contrast100(c[SLIT__C_FG], c[text_on[k]]) >= 450, "%s fg on role %d: %d", i ? "dark" : "light", text_on[k], slit__contrast100(c[SLIT__C_FG], c[text_on[k]]));
+        CHECK(slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG2]) >= 450, "%s muted text", i ? "dark" : "light");
+        CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 450, "%s accent pair", i ? "dark" : "light");
+        CHECK(slit__contrast100(c[SLIT__C_DANGER], c[SLIT__C_BG]) >= 450, "%s danger text", i ? "dark" : "light");
+        CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]) >= 300, "%s ring cue: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]));
+        CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]) >= 300, "%s thumb cue on the track: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]));
+    }
+}
+
+static void audit_l2_box(void) {
+    wchar_t out[64];
+    slit__box r = mk(SLIT__B_RANGE, 0);
+    r.min = (-0x7FFFFFFF - 1); r.max = 0x7FFFFFFF; r.value = r.min;
+    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"[----------] -2147483648"), "wide range min: %s", u8(out));
+    r.value = 0;
+    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"[#####-----] 0"), "wide range mid: %s", u8(out));
+    r.value = r.max;
+    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"[##########] 2147483647"), "wide range max: %s", u8(out));
+
+    static const wchar_t *const ch[] = { L"lo", L"hi" };
+    slit__box c = mk(SLIT__B_PICK, 0);
+    c.form = SLIT__PICK_CHOICE; c.choices = ch; c.min = 0x7FFFFFFE; c.max = 0x7FFFFFFF; c.value = 0x7FFFFFFF;
+    CHECK(slit__box_label(&c, 0, out, 64) > 0 && eq(out, L"< hi >"), "choice at INT_MAX: %s", u8(out));
+}
+
+int main(void) { labels(); paints(); contrast(); audit_l2_box(); return T_END("test_box"); }

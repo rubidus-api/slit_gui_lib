@@ -1,0 +1,5 @@
+PICK id 2 value 1
+EDIT id 21 value 0 text "99999"
+EDIT id 21 value 0 text "443"
+PRESS id 22 value 0
+PRESS id 30 value 0

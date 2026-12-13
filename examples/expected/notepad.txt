@@ -1,0 +1,2 @@
+PRESS id 1 value 0
+EDIT id 10 value 0 text "font = Malgun Gothic 12|/touch = on|/layout = 2-set|/ok"

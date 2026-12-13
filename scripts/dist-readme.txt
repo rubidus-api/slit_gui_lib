@@ -1,0 +1,35 @@
+SlitGUI @VERSION@ for Windows x64 (a preview of milestone M1: the core only)
+
+include/slit_gui.h   the public header
+lib/libslit.a        the core library (mingw-w64 gcc or clang); links kernel32, user32, gdi32, advapi32
+examples/            thirteen examples that are also tests; each .exe runs as is
+
+  settings.exe      every core behaviour: check, radio, choice, range, one-line and multi-line edit
+  candidates.exe    a Hanja candidate list as flowing boxes, pages of nine
+  swatches.exe      a colour palette; a hex value typed in the edit line
+  rows.exe          sixty rows with a switch each; scrolling by whole lines
+  popup.exe         owned POPUP and OVERLAY shown at an anchor without stealing focus
+  tabs.exe          multi-page tabs with port validation, ERROR/KEY styles and disabled state
+  filter.exe        live-filtered checklist with All/None/Clear and conditional Apply
+  table.exe         fixed-width multi-column service dashboard with SWATCH pills and sliders
+  notepad.exe       line-numbered document viewer with programmatic 8-line multiline edit
+  rk_ime_popups.exe RubraKey IME shell: candidate POPUP, chip OVERLAY, code POPUP, UNOWNED
+  rk_settings.exe   RubraKey settings shell: Input, Candidate, Hotkeys, Appearance tabs
+  rk_manager.exe    RubraKey manager shell: menu bar + drop-down POPUP, .jmt editor, test EDIT
+  rk_cleanup.exe    RubraKey cleanup tool shell: item checklist, backup toggle, Clean/Close
+
+Keys: Tab and Shift+Tab, Up and Down move; Space acts; Left and Right change a value; Enter or F2
+opens a text box in the edit line at the bottom, Enter (Ctrl+Enter for several lines) commits,
+Esc cancels; Esc elsewhere runs Cancel or closes the window. The wheel and PgUp/PgDn scroll.
+
+"example.exe auto <log>" makes an example press keys on itself and log its events (run it in an
+interactive session and do not touch the keyboard meanwhile); examples/expected/ holds the
+events it should log.
+
+Build an example without a C runtime:
+  x86_64-w64-mingw32-gcc -std=c2x -Os -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns \
+    -nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s -o settings.exe \
+    examples/settings.c examples/nocrt.c lib/libslit.a -lkernel32 -luser32 -lgdi32 -ladvapi32
+
+Not in this preview: lists, menus, values, dialogs, choosers, pictures, screen reader support.
+MIT license (LICENSE).

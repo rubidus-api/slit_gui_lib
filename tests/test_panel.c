@@ -1,0 +1,391 @@
+/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c tests/rec_port.c */
+/* RFC-0002 on RFC-0001 D3, D6, D7: a settings-like panel of boxes, laid out, painted, and driven
+ * by keys, clicks and the wheel; the edit area opened, committed and cancelled. The recording L1
+ * measures 8 px a character; lines are 20 px, padding and gaps 4 px, the bar 16 px. */
+#include "t.h"
+#include "rec_port.h"
+#include "../src/core/panel.h"
+#include <string.h>
+
+static rec_port rp; static slit__port P;
+static slit__box bx[24]; static int nb;
+static slit__item items[24]; static wchar_t labels[512]; static slit__frag frags[64];
+static slit__panel p;
+static wchar_t name[32];
+static const wchar_t *const layouts[] = { L"2-set", L"3-set" };
+
+static int add(int kind, int beh, int id, const wchar_t *t) {
+    slit__box *b = &bx[nb]; memset(b, 0, sizeof *b);
+    b->kind = (unsigned char)kind; b->behaviour = (unsigned char)beh; b->id = id; b->text = t;
+    while (t && t[b->len]) b->len++;
+    return nb++;
+}
+static void brk(void) { add(SLIT__BREAK, 0, 0, 0); }
+/* Input / [ ] Mute / (*) A ( ) B / < 2-set > / [#####-----] 50 / Name abc / fill OK Cancel */
+static void describe(void) {
+    nb = 0;
+    bx[add(SLIT__BOX, SLIT__B_NONE, 0, L"Input")].style = SLIT__S_HEADING; brk();
+    add(SLIT__BOX, SLIT__B_TOGGLE, 1, L"Mute"); brk();
+    int a = add(SLIT__BOX, SLIT__B_PICK, 2, L"A"), b = add(SLIT__BOX, SLIT__B_PICK, 3, L"B"); brk();
+    bx[a].value = 1; bx[a].group = bx[b].group = 1;
+    int c = add(SLIT__BOX, SLIT__B_PICK, 4, L"Layout"); brk();
+    bx[c].form = SLIT__PICK_CHOICE; bx[c].choices = layouts; bx[c].max = 1;
+    int r = add(SLIT__BOX, SLIT__B_RANGE, 5, L"Volume"); brk();
+    bx[r].max = 100; bx[r].step = 10; bx[r].value = 50;
+    add(SLIT__BOX, SLIT__B_NONE, 0, L"Name");
+    int e = add(SLIT__BOX, SLIT__B_EDIT, 6, 0); brk();
+    bx[e].buf = name; bx[e].cap = 32;
+    add(SLIT__FILL, 0, 0, 0);
+    bx[add(SLIT__BOX, SLIT__B_PRESS, 7, L"OK")].flags = SLIT__BF_DEFAULT;
+    bx[add(SLIT__BOX, SLIT__B_PRESS, 8, L"Cancel")].flags = SLIT__BF_CANCEL;
+}
+static void setup(void) {
+    P = rec_port_make(&rp, 8, 20);
+    memcpy(name, L"abc", 4 * sizeof *name);
+    describe();
+    memset(&p, 0, sizeof p);
+    p.box = bx; p.n = nb; p.items = items; p.labels = labels; p.label_cap = 512;
+    p.frags = frags; p.frag_cap = 64;
+    p.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    p.bar_w = 16; p.arrow_h = 16; p.min_thumb = 8; p.ring = 2;
+    p.edit_lines = 1; p.multi_lines = 4; p.look = &slit__look_light;
+    p.status = L"ready"; p.status_len = 5;
+    slit__panel_init(&p);
+}
+static int frag_of(int item) { for (int k = 0; k < p.nfrag; k++) if (frags[k].item == item) return k; return -1; }
+static slit__event E;
+static int key(unsigned vk, unsigned mods) { return slit__panel_key(&p, &P, vk, mods, &E); }
+/* A click in the middle of box b's first frag, in view coordinates. */
+static int click_box(int b, int dx) {
+    slit__frag *f = &frags[frag_of(b)];
+    int x = p.content.l + (dx >= 0 ? f->r.l + dx : (f->r.l + f->r.r) / 2);
+    int y = p.content.t + f->r.t - p.top * p.m.line_h + 10;
+    return slit__panel_click(&p, &P, x, y, &E);
+}
+static int ev(int kind, int id, int value) { return E.kind == kind && E.id == id && E.value == value; }
+#define SHOWE "event kind %d id %d value %d", E.kind, E.id, E.value
+
+static void layout(void) {
+    setup();
+    int r = slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    CHECK(r == 0, "layout");
+    CHECK(p.lines == 7 && p.visible == 6 && p.has_bar, "7 lines in 6 visible, a bar: lines %d visible %d bar %d", p.lines, p.visible, p.has_bar);
+    CHECK(p.content.b == 120 && p.edit_area.t == 120 && p.edit_area.b == 140, "edit line at the bottom: %d %d", p.content.b, p.edit_area.t);
+    CHECK(p.m.width == 184, "flowed beside the bar: %d", p.m.width);
+    CHECK(p.focus == 2, "focus starts on the first focusable box: %d", p.focus);
+    int k = frag_of(9);
+    CHECK(k >= 0 && frags[k].len == 15 && frags[k].r.r - frags[k].r.l == 136, "range box shows 15 units, 136 px (pre-sized for 100)");
+    k = frag_of(16);
+    CHECK(frags[k].r.r == 184 && frags[k].line == 6, "Cancel at the right edge of the last line: %d line %d", frags[k].r.r, frags[k].line);
+    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 }) == 0 && p.focus == 2, "relayout keeps focus");
+    slit__panel q = p; q.label_cap = 10;
+    CHECK(slit__panel_layout(&q, &P, (slit__rect){ 0, 0, 200, 140 }) == -1 && q.nfrag == 0, "labels too small: -1, nothing drawn");
+}
+
+static void keys(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    CHECK(key(SLIT__K_SPACE, 0) && ev(SLIT__B_TOGGLE, 1, 1) && bx[2].value == 1, "Space toggles: " SHOWE);
+    CHECK(key(SLIT__K_TAB, 0) && p.focus == 4 && E.kind == 0, "Tab to radio A: %d", p.focus);
+    CHECK(key(SLIT__K_RIGHT, 0) && ev(SLIT__B_PICK, 3, 1) && p.focus == 5 && bx[4].value == 0 && bx[5].value == 1, "Right picks B: " SHOWE);
+    CHECK(key(SLIT__K_DOWN, 0) && p.focus == 7, "Down to the choice: %d", p.focus);
+    CHECK(key(SLIT__K_RIGHT, 0) && ev(SLIT__B_PICK, 4, 1), "Right steps the choice: " SHOWE);
+    CHECK(key(SLIT__K_RIGHT, 0) && ev(SLIT__B_PICK, 4, 0), "a choice wraps: " SHOWE);
+    key(SLIT__K_SPACE, 0); slit__panel_layout(&p, &P, p.view);
+    CHECK(frags[frag_of(7)].len == 9 && labels[0] == L'I', "relabelled: < 3-set >");
+    key(SLIT__K_DOWN, 0);
+    CHECK(p.focus == 9 && key(SLIT__K_RIGHT, 0) && ev(SLIT__B_RANGE, 5, 60), "Right steps the range by its step: " SHOWE);
+    CHECK(key(SLIT__K_END, 0) && ev(SLIT__B_RANGE, 5, 100), "End: max");
+    CHECK(key(SLIT__K_RIGHT, 0) && E.kind == 0, "at max: no event");
+    CHECK(key(SLIT__K_PGUP, 0) && ev(SLIT__B_RANGE, 5, 90), "PgUp: a tenth: " SHOWE);
+    CHECK(key(SLIT__K_HOME, 0) && ev(SLIT__B_RANGE, 5, 0), "Home: min");
+    CHECK(key(SLIT__K_TAB, SLIT__M_SHIFT) && p.focus == 7, "Shift+Tab back: %d", p.focus);
+    CHECK(key(SLIT__K_ENTER, 0) && ev(SLIT__B_PRESS, 7, 0), "Enter off a press box runs the default: " SHOWE);
+    CHECK(key(SLIT__K_ESC, 0) && ev(SLIT__B_PRESS, 8, 0), "Esc runs the cancel box: " SHOWE);
+    CHECK(!key('A', 0) && !key(SLIT__K_TAB, SLIT__M_CTRL) && !key(SLIT__K_DOWN, SLIT__M_ALT), "other keys pass");
+    bx[15].flags |= SLIT__BF_DISABLED; bx[16].flags = 0;
+    CHECK(!key(SLIT__K_ENTER, 0) && !key(SLIT__K_ESC, 0), "no default or cancel box: Enter and Esc pass (the window closes)");
+}
+
+static void focus_scrolls(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    CHECK(key(SLIT__K_TAB, SLIT__M_SHIFT) && p.focus == 16 && p.top == 1, "Shift+Tab wraps to Cancel, scrolled into view: focus %d top %d", p.focus, p.top);
+    CHECK(key(SLIT__K_TAB, 0) && p.focus == 2 && p.top == 1, "Tab wraps to Mute, already visible: top %d", p.top);
+    CHECK(key(SLIT__K_HOME, SLIT__M_CTRL) && p.top == 0, "Ctrl+Home");
+    CHECK(key(SLIT__K_END, SLIT__M_CTRL) && p.top == 1, "Ctrl+End: the last page");
+    CHECK(slit__panel_wheel(&p, 1) && p.top == 0 && slit__panel_wheel(&p, -1) && p.top == 1, "wheel: 3 lines a notch, clamped");
+    CHECK(p.sb.thumb.t > 0, "the thumb moved down: %d", p.sb.thumb.t);
+}
+
+static void clicks(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    CHECK(click_box(2, -1) && ev(SLIT__B_TOGGLE, 1, 1), "click toggles: " SHOWE);
+    CHECK(click_box(5, -1) && ev(SLIT__B_PICK, 3, 1) && bx[4].value == 0, "click picks B");
+    CHECK(click_box(7, 2) && ev(SLIT__B_PICK, 4, 1) && p.focus == 7, "click on the choice's left third steps back (wraps): " SHOWE);
+    CHECK(click_box(7, 70) && ev(SLIT__B_PICK, 4, 0), "click on its right steps on: " SHOWE);
+    /* "[#####-----] 50": '[' at 4-12, cells of 8 px from 12, ']' at 92, then " 50" */
+    CHECK(click_box(9, 12 + 8 * 9 + 2) && ev(SLIT__B_RANGE, 5, 100), "click on the last cell: " SHOWE);
+    CHECK(click_box(9, 12 + 8 * 4 + 2) && ev(SLIT__B_RANGE, 5, 50), "click on the fifth cell: 50: " SHOWE);
+    CHECK(click_box(9, 12 + 2) && ev(SLIT__B_RANGE, 5, 10), "click on the first cell: 10: " SHOWE);
+    CHECK(click_box(9, 6) && ev(SLIT__B_RANGE, 5, 0), "click on '[': min: " SHOWE);
+    CHECK(click_box(9, 4 + 8 * 13) && E.kind == 0, "click on the number: nothing");
+    CHECK(!click_box(0, -1) && p.focus == 9, "a heading takes no click and no focus");
+    int down = slit__panel_click(&p, &P, p.sb.down.l + 2, p.sb.down.t + 2, &E);
+    CHECK(down && p.top == 1 && E.kind == 0, "the down arrow at the bottom scrolls a line: top %d", p.top);
+    CHECK(p.sb.up.b == p.sb.down.t && p.sb.down.b == 120, "both arrows at the bar's bottom, up above down");
+    slit__panel_click(&p, &P, p.sb.up.l + 2, p.sb.up.t + 2, &E);
+    CHECK(p.top == 0, "the up arrow");
+}
+
+static void thumb_drag(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 100 });
+    /* visible = 4, lines = 7, max_top = 3 */
+    CHECK(p.has_bar && p.top == 0, "bar shown for thumb drag");
+    int tx = p.sb.thumb.l + 2, ty = p.sb.thumb.t + 2;
+    CHECK(slit__panel_click(&p, &P, tx, ty, &E) && p.drag == 1 && E.kind == 0, "click on thumb starts drag");
+    CHECK(slit__panel_drag(&p, p.sb.track.b + 50) && p.top == 3, "drag past bottom clamps to max_top: %d", p.top);
+    CHECK(!slit__panel_drag(&p, p.sb.track.b + 60), "no change when still at max_top");
+    int mid_y = p.sb.track.t + p.drag_off + ((p.sb.track.b - p.sb.track.t) - (p.sb.thumb.b - p.sb.thumb.t)) / 3;
+    CHECK(slit__panel_drag(&p, mid_y) && p.top == 1, "drag to 1/3 sets top 1: %d", p.top);
+    CHECK(slit__panel_drag(&p, -20) && p.top == 0, "drag past top clamps to 0");
+    slit__panel_drag_end(&p);
+    CHECK(!p.drag && !slit__panel_drag(&p, p.sb.track.b), "drag_end stops dragging");
+}
+
+static void editing(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    rec_port_clear(&rp);
+    CHECK(click_box(12, -1) && E.kind == 0 && p.editing == 12 && rp.edit_open, "click opens the edit area");
+    CHECK(strstr(rp.log, "edit 40 124 196 136 0 \"abc\"") != 0, "the native box after the label 'Name', with the text: %s", rp.log);
+    CHECK(!key('X', 0) && !key(SLIT__K_LEFT, 0), "other keys stay in the native box");
+    memcpy(rp.edit, L"xyz", 4 * sizeof *rp.edit);
+    CHECK(key(SLIT__K_ENTER, 0) && E.kind == SLIT__B_EDIT && E.id == 6 && E.text == name && name[0] == L'x' && name[3] == 0, "Enter commits: " SHOWE);
+    CHECK(p.editing < 0 && !rp.edit_open, "and closes");
+    CHECK(key(SLIT__K_F2, 0) && p.editing == 12, "F2 opens again");
+    memcpy(rp.edit, L"lost", 5 * sizeof *rp.edit);
+    CHECK(key(SLIT__K_ESC, 0) && E.kind == 0 && name[0] == L'x' && p.editing < 0, "Esc cancels: the buffer keeps xyz");
+    key(SLIT__K_ENTER, 0); memcpy(rp.edit, L"tab", 4 * sizeof *rp.edit);
+    CHECK(key(SLIT__K_TAB, 0) && E.kind == SLIT__B_EDIT && name[0] == L't' && p.focus == 15, "Tab commits and moves on: focus %d", p.focus);
+    key(SLIT__K_TAB, SLIT__M_SHIFT); key(SLIT__K_ENTER, 0);
+    CHECK(p.editing == 12, "Enter on the edit box opens it");
+    CHECK(click_box(2, -1) && E.kind == SLIT__B_EDIT && bx[2].value == 0, "a click elsewhere commits and does nothing more");
+    /* multi-line: the area grows to 4 lines; Enter is a new line, Ctrl+Enter commits */
+    bx[12].flags |= SLIT__BF_MULTILINE;
+    rec_port_clear(&rp);
+    slit__panel_edit_open(&p, &P, 12);
+    CHECK(p.edit_area.t == 60 && p.visible == 3 && strstr(rp.log, " 1 \"tab\"") != 0, "multi-line area 4 lines: %d visible %d", p.edit_area.t, p.visible);
+    CHECK(!key(SLIT__K_ENTER, 0) && p.editing == 12, "Enter: a new line in the box");
+    CHECK(key(SLIT__K_ENTER, SLIT__M_CTRL) && E.kind == SLIT__B_EDIT && p.edit_area.t == 120, "Ctrl+Enter commits; the area shrinks back");
+    /* a rebuild keeps the open box by identity, and moves it without resetting its text */
+    slit__panel_edit_open(&p, &P, 12); rec_port_clear(&rp);
+    slit__panel_layout(&p, &P, p.view);
+    CHECK(p.editing == 12 && strstr(rp.log, "edit 40 64 196 ") != 0 && strstr(rp.log, "\"\"") != 0, "moved only: %s", rp.log);
+    bx[12].id = 99; slit__panel_layout(&p, &P, p.view);
+    CHECK(p.editing < 0 && !rp.edit_open, "its box gone: the area closes");
+}
+
+static void rebuild(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    key(SLIT__K_TAB, 0); key(SLIT__K_TAB, 0);     /* focus B (id 3) */
+    CHECK(p.focus == 5 && p.fid == 3, "focus on B");
+    memmove(bx + 1, bx, (size_t)nb * sizeof *bx); nb++;      /* a new line at the top */
+    memset(bx, 0, sizeof *bx); bx[0].kind = SLIT__BREAK; p.n = nb;
+    slit__panel_layout(&p, &P, p.view);
+    CHECK(p.focus == 6 && p.box[p.focus].id == 3, "focus follows id 3 to its new place: %d", p.focus);
+    bx[6].id = 77; slit__panel_layout(&p, &P, p.view);
+    CHECK(p.focus == 6 && p.fid == 77, "its box gone: focus stays at the place, on the next box there: %d", p.focus);
+    /* the focused box became disabled: focus moves to the next one */
+    bx[6].flags |= SLIT__BF_DISABLED; slit__panel_layout(&p, &P, p.view);
+    CHECK(p.focus == 8 && p.fid == 4, "disabled on rebuild: focus moves on: %d", p.focus);
+    bx[6].flags &= ~SLIT__BF_DISABLED; key(SLIT__K_TAB, SLIT__M_SHIFT);
+    /* plain boxes share id 0: a focusable box with id 0 is not found among them */
+    bx[6].id = 0; key(SLIT__K_TAB, 0); key(SLIT__K_TAB, SLIT__M_SHIFT);
+    CHECK(p.focus == 6 && p.fid == 0, "focus on the id 0 box");
+    slit__panel_layout(&p, &P, p.view);
+    CHECK(p.focus == 6, "after a rebuild it stays there, not on the heading (id 0): %d", p.focus);
+}
+
+static void paint(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strncmp(rp.log, "fill 0 0 200 120 #f8f6fb\nclip 0 0 200 120\n", 41) == 0, "background, then clip: %.60s", rp.log);
+    CHECK(strstr(rp.log, "text 4 0 49 20 f1 #221e2c 0 \"Input\"") != 0, "the heading, bold");
+    CHECK(strstr(rp.log, "text 4 20 68 40 f0 #221e2c 0 \"[ ] Mute\"") != 0, "the toggle's glyphs");
+    CHECK(strstr(rp.log, "fill 0 20 72 22 #96530f\nfill 0 38 72 40 #96530f\nfill 0 22 2 38 #96530f\nfill 70 22 72 38 #96530f\n") != 0, "a 2 px ring of four fills on the focused box");
+    CHECK(strstr(rp.log, "\"Cancel\"") == 0, "the 7th line is scrolled out");
+    CHECK(strstr(rp.log, "clip none\n") != 0, "clip released");
+    CHECK(strstr(rp.log, "text 184 88 200 104 f0 #221e2c 8 \"^\"") != 0 && strstr(rp.log, "text 184 104 200 120 f0 #221e2c 8 \"v\"") != 0, "arrows centred, at the bottom");
+    CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\n") != 0 && strstr(rp.log, "\"ready\"") != 0, "the idle edit line shows the status");
+}
+
+static void metrics(void) {
+    slit__panel m; slit__panel_init(&m);
+    slit__panel_metrics(&m, 16, 12, 96, 0);
+    CHECK(m.m.line_h == 24 && m.m.pad == 6 && m.m.gap == 4 && m.m.cell == 12 && m.m.tab == 48 &&
+          m.bar_w == 16 && m.arrow_h == 16 && m.min_thumb == 12 && m.ring == 2,
+          "compact 96 dpi: lh=%d gap=%d bar=%d tab=%d", m.m.line_h, m.m.gap, m.bar_w, m.m.tab);
+    slit__panel_metrics(&m, 16, 12, 96, 1);
+    CHECK(m.m.line_h == 32 && m.m.pad == 6 && m.m.gap == 8 && m.m.cell == 12 && m.m.tab == 48 &&
+          m.bar_w == 32 && m.arrow_h == 32 && m.min_thumb == 24 && m.ring == 2,
+          "touch 96 dpi: lh=%d gap=%d bar=%d tab=%d", m.m.line_h, m.m.gap, m.bar_w, m.m.tab);
+    slit__panel_metrics(&m, 30, 16, 96, 1);
+    CHECK(m.m.line_h == 38 && m.m.tab == 64, "touch large font keeps 30+8=%d", m.m.line_h);
+    slit__panel_metrics(&m, 24, 18, 144, 1);
+    CHECK(m.m.line_h == 48 && m.m.gap == 12 && m.m.cell == 18 && m.m.tab == 72 &&
+          m.bar_w == 48 && m.min_thumb == 36 && m.ring == 3,
+          "touch 144 dpi: lh=%d gap=%d bar=%d", m.m.line_h, m.m.gap, m.bar_w);
+    slit__panel_metrics(&m, 24, 0, 144, 0);
+    CHECK(m.m.line_h == 36 && m.m.gap == 6 && m.m.cell == 0 && m.m.tab == 0 &&
+          m.bar_w == 24 && m.min_thumb == 18 && m.ring == 3,
+          "compact 144 dpi no grid: lh=%d gap=%d bar=%d", m.m.line_h, m.m.gap, m.bar_w);
+}
+
+static int prop_measure(void *ctx, const wchar_t *s, int n, int font, int *lh) {
+    (void)ctx; (void)font;
+    if (lh) *lh = 16;
+    int w = 0;
+    for (int i = 0; i < n; i++) {
+        wchar_t c = s[i];
+        w += (c == L' ') ? 4 : (c == L'-') ? 5 : (c == L'x') ? 9 : (c == L'#') ? 10 : (c == L'W') ? 12 : 8;
+    }
+    return w;
+}
+
+static void presize_proportional(void) {
+    rec_port rp2; slit__port PP = rec_port_make(&rp2, 8, 16);
+    PP.measure = prop_measure;
+    slit__box b2[20]; int n2 = 0;
+    slit__item it2[20]; wchar_t lbl2[512]; slit__frag fr2[64];
+    slit__panel q;
+    static const wchar_t *const ch2[] = { L"2-set", L"very-long-choice" };
+    static wchar_t ebuf[32] = L"";
+    memset(b2, 0, sizeof b2);
+    #define ADD2(beh, id_, txt_) do { const wchar_t *t_ = (txt_); b2[n2].kind = SLIT__BOX; b2[n2].behaviour = (beh); b2[n2].id = (id_); b2[n2].text = t_; while (t_ && t_[b2[n2].len]) b2[n2].len++; n2++; } while (0)
+    #define BRK2() do { b2[n2++].kind = SLIT__BREAK; } while (0)
+    ADD2(SLIT__B_TOGGLE, 1, L"Mute"); BRK2();
+    ADD2(SLIT__B_NONE, 0, L"Layout");
+    int ic = n2; ADD2(SLIT__B_PICK, 2, 0); b2[ic].form = SLIT__PICK_CHOICE; b2[ic].choices = ch2; b2[ic].max = 1; BRK2();
+    ADD2(SLIT__B_NONE, 0, L"Volume");
+    int ir = n2; ADD2(SLIT__B_RANGE, 3, 0); b2[ir].max = 100; b2[ir].step = 10; b2[ir].value = 0; BRK2();
+    ADD2(SLIT__B_NONE, 0, L"Name");
+    int ie = n2; ADD2(SLIT__B_EDIT, 4, 0); b2[ie].buf = ebuf; b2[ie].cap = 32; BRK2();
+    ADD2(SLIT__B_NONE, 0, L"Notes");
+    ADD2(SLIT__B_EDIT, 5, 0); b2[n2 - 1].buf = ebuf; b2[n2 - 1].cap = 32;
+    #undef ADD2
+    #undef BRK2
+
+    memset(&q, 0, sizeof q);
+    q.box = b2; q.n = n2; q.items = it2; q.labels = lbl2; q.label_cap = 512;
+    q.frags = fr2; q.frag_cap = 64; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    slit__panel_metrics(&q, 16, 12, 96, 1);   /* cell = 12, tab = 48 */
+    slit__panel_layout(&q, &PP, (slit__rect){ 0, 0, 420, 260 });
+
+    /* 1. TOGGLE off vs on: identical width and identical "Mute" text x */
+    int w_tog_off = fr2[0].r.r - fr2[0].r.l;
+    rec_port_clear(&rp2); slit__panel_paint(&q, &PP);
+    const char *m_off = strstr(rp2.log, "\"Mute\"");
+    CHECK(m_off != 0, "Mute painted off");
+    int mute_x_off = 0; if (m_off) { const char *ln = m_off; while (ln > rp2.log && ln[-1] != '\n') ln--; sscanf(ln, "text %d", &mute_x_off); }
+    b2[0].value = 1; slit__panel_layout(&q, &PP, q.view);
+    int w_tog_on = fr2[0].r.r - fr2[0].r.l;
+    rec_port_clear(&rp2); slit__panel_paint(&q, &PP);
+    const char *m_on = strstr(rp2.log, "\"Mute\"");
+    int mute_x_on = 0; if (m_on) { const char *ln = m_on; while (ln > rp2.log && ln[-1] != '\n') ln--; sscanf(ln, "text %d", &mute_x_on); }
+    CHECK(w_tog_off == w_tog_on && mute_x_off == mute_x_on && mute_x_off > 6,
+          "toggle off/on keeps width (%d==%d) and label x (%d==%d)", w_tog_off, w_tog_on, mute_x_off, mute_x_on);
+
+    /* 2. CHOICE short vs long option keeps identical width */
+    int fc = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == ic) { fc = k; break; }
+    int w_ch0 = fr2[fc].r.r - fr2[fc].r.l;
+    b2[ic].value = 1; slit__panel_layout(&q, &PP, q.view);
+    int w_ch1 = fr2[fc].r.r - fr2[fc].r.l;
+    CHECK(w_ch0 == w_ch1 && w_ch0 > 120, "choice keeps widest width (%d==%d)", w_ch0, w_ch1);
+
+    /* 3. RANGE 0 vs 50 vs 100 keeps identical width, equal 10px cell clicks work */
+    int fr_idx = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == ir) { fr_idx = k; break; }
+    int w_r0 = fr2[fr_idx].r.r - fr2[fr_idx].r.l;
+    b2[ir].value = 100; slit__panel_layout(&q, &PP, q.view);
+    int w_r100 = fr2[fr_idx].r.r - fr2[fr_idx].r.l;
+    CHECK(w_r0 == w_r100, "range 0 vs 100 keeps width (%d==%d)", w_r0, w_r100);
+    int rx = fr2[fr_idx].r.l + q.m.pad + 8;   /* '[' is 8px, each cell is cg=10px */
+    int ry = fr2[fr_idx].r.t + 10;
+    CHECK(slit__panel_click(&q, &PP, rx + 4 * 10 + 2, ry, &E) && E.value == 50, "prop range cell 4 -> 50: %d", E.value);
+    CHECK(slit__panel_click(&q, &PP, rx + 9 * 10 + 2, ry, &E) && E.value == 100, "prop range cell 9 -> 100: %d", E.value);
+    CHECK(slit__panel_click(&q, &PP, fr2[fr_idx].r.l + q.m.pad + 2, ry, &E) && E.value == 0, "prop range '[' -> 0: %d", E.value);
+
+    /* 4. Empty EDIT preserves pre-sized minimum width (12 * 12 = 144 + 12 pad -> 156 -> ceil 12 = 156) */
+    int fe = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == ie) { fe = k; break; }
+    CHECK(fr2[fe].r.r - fr2[fe].r.l >= 144, "empty edit pre-sized: %d", fr2[fe].r.r - fr2[fe].r.l);
+
+    /* 5. Tab-stop alignment across Layout / Volume / Name / Notes */
+    int fn = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == n2 - 1) { fn = k; break; }
+    CHECK(fr2[fc].r.l == fr2[fr_idx].r.l && fr2[fr_idx].r.l == fr2[fe].r.l && fr2[fe].r.l == fr2[fn].r.l && fr2[fc].r.l == 96,
+          "all 4 row controls align at tab stop 96: %d %d %d %d", fr2[fc].r.l, fr2[fr_idx].r.l, fr2[fe].r.l, fr2[fn].r.l);
+}
+
+static void audit_l2_panel_full(void) {
+    /* 1. Multi-line edit_open triggers scrollbar & reflows items so nothing overlaps scrollbar */
+    rec_port rp2; slit__port P2 = rec_port_make(&rp2, 8, 20);
+    slit__box b2[16]; slit__item it2[16]; wchar_t lbl2[512]; slit__frag fr2[32];
+    static wchar_t mbuf[32] = L"hello";
+    memset(b2, 0, sizeof b2);
+    int n2 = 0;
+    for (int i = 0; i < 3; i++) {
+        b2[n2].kind = SLIT__BOX; b2[n2].behaviour = SLIT__B_PRESS; b2[n2].id = 10 + i;
+        b2[n2].text = L"RowBtn"; b2[n2].len = 6; n2++;
+        b2[n2++].kind = SLIT__FILL;
+        b2[n2].kind = SLIT__BOX; b2[n2].behaviour = SLIT__B_PRESS; b2[n2].id = 20 + i;
+        b2[n2].text = L"Right"; b2[n2].len = 5; n2++;
+        b2[n2++].kind = SLIT__BREAK;
+    }
+    int ie = n2; b2[n2].kind = SLIT__BOX; b2[n2].behaviour = SLIT__B_EDIT; b2[n2].id = 30;
+    b2[n2].flags = SLIT__BF_MULTILINE; b2[n2].buf = mbuf; b2[n2].cap = 32; n2++;
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = b2; q.n = n2; q.items = it2; q.labels = lbl2; q.label_cap = 512;
+    q.frags = fr2; q.frag_cap = 32; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    q.bar_w = 16; q.arrow_h = 16; q.min_thumb = 8; q.ring = 2;
+    q.edit_lines = 1; q.multi_lines = 4; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 200, 120 }) == 0, "multiedit panel layout");
+    CHECK(!q.has_bar && q.m.width == 200, "before multi edit: 4 lines in 5 visible -> no bar");
+    CHECK(slit__panel_edit_open(&q, &P2, ie) == 1, "open multiline edit");
+    CHECK(q.visible == 2 && q.has_bar && q.m.width == 184,
+          "after multi edit: visible=2, scrollbar shown, reflowed to 184 (got bar=%d w=%d)", q.has_bar, q.m.width);
+    for (int k = 0; k < q.nfrag; k++) CHECK(fr2[k].r.r <= 184, "frag %d right %d <= 184", k, fr2[k].r.r);
+    CHECK(slit__panel_edit_end(&q, &P2, 0, &E) == 1 && !q.has_bar && q.m.width == 200,
+          "closing multiline edit removes bar and reflows back to 200");
+
+    /* 2. Extreme RANGE (INT_MIN..INT_MAX) & CHOICE at INT_MAX without signed overflow/infinite loop */
+    static const wchar_t *const ch_edge[] = { L"First", L"Second" };
+    memset(b2, 0, sizeof b2);
+    n2 = 0;
+    b2[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_CHOICE,
+                         .choices = ch_edge, .min = 0x7FFFFFFE, .max = 0x7FFFFFFF, .value = 0x7FFFFFFF };
+    b2[1] = (slit__box){ .kind = SLIT__BREAK };
+    b2[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE,
+                         .min = (-0x7FFFFFFF - 1), .max = 0x7FFFFFFF, .step = 100000000, .value = 0 };
+    n2 = 3;
+    memset(&q, 0, sizeof q);
+    q.box = b2; q.n = n2; q.items = it2; q.labels = lbl2; q.label_cap = 512;
+    q.frags = fr2; q.frag_cap = 32; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    q.edit_lines = 0; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 320, 120 }) == 0, "extreme range/choice layout");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_RIGHT, 0, &E) && E.value == 0x7FFFFFFE, "choice wraps INT_MAX -> INT_MAX-1");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_LEFT, 0, &E) && E.value == 0x7FFFFFFF, "choice wraps INT_MAX-1 -> INT_MAX");
+    slit__panel_key(&q, &P2, SLIT__K_TAB, 0, &E);
+    CHECK(q.focus == 2, "focus on wide range");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_PGDN, 0, &E) && E.value > 0, "wide range PgDn without overflow: %d", E.value);
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_END, 0, &E) && E.value == 0x7FFFFFFF, "wide range End -> INT_MAX");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_RIGHT, 0, &E) && E.kind == 0, "wide range Right at INT_MAX clamped");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_HOME, 0, &E) && E.value == (-0x7FFFFFFF - 1), "wide range Home -> INT_MIN");
+    CHECK(slit__panel_key(&q, &P2, SLIT__K_LEFT, 0, &E) && E.kind == 0, "wide range Left at INT_MIN clamped");
+    int rf = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == 2) rf = k;
+    CHECK(rf >= 0, "range frag present");
+    int rx = q.content.l + fr2[rf].r.l + q.m.pad + 8, ry = q.content.t + fr2[rf].r.t + 10;
+    CHECK(slit__panel_click(&q, &P2, rx + 9 * 8 + 2, ry, &E) && E.value == 0x7FFFFFFF, "wide range click cell 9 -> INT_MAX");
+    CHECK(slit__panel_click(&q, &P2, rx - 4, ry, &E) && E.value == (-0x7FFFFFFF - 1), "wide range click '[' -> INT_MIN");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); return T_END("test_panel"); }

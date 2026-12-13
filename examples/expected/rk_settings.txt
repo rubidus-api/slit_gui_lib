@@ -1,0 +1,5 @@
+PICK id 2 value 1
+PICK id 3 value 1
+EDIT id 30 value 0 text "f9"
+PRESS id 31 value 0
+PRESS id 52 value 0
