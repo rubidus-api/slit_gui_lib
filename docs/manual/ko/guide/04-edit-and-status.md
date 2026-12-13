@@ -60,15 +60,17 @@ if (e->id == BTN_EDIT) {
 `slit_gui_set_status(w, L"설정을 저장했습니다")`를 호출하면 레이아웃을 어지럽히지 않고 짧은 결과를
 알릴 수 있으며, `NULL`을 넘기면 지워집니다.
 
-## 완전한 편집 및 상태 줄 프로그램 (`wWinMain`)
+## 완전한 편집 및 상태 줄 프로그램 (`WndProc` + `wWinMain`)
 
-한 줄 `EDIT` 제목 입력, `edit_lines = 1`·`multi_lines = 6` 설정의 `SLIT_GUI_MULTILINE` 노트 버퍼,
-`slit_gui_edit_open` 호출 버튼, `slit_gui_set_status` 상태 피드백을 모두 포함한 전체 코드입니다:
+호스트 `HWND`에 SlitGUI를 부착한 뒤 한 줄 `EDIT` 제목 입력, `edit_lines = 1`·`multi_lines = 6`
+설정의 `SLIT_GUI_MULTILINE` 노트 버퍼, `slit_gui_edit_open` 호출 버튼, `slit_gui_set_status`
+상태 피드백을 모두 포함한 전체 코드입니다:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     wchar_t title[64];
     wchar_t notes[512];
 } edit_app;
@@ -91,18 +93,9 @@ static void describe(slit_gui_win *w, void *u) {
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     (void)u;
-    if (e->id == 1) {
-        slit_gui_edit_open(w, 11, 0);
-        return false;
-    }
-    if (e->id == 2) {
-        slit_gui_set_status(w, NULL);
-        return false;
-    }
-    if (e->id == 3) {
-        slit_gui_close(w);
-        return false;
-    }
+    if (e->id == 1) { slit_gui_edit_open(w, 11, 0); return false; }
+    if (e->id == 2) { slit_gui_set_status(w, NULL); return false; }
+    if (e->id == 3) { slit_gui_close(w); return false; }
     if (e->kind == SLIT_GUI_B_EDIT) {
         slit_gui_set_status(w, e->id == 10 ? L"제목을 갱신했습니다" : L"메모를 반영했습니다");
         return true;
@@ -110,30 +103,42 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    edit_app *a = (edit_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     edit_app app = { .title = L"config.ini", .notes = L"첫째 줄\r\n둘째 줄" };
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitEditDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 380, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"편집 및 상태 줄", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
     slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"편집 및 상태 줄",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .width_dip = 380,
-        .height_dip = 260,
-        .edit_lines = 1,
-        .multi_lines = 6,
+        .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event,
+        .user = &app, .edit_lines = 1, .multi_lines = 6,
     };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

@@ -60,15 +60,16 @@ slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); s
 촘촘한 표나 후보 목록을 `PANEL`에 담을 때는 `SLIT_GUI_COMPACT`를, 손가락으로 누르기 쉬운 팝업이
 필요할 때는 `SLIT_GUI_TOUCH`를 지정하세요. 두 플래그를 함께 넘기면 `SLIT_GUI_E_ARG` 오류가 반환됩니다.
 
-## 완전한 배치 프로그램 (`wWinMain`)
+## 완전한 배치 프로그램 (`WndProc` + `wWinMain`)
 
-`4U` 탭 격자 정렬(`Host` / `Port`), 말줄임표가 적용되는 고정 열, `slit_gui_fill`, 줄 스크롤,
-`SLIT_GUI_COMPACT`를 한 파일에 담은 `wWinMain` 전체 소스입니다:
+호스트 `WndProc` 안에 SlitGUI를 부착해 `4U` 탭 격자 정렬(`Host` / `Port`), 말줄임표가 적용되는
+고정 열, `slit_gui_fill`, 줄 스크롤, `SLIT_GUI_COMPACT`를 함께 쓴 전체 소스입니다:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     wchar_t host[64];
     wchar_t port[16];
     bool active[12];
@@ -112,36 +113,46 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
         a->active[e->index] = e->value != 0;
         return true;
     }
-    if (e->id == 3) {
-        slit_gui_close(w);
-    }
+    if (e->id == 3) slit_gui_close(w);
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    layout_app *a = (layout_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     layout_app app = { .host = L"127.0.0.1", .port = L"8080" };
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitLayoutDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 360, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SlitGUI 배치 예제", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
     slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"SlitGUI 배치 예제",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .flags = SLIT_GUI_COMPACT,
-        .width_dip = 360,
-        .height_dip = 260,
-        .max_boxes = 128,
+        .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event,
+        .user = &app, .flags = SLIT_GUI_COMPACT, .max_boxes = 128,
     };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

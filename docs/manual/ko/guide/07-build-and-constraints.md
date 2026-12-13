@@ -28,6 +28,8 @@ x86_64-w64-mingw32-gcc -std=c2x -Os -Wall -Wextra -Werror -mwindows -municode \
 ```c
 #include "src/slit_gui.h"
 
+static slit_gui_win *g_win;
+
 static void describe(slit_gui_win *w, void *u) {
     (void)u;
     slit_gui_text(w, L"무 CRT SlitGUI", SLIT_GUI_HEADING);
@@ -38,32 +40,33 @@ static void describe(slit_gui_win *w, void *u) {
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     (void)u;
-    if (e->id == 1) {
-        slit_gui_close(w);
-    }
+    if (e->id == 1) slit_gui_close(w);
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w;
-    (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    LRESULT res = 0;
+    if (g_win && slit_gui_handle_msg(g_win, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 void start(void) {
-    slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"SlitGUI 무 CRT",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .width_dip = 280,
-        .height_dip = 140,
-    };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        ExitProcess(1);
-    }
+    HINSTANCE inst = GetModuleHandleW(NULL);
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitNoCrt" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SlitGUI 무 CRT", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, 300, 180, NULL, NULL, inst, NULL);
+    if (!hwnd) ExitProcess(1);
+
+    slit_gui_desc desc = { .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event };
+    if (slit_gui_attach(hwnd, &desc, &g_win) != SLIT_GUI_OK) { DestroyWindow(hwnd); ExitProcess(1); }
+    ShowWindow(hwnd, SW_SHOW);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

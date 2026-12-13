@@ -112,16 +112,18 @@ slit_gui_range(w, 5, volume, 0, 100, 10);
 | `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | 한 화면 또는 맨 위/아래로 줄 스크롤 |
 | `Esc` | `CANCEL` 버튼이 있으면 실행, 없으면 창 닫기 |
 
-## 전체 구성요소 종합 예제 (`wWinMain`)
+## 전체 구성요소 종합 예제 (`WndProc` + `wWinMain`)
 
-아래 전체 소스는 코어의 모든 동작(`PRESS`, `TOGGLE`, `RADIO`, `CHOICE`, `TAB`, `RANGE`, `EDIT`),
-모든 스타일(`NORMAL`, `MUTED`, `HEADING`, `ERROR | BOLD`, `KEY`), 색상 견본(`SLIT_GUI_SWATCH`),
-그리고 `DEFAULT` / `CANCEL` / `DISABLED` 버튼을 `wWinMain` 안에서 한 번에 보여 줍니다:
+아래 전체 소스는 명시적 Win32 `WndProc`에 부착된 창 안에서 코어의 모든 동작(`PRESS`, `TOGGLE`,
+`RADIO`, `CHOICE`, `TAB`, `RANGE`, `EDIT`), 모든 스타일(`NORMAL`, `MUTED`, `HEADING`,
+`ERROR | BOLD`, `KEY`), 색상 견본(`SLIT_GUI_SWATCH`), 그리고 `DEFAULT` / `CANCEL` / `DISABLED`
+버튼을 한 번에 보여 줍니다:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     int tab;
     bool mute;
     int hand;
@@ -181,29 +183,42 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    showcase_app *a = (showcase_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     showcase_app app = { .volume = 50, .name = L"SlitGUI" };
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitCompDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 380, 280 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"구성요소 종합 예제", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
     slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"구성요소 종합 예제",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .flags = SLIT_GUI_UNICODE_GLYPHS,
-        .width_dip = 380,
-        .height_dip = 280,
+        .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event,
+        .user = &app, .flags = SLIT_GUI_UNICODE_GLYPHS,
     };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

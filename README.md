@@ -30,11 +30,12 @@ library. It does not decode image files.
 
 ## Status
 
-Preview of milestone M1: the core (wrapping equal-height boxes, 4U tab-stop grid alignment, the
-edit line at the bottom, whole-line scrolling, `PANEL` / `POPUP` / `OVERLAY` windows, and
-`SLIT_GUI_TOUCH`) behind [`src/slit_gui.h`](src/slit_gui.h), with 13 CRT-free examples in
-[`examples/`](examples/) that double as tests. Full component guide, complete `wWinMain` / CRT-free `start`
-examples, and API documentation live in [`docs/manual/`](docs/manual/en/README.md), online at
+Preview of milestone M1: explicit Win32 window binding (`slit_gui_attach` / `slit_gui_handle_msg` /
+`slit_gui_detach` plus `slit_gui_create` convenience wrapper for popups/overlays) and core boxes
+(wrapping equal-height boxes, 4U tab-stop grid alignment, the bottom edit line, whole-line scrolling,
+`PANEL` / `POPUP` / `OVERLAY`, `SLIT_GUI_TOUCH`) behind [`src/slit_gui.h`](src/slit_gui.h), with 14
+CRT-free examples in [`examples/`](examples/) that double as tests. Full component guide, complete
+`WndProc` + `wWinMain` / CRT-free `start` examples, and API documentation live in [`docs/manual/`](docs/manual/en/README.md), online at
 [rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/),
 and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.1.0-m1-en.pdf).
 Lists, menus, values, dialogs, choosers and pictures come as modules later.

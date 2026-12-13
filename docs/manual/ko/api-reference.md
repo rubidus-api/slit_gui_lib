@@ -125,11 +125,14 @@ typedef struct slit_gui_desc {
 } slit_gui_desc;
 ```
 
-## 창 수명 함수
+## 창 부착 및 수명 함수
 
 | 시그니처 | 용도 |
 |---|---|
-| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 창 생성 (`PANEL` 즉시 표시, `POPUP`/`OVERLAY` 숨김 생성) |
+| `slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out)` | 호출자가 만든 `HWND`에 부착(`GWLP_USERDATA` 미사용) |
+| `bool slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)` | 호출자 `WndProc`에서 메시지 라우팅; 소비 시 `*out` 설정 후 `true` 반환 |
+| `slit_gui_status slit_gui_detach(slit_gui_win *w)` | `DestroyWindow` 전에 부착된 `slit_gui_win` 명시적 분리(`WM_NCDESTROY`에서도 자동 정리) |
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | 자체 `HWND`를 여는 편의 래퍼(`PANEL` 즉시 표시, `POPUP`/`OVERLAY` 숨김 생성) |
 | `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | 화면 픽셀 기준 사각형 `anchor` 옆에 `POPUP`/`OVERLAY` 표시 |
 | `slit_gui_status slit_gui_show(slit_gui_win *w)` | 숨겨진 창 다시 표시 |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | 파괴하지 않고 창 숨기기 |

@@ -68,15 +68,17 @@ Pass `SLIT_GUI_COMPACT` on a `PANEL` when building dense dashboards or candidate
 `SLIT_GUI_TOUCH` on a `POPUP` that needs larger finger targets. Passing both flags together is
 rejected with `SLIT_GUI_E_ARG`.
 
-## Complete layout program (`wWinMain`)
+## Complete layout program (`WndProc` + `wWinMain`)
 
-This self-contained program combines `4U` tab-stop alignment (`Host` / `Port`), fixed-width columns
-with ellipsis clipping, `slit_gui_fill`, whole-line scrolling, and `SLIT_GUI_COMPACT`:
+This self-contained program binds SlitGUI inside a host `WndProc` and combines `4U` tab-stop
+alignment (`Host` / `Port`), fixed-width columns with ellipsis clipping, `slit_gui_fill`,
+whole-line scrolling, and `SLIT_GUI_COMPACT`:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     wchar_t host[64];
     wchar_t port[16];
     bool active[12];
@@ -120,36 +122,46 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
         a->active[e->index] = e->value != 0;
         return true;
     }
-    if (e->id == 3) {
-        slit_gui_close(w);
-    }
+    if (e->id == 3) slit_gui_close(w);
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    layout_app *a = (layout_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     layout_app app = { .host = L"127.0.0.1", .port = L"8080" };
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitLayoutDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 360, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"SlitGUI Layout", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
     slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"SlitGUI Layout",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .flags = SLIT_GUI_COMPACT,
-        .width_dip = 360,
-        .height_dip = 260,
-        .max_boxes = 128,
+        .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event,
+        .user = &app, .flags = SLIT_GUI_COMPACT, .max_boxes = 128,
     };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

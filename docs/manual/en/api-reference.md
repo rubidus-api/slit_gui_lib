@@ -126,11 +126,14 @@ typedef struct slit_gui_desc {
 } slit_gui_desc;
 ```
 
-## Window lifecycle functions
+## Window binding and lifecycle functions
 
 | Signature | Purpose |
 |---|---|
-| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Create window (`PANEL` shown; `POPUP`/`OVERLAY` hidden) |
+| `slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out)` | Bind SlitGUI to a caller-created `HWND` without touching `GWLP_USERDATA` |
+| `bool slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out)` | Route a message inside the caller's `WndProc`; returns `true` and fills `*out` if handled |
+| `slit_gui_status slit_gui_detach(slit_gui_win *w)` | Unbind an attached `slit_gui_win` explicitly before `DestroyWindow`; auto-runs on `WM_NCDESTROY` otherwise |
+| `slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out)` | Convenience wrapper creating its own `HWND` (`PANEL` shown; `POPUP`/`OVERLAY` hidden) |
 | `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | Position and show `POPUP` or `OVERLAY` at screen-pixel `anchor` |
 | `slit_gui_status slit_gui_show(slit_gui_win *w)` | Show hidden window |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | Hide window without destroying |

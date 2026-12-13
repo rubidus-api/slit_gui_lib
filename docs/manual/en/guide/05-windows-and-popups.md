@@ -57,15 +57,17 @@ focused window inside a text-service host — set **`SLIT_GUI_UNOWNED`** in `des
 `owner = NULL`. Trying to create a `POPUP` or `OVERLAY` with `owner == NULL` without
 `SLIT_GUI_UNOWNED` fails with `SLIT_GUI_E_ARG`.
 
-## Complete owner + popup + overlay program (`wWinMain`)
+## Complete owner + popup + overlay program (`WndProc` + `wWinMain`)
 
-This self-contained program launches a `SLIT_GUI_PANEL` and toggles both an anchored
-`SLIT_GUI_POPUP` and a click-through `SLIT_GUI_OVERLAY` without stealing focus from the panel:
+The owner `SLIT_GUI_PANEL` uses `slit_gui_attach` with an explicit `WndProc`, while the borderless
+non-activating `SLIT_GUI_POPUP` and click-through `SLIT_GUI_OVERLAY` use `slit_gui_create` as a
+convenience wrapper so `WS_EX_NOACTIVATE` / `WS_EX_TRANSPARENT` and auto-sizing are set cleanly:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     slit_gui_win *pop;
     slit_gui_win *ov;
 } popup_app;
@@ -116,28 +118,39 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    popup_app *a = (popup_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     popup_app app = { 0 };
-    slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"Popups and Overlays",
-        .describe = describe_main,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .width_dip = 340,
-        .height_dip = 170,
-    };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitPopupDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 340, 170 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"Popups and Overlays", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
+    slit_gui_desc desc = { .kind = SLIT_GUI_PANEL, .describe = describe_main, .on_event = on_event, .user = &app };
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

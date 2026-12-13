@@ -10,7 +10,10 @@
 
 static HANDLE ex_log;
 static HWND ex_h;
+static slit_gui_win *ex_w;
 static int ex_code;
+static void (*ex_on_close_cb)(slit_gui_win *w, void *user);
+static void *ex_on_close_user;
 
 EX_ int ex_len(const wchar_t *s) { int n = 0; while (s[n]) n++; return n; }
 EX_ int ex_cat(wchar_t *o, int n, const wchar_t *s) { while (*s) o[n++] = *s++; return n; }
@@ -104,7 +107,20 @@ EX_ int ex_find(const wchar_t *s, const wchar_t *t) {
     for (int i = 0; s[i]; i++) { int k = 0; while (t[k] && s[i + k] == t[k]) k++; if (!t[k]) return i; }
     return -1;
 }
-/* Creates the window and runs it; with "auto <log>" also the script. Returns the exit code. */
+static LRESULT CALLBACK ex_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    LRESULT res = 0;
+    if (ex_w && slit_gui_handle_msg(ex_w, h, m, wp, lp, &res)) return res;
+    if (m == WM_KEYDOWN && wp == VK_ESCAPE) { PostMessageW(h, WM_CLOSE, 0, 0); return 0; }
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) {
+        if (ex_on_close_cb) ex_on_close_cb(ex_w, ex_on_close_user);
+        else PostQuitMessage(ex_code);
+        return 0;
+    }
+    return DefWindowProcW(h, m, wp, lp);
+}
+
+/* Creates the host HWND, binds SlitGUI via slit_gui_attach, and runs the loop. Returns the exit code. */
 EX_ int ex_run(slit_gui_desc *d, void (*script)(void)) {
     BOOL (WINAPI *aware)(HANDLE) = (BOOL (WINAPI *)(HANDLE))(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext");
     if (aware) aware((HANDLE)-4);                /* the program's choice (per monitor v2), not the library's */
@@ -118,12 +134,33 @@ EX_ int ex_run(slit_gui_desc *d, void (*script)(void)) {
         ex_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
         if (ex_log == INVALID_HANDLE_VALUE) ex_log = NULL;
     }
-    slit_gui_win *w;
-    slit_gui_status st = slit_gui_create(d, &w);
-    if (st != SLIT_GUI_OK) { wchar_t s[40]; int n = ex_cat(s, 0, L"create failed "); n = ex_int(s, n, st); ex_logs(s, n); return 3; }
-    ex_h = slit_gui_hwnd(w);
+    HINSTANCE inst = GetModuleHandleW(NULL);
+    WNDCLASSW wc = { .lpfnWndProc = ex_wndproc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitExPanel" };
+    RegisterClassW(&wc);
+    ex_on_close_cb = d->on_close;
+    ex_on_close_user = d->user;
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    ex_h = CreateWindowExW(0, L"SlitExPanel", d->title ? d->title : L"", style,
+                           CW_USEDEFAULT, CW_USEDEFAULT, 360, 240, d->owner, NULL, inst, NULL);
+    if (!ex_h) { ex_say(L"create failed 5"); return 3; }
+    HDC dc = GetDC(ex_h);
+    int dpi = dc ? GetDeviceCaps(dc, LOGPIXELSY) : 96;
+    if (dc) ReleaseDC(ex_h, dc);
+    if (dpi <= 0) dpi = 96;
+    int wd = d->width_dip > 0 ? d->width_dip : 360;
+    int hd = d->height_dip > 0 ? d->height_dip : 240;
+    RECT r = { 0, 0, (wd * dpi + 48) / 96, (hd * dpi + 48) / 96 };
+    AdjustWindowRectEx(&r, style, FALSE, 0);
+    SetWindowPos(ex_h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    slit_gui_status st = slit_gui_attach(ex_h, d, &ex_w);
+    if (st != SLIT_GUI_OK) {
+        DestroyWindow(ex_h); ex_h = NULL;
+        wchar_t s[40]; int n = ex_cat(s, 0, L"create failed "); n = ex_int(s, n, st); ex_logs(s, n); return 3;
+    }
+    ShowWindow(ex_h, SW_SHOW);
     if (ex_log && script) {
-        wchar_t s[40]; int n = ex_cat(s, 0, L"dpi "); n = ex_int(s, n, slit_gui_px(w, 96)); ex_logs(s, n);
+        wchar_t s[40]; int n = ex_cat(s, 0, L"dpi "); n = ex_int(s, n, slit_gui_px(ex_w, 96)); ex_logs(s, n);
         ex_shot(6000);                           /* the first screenshot; the window settles */
         script();
     }

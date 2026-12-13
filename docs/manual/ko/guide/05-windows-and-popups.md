@@ -52,15 +52,17 @@ SlitGUI는 기준 사각형 바로 옆에 창을 배치하고, 화면 가장자�
 함께 **`SLIT_GUI_UNOWNED`** 플래그를 설정해야 합니다. `SLIT_GUI_UNOWNED` 없이 `owner == NULL`인
 `POPUP`/`OVERLAY`를 만들면 `SLIT_GUI_E_ARG`를 반환합니다.
 
-## 완전한 소유 창 + 팝업 + 오버레이 프로그램 (`wWinMain`)
+## 완전한 소유 창 + 팝업 + 오버레이 프로그램 (`WndProc` + `wWinMain`)
 
-주 `SLIT_GUI_PANEL`에서 포커스를 빼앗지 않고 `SLIT_GUI_POPUP`과 click-through
-`SLIT_GUI_OVERLAY`를 토글하는 전체 소스입니다:
+주 `SLIT_GUI_PANEL`은 명시적 `WndProc`에서 `slit_gui_attach`로 붙이고, 테두리 없이 포커스를
+훔치지 않는 `SLIT_GUI_POPUP`과 click-through `SLIT_GUI_OVERLAY`는 확장 스타일(`WS_EX_NOACTIVATE`
+/ `WS_EX_TRANSPARENT`)과 자동 크기 맞춤을 처리하는 편의 래퍼 `slit_gui_create`로 생성합니다:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     slit_gui_win *pop;
     slit_gui_win *ov;
 } popup_app;
@@ -111,28 +113,39 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    popup_app *a = (popup_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     popup_app app = { 0 };
-    slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"팝업과 오버레이",
-        .describe = describe_main,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .width_dip = 340,
-        .height_dip = 170,
-    };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitPopupDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 340, 170 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"팝업과 오버레이", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
+    slit_gui_desc desc = { .kind = SLIT_GUI_PANEL, .describe = describe_main, .on_event = on_event, .user = &app };
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

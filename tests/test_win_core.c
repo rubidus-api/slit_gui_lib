@@ -129,6 +129,17 @@ static void lifetime(void) {
     CHECK(!slit__life_alive(&l), "immediately marked not alive after detach");
     CHECK(slit__life_release(&l) == 0, "inner frame returns, outer still alive");
     CHECK(slit__life_release(&l) == 1, "outer frame release frees once");
+
+    /* 4. Re-entrant slit_gui_detach inside slit_gui_handle_msg stays pinned until handle_msg returns */
+    slit__life_init(&l);
+    slit__life_attach(&l);
+    CHECK(slit__life_release(&l) == 0, "attach returns -> only host ref remains");
+    slit__life_retain(&l);    /* outer slit_gui_handle_msg */
+    slit__life_retain(&l);    /* slit_gui_detach inside host callback */
+    slit__life_detach(&l);    /* clears attached ref and marks destroyed */
+    CHECK(!slit__life_alive(&l), "detach marks not alive right away");
+    CHECK(slit__life_release(&l) == 0, "detach exits cleanly while handle_msg active");
+    CHECK(slit__life_release(&l) == 1, "outer handle_msg releases final ref");
 }
 
 static void wheel_and_popup_fit(void) {

@@ -64,16 +64,17 @@ When no edit box is open, the bottom bar acts as a clean single-line status stri
 feedback without adding layout clutter inside `describe`. Calling `slit_gui_set_status(w, NULL)`
 clears the status text.
 
-## Complete edit and status program (`wWinMain`)
+## Complete edit and status program (`WndProc` + `wWinMain`)
 
-This self-contained program exposes a single-line title field, a `SLIT_GUI_MULTILINE` note buffer
-with `edit_lines = 1` and `multi_lines = 6`, an **Edit Notes** button calling `slit_gui_edit_open`,
-and status-bar feedback on commit:
+This self-contained program attaches SlitGUI to a host `HWND` and exposes a single-line title
+field, a `SLIT_GUI_MULTILINE` note buffer with `edit_lines = 1` and `multi_lines = 6`, an
+**Edit Notes** button calling `slit_gui_edit_open`, and status-bar feedback on commit:
 
 ```c
 #include "src/slit_gui.h"
 
 typedef struct {
+    slit_gui_win *ui;
     wchar_t title[64];
     wchar_t notes[512];
 } edit_app;
@@ -96,18 +97,9 @@ static void describe(slit_gui_win *w, void *u) {
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     (void)u;
-    if (e->id == 1) {
-        slit_gui_edit_open(w, 11, 0);
-        return false;
-    }
-    if (e->id == 2) {
-        slit_gui_set_status(w, NULL);
-        return false;
-    }
-    if (e->id == 3) {
-        slit_gui_close(w);
-        return false;
-    }
+    if (e->id == 1) { slit_gui_edit_open(w, 11, 0); return false; }
+    if (e->id == 2) { slit_gui_set_status(w, NULL); return false; }
+    if (e->id == 3) { slit_gui_close(w); return false; }
     if (e->kind == SLIT_GUI_B_EDIT) {
         slit_gui_set_status(w, e->id == 10 ? L"Title updated" : L"Notes committed");
         return true;
@@ -115,30 +107,42 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    edit_app *a = (edit_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     edit_app app = { .title = L"config.ini", .notes = L"line 1\r\nline 2" };
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitEditDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 380, 260 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"Edit and Status", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
     slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"Edit and Status",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .width_dip = 380,
-        .height_dip = 260,
-        .edit_lines = 1,
-        .multi_lines = 6,
+        .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event,
+        .user = &app, .edit_lines = 1, .multi_lines = 6,
     };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

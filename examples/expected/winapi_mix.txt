@@ -1,0 +1,4 @@
+PRESS id 1 value 0
+TOGGLE id 2 value 0
+TOGGLE id 2 value 1
+PRESS id 3 value 0

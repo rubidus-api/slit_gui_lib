@@ -46,8 +46,18 @@ SlitGUI는 `slit_gui_create`가 `SLIT_GUI_OK`를 반환한 뒤 **힙 메모리�
 
 한도를 넘기면 `slit_gui_put` / `slit_gui_break` / `slit_gui_fill`이 `SLIT_GUI_E_FULL`을 반환합니다.
 
-## 완전한 서비스 대시보드 프로그램 (`wWinMain`)
+## `WndProc`에서 일반 WinAPI와 섞어 쓰기
 
+`slit_gui_attach`는 `GWLP_USERDATA`, `WM_TIMER`, 사용자 정의 `WM_APP+...` 메시지, 형제
+`WS_CHILD` 창, 호스트 `HMENU` 명령을 전혀 가로채지 않습니다. 따라서 호스트 `WndProc` 하나에서
+Win32 타이머나 트레이 알림, 작업 스레드 통지를 직접 처리하면서 SlitGUI 패널을 함께 돌리고,
+창을 닫기 전에 `slit_gui_detach`로 명시적으로 분리할 수 있습니다.
+
+![WM_TIMER, WM_APP+1, GWLP_USERDATA, slit_gui_attach를 함께 쓴 호스트 WndProc](../../../../screenshots/comp-winapi-mix.png)
+
+## 완전한 서비스 대시보드 프로그램 (`WndProc` + `wWinMain`)
+
+호스트 `HWND`에 부착해 `wnd_proc`에서 `slit_gui_handle_msg`와 `slit_gui_detach`를 직접 호출하고,
 `CHOICE` 필터, 고정 너비 열, `SLIT_GUI_SWATCH` 상태 배지, 행별 `(id, index)` `RANGE`·`PRESS`
 동작 및 `max_boxes = 256` 설정을 포함한 전체 프로그램입니다:
 
@@ -57,6 +67,7 @@ SlitGUI는 `slit_gui_create`가 `SLIT_GUI_OK`를 반환한 뒤 **힙 메모리�
 enum { SVC_COUNT = 3, ID_FILTER = 1, ID_LOAD = 100, ID_ACT = 200, ID_CLOSE = 9 };
 
 typedef struct {
+    slit_gui_win *ui;
     int filter;
     struct { const wchar_t *name; int running; int load; } rows[SVC_COUNT];
 } table_app;
@@ -96,25 +107,37 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     table_app *a = u;
     if (e->id == ID_FILTER) { a->filter = e->value; return true; }
     if (e->id == ID_LOAD && e->index >= 0 && e->index < SVC_COUNT) {
-        a->rows[e->index].load = e->value;
-        return true;
+        a->rows[e->index].load = e->value; return true;
     }
     if (e->id == ID_ACT && e->index >= 0 && e->index < SVC_COUNT) {
         a->rows[e->index].running = !a->rows[e->index].running;
         if (!a->rows[e->index].running) a->rows[e->index].load = 0;
         return true;
     }
-    if (e->id == ID_CLOSE) { slit_gui_close(w); }
+    if (e->id == ID_CLOSE) slit_gui_close(w);
     return false;
 }
 
-static void on_close(slit_gui_win *w, void *u) {
-    (void)w; (void)u;
-    PostQuitMessage(0);
+static LRESULT CALLBACK wnd_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
+    table_app *a = (table_app *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (m == WM_NCCREATE) {
+        a = ((CREATESTRUCTW *)lp)->lpCreateParams;
+        SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)a);
+        return TRUE;
+    }
+    LRESULT res = 0;
+    if (a && a->ui && slit_gui_handle_msg(a->ui, h, m, wp, lp, &res)) return res;
+    if (m == WM_CLOSE) {
+        if (a && a->ui) { slit_gui_detach(a->ui); a->ui = NULL; }
+        DestroyWindow(h);
+        return 0;
+    }
+    if (m == WM_DESTROY) { PostQuitMessage(0); return 0; }
+    return DefWindowProcW(h, m, wp, lp);
 }
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
-    (void)inst; (void)prev; (void)cmd; (void)show;
+    (void)prev; (void)cmd;
     table_app app = {
         .rows = {
             { L"입력 엔진", 1, 60 },
@@ -122,22 +145,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
             { L"UIA 브리지", 0, 0 },
         },
     };
+    WNDCLASSW wc = { .lpfnWndProc = wnd_proc, .hInstance = inst,
+                     .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitTableDemo" };
+    RegisterClassW(&wc);
+
+    DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
+    RECT rc = { 0, 0, 500, 220 };
+    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"서비스 표", style,
+                                CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
+                                NULL, NULL, inst, &app);
+    if (!hwnd) return 1;
+
     slit_gui_desc desc = {
-        .kind = SLIT_GUI_PANEL,
-        .title = L"서비스 표",
-        .describe = describe,
-        .on_event = on_event,
-        .on_close = on_close,
-        .user = &app,
-        .flags = SLIT_GUI_UNICODE_GLYPHS | SLIT_GUI_COMPACT,
-        .width_dip = 500,
-        .height_dip = 220,
-        .max_boxes = 256,
+        .kind = SLIT_GUI_PANEL, .describe = describe, .on_event = on_event,
+        .user = &app, .flags = SLIT_GUI_UNICODE_GLYPHS | SLIT_GUI_COMPACT, .max_boxes = 256,
     };
-    slit_gui_win *win = NULL;
-    if (slit_gui_create(&desc, &win) != SLIT_GUI_OK) {
-        return 1;
-    }
+    if (slit_gui_attach(hwnd, &desc, &app.ui) != SLIT_GUI_OK) { DestroyWindow(hwnd); return 1; }
+    ShowWindow(hwnd, show);
+
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
         TranslateMessage(&msg);

@@ -27,9 +27,11 @@ WinPE에서도 도는 아주 작은 도구가 그 예입니다.
 
 ## 상태
 
-마일스톤 M1 미리보기: [`src/slit_gui.h`](src/slit_gui.h) 아래에 코어(줄바꿈되는 같은 높이의 상자들,
-4U 탭 정지 격자 정렬, 아래쪽 편집 줄, 줄 단위 스크롤, `PANEL` / `POPUP` / `OVERLAY` 창, `SLIT_GUI_TOUCH`)가
-구현되어 있으며, [`examples/`](examples/)에 시험을 겸한 CRT 없는 예제 13종이 있습니다. 구성요소별 상세 스크린샷, 완전한 `wWinMain`/무 CRT `start`
+마일스톤 M1 미리보기: [`src/slit_gui.h`](src/slit_gui.h) 아래에 명시적 Win32 창 부착 API
+(`slit_gui_attach` / `slit_gui_handle_msg` / `slit_gui_detach` 및 팝업용 `slit_gui_create` 편의 래퍼)와
+코어(줄바꿈되는 같은 높이의 상자들, 4U 탭 정지 격자 정렬, 아래쪽 편집 줄, 줄 단위 스크롤,
+`PANEL` / `POPUP` / `OVERLAY`, `SLIT_GUI_TOUCH`)가 구현되어 있으며, [`examples/`](examples/)에 시험을
+겸한 CRT 없는 예제 14종이 있습니다. 구성요소별 상세 스크린샷, 완전한 `WndProc` + `wWinMain`/무 CRT `start`
 전체 소스 예제, API 문서는 [`docs/manual/`](docs/manual/ko/README.md), 온라인
 [rubidus-api.github.io/slit_gui_lib/ko/manual/](https://rubidus-api.github.io/slit_gui_lib/ko/manual/),
 [PDF 매뉴얼](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.1.0-m1-ko.pdf)에서

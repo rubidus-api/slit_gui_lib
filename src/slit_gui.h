@@ -1,10 +1,10 @@
 /* SlitGUI: a minimal Win32 UI library. The public header of the core (RFC-0001, RFC-0002).
  *
  * A window is a flow of equal-height boxes that wrap by width, with breaks and fills; text is
- * typed only in the edit area at the bottom. The program describes the boxes in one callback
- * and hears of every user action once, in on_event. Every size is in DIPs (1/96 inch).
- * Lists, menus, values, dialogs, choosers and pictures are modules; they add their own
- * declarations here when written. One thread: call everything on the window's thread. */
+ * typed only in the edit area at the bottom. Create your own HWND and WndProc and bind SlitGUI
+ * with slit_gui_attach + slit_gui_handle_msg to mix freely with standard WinAPI, or use
+ * slit_gui_create as a convenience helper for standalone panels, popups, and overlays.
+ * One thread: call everything on the window's thread. */
 #ifndef SLIT_GUI_H
 #define SLIT_GUI_H
 #include <windows.h>
@@ -63,7 +63,10 @@ typedef struct slit_gui_desc {
 } slit_gui_desc;
 
 /* ---- windows ---- */
-slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out);   /* PANEL shown; POPUP/OVERLAY hidden */
+slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out); /* bind to caller HWND (GWLP_USERDATA untouched) */
+bool            slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out);
+slit_gui_status slit_gui_detach(slit_gui_win *w);
+slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out);   /* convenience wrapper: PANEL shown; POPUP/OVERLAY hidden */
 slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor); /* screen pixels (D11); POPUP/OVERLAY */
 slit_gui_status slit_gui_show(slit_gui_win *w);
 slit_gui_status slit_gui_hide(slit_gui_win *w);
