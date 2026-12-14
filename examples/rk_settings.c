@@ -44,7 +44,7 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_text(w, L"한영 전환", SLIT_GUI_NORMAL); slit_gui_edit(w, 30, key_hangul, 32, 0); slit_gui_button(w, 31, L"초기화", 0); slit_gui_break(w);
         slit_gui_text(w, L"한자 변환", SLIT_GUI_NORMAL); slit_gui_edit(w, 32, key_hanja, 32, 0); slit_gui_button(w, 33, L"초기화", 0); slit_gui_break(w);
         slit_gui_text(w, L"코드 입력", SLIT_GUI_NORMAL); slit_gui_edit(w, 34, key_code, 32, 0); slit_gui_button(w, 35, L"초기화", 0); slit_gui_break(w);
-        slit_gui_text(w, L"M2 CAPTURE 모듈 전까지는 하단 편집줄에서 키 이름을 입력합니다.", SLIT_GUI_MUTED); slit_gui_break(w);
+        slit_gui_text(w, L"M2 CAPTURE 모듈 전까지는 입력 상자에서 키 이름을 바로 편집합니다.", SLIT_GUI_MUTED); slit_gui_break(w);
     } else {
         slit_gui_text(w, L"외관", SLIT_GUI_HEADING); slit_gui_break(w);
         slit_gui_text(w, L"테마", SLIT_GUI_NORMAL); slit_gui_choice(w, 40, themes, 3, theme); slit_gui_break(w);
@@ -79,9 +79,10 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     case 31: set_str(key_hangul, L"Shift+Space"); break;
     case 33: set_str(key_hanja, L"F9 / Right Ctrl"); break;
     case 35: set_str(key_code, L"Ctrl+Shift+U"); break;
-    case 40: theme = e->value; break;
+    case 40: theme = e->value; slit_gui_set_theme(w, (slit_gui_theme)theme); break;
     case 50:
         hangul_layout = 0; cand_dir = 0; cand_count = 9; theme = 0; font_pt = 12;
+        slit_gui_set_theme(w, SLIT_GUI_THEME_SYSTEM);
         moachigi = false; symbol_ext = show_gloss = show_chip = show_code = true;
         set_str(font_name, L"Malgun Gothic");
         set_str(key_hangul, L"Shift+Space"); set_str(key_hanja, L"F9 / Right Ctrl"); set_str(key_code, L"Ctrl+Shift+U");

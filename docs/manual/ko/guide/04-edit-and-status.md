@@ -48,13 +48,22 @@ slit_gui_edit(w, 6, name, 64, 0);
 편집기는 헤더로 위치를 옮기거나 오른쪽·아래 테두리 및 모서리 그립으로 크기를 조절할 수 있으며,
 상위 창 크기가 줄어들면 편집기 위치와 크기가 자동으로 창 안쪽으로 다시 클램핑됩니다.
 
-## 제자리 편집 (`SLIT_GUI_EDIT_INLINE` / `SLIT_GUI_INLINE_EDIT`)
+## 제자리 편집 기본값 및 하단 편집 바 (`SLIT_GUI_EDIT_DOCKED` / `SLIT_GUI_DOCKED_EDIT`)
 
-기본적으로 `SLIT_GUI_PANEL`은 하단 편집 영역에 `EDIT`를 열고, `edit_lines == 0`인
-`SLIT_GUI_CHILD` 패널은 상자 위치에서 바로 편집합니다. 일반 창에서도 개별 상자 플래그
-`SLIT_GUI_EDIT_INLINE`이나 창 플래그 `SLIT_GUI_INLINE_EDIT`를 주면 하단 상태 표시줄을 건드리지
-않고 클릭한 입력 칸 자리에서 바로 네이티브 `EDIT`를 엽니다. `SLIT_GUI_MULTILINE`과 함께
-`SLIT_GUI_EDIT_NOWRAP`을 켜거나 꺼서 멀티라인 자동 줄바꿈 여부를 선택할 수 있습니다.
+기본값으로 모든 `SLIT_GUI_B_EDIT` 컨트롤은 하단 상태 표시줄을 건드리지 않고 클릭한 상자 위치에서
+**제자리 편집**으로 열립니다. 대신 하단 편집 바에서 입력하게 하려면 개별 상자에
+`SLIT_GUI_EDIT_DOCKED` 또는 창 플래그에 `SLIT_GUI_DOCKED_EDIT`를 지정하세요(왼쪽 고정 라벨과
+오른쪽 입력 상자 프레임을 분리해 세로 중앙 정렬로 표시하며, `SLIT_GUI_MULTILINE`에서는 `[✓]`/`[×]`
+상단 헤더와 높이 드래그 바가 제공됩니다). `SLIT_GUI_DOCKED_EDIT` 창 안에서도 특정 칸만 제자리에서
+열고 싶다면 `SLIT_GUI_EDIT_INLINE`을 지정할 수 있고, `SLIT_GUI_EDIT_NOWRAP`으로 멀티라인 자동
+줄바꿈 여부를 전환합니다.
+
+## 다크 / 라이트 / 시스템 테마 설정 (`slit_gui_set_theme`)
+
+`slit_gui_set_theme(w, theme)`에 `SLIT_GUI_THEME_SYSTEM`, `SLIT_GUI_THEME_LIGHT`,
+`SLIT_GUI_THEME_DARK`를 넘겨 Windows 시스템 앱 테마 추종과 라이트/다크 팔레트 강제 적용을
+전환할 수 있으며, 최상위 창 제목 표시줄도 다크 모드에 맞춰 함께 전환됩니다(OS 고대비 설정이 켜진
+경우 시스템 고대비 색상이 우선합니다).
 
 ## 코드에서 편집 모드 직접 열기
 

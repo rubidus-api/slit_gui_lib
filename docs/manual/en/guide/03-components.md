@@ -45,9 +45,9 @@ slit_gui_button(w, 30, L"Close", SLIT_GUI_CANCEL);
 ## Check boxes (`SLIT_GUI_B_TOGGLE`)
 
 A toggle displays a fixed-width geometric indicator before its label (`□` / `■` by default, or
-`☐` / `☑` with `SLIT_GUI_UNICODE_GLYPHS`) and a subtle 1 px accent underline beneath enabled spans
-to signal clickability. Activating it flips `value` between `0` and `1` and delivers `e->value` to
-`on_event`.
+`☐` / `☑` with `SLIT_GUI_UNICODE_GLYPHS`) and a subtle 1 px accent underline beneath enabled
+labeled spans to signal clickability (standalone label-less checkboxes omit the underline).
+Activating it flips `value` between `0` and `1` and delivers `e->value` to `on_event`.
 
 ```c
 slit_gui_check(w, 10, L"Start automatically", app->autostart);

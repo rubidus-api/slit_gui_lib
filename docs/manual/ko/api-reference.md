@@ -53,7 +53,8 @@ enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
        SLIT_GUI_ALIGN_RIGHT = 128,
-       SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512 };
+       SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
+       SLIT_GUI_EDIT_DOCKED = 1024 };
 ```
 
 ## `slit_gui_box`
@@ -84,7 +85,7 @@ typedef struct slit_gui_box {
 | `behaviour` | `slit_gui_behaviour` 중 하나 |
 | `form` | `SLIT_GUI_B_PICK`의 형태: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, `SLIT_GUI_TAB` |
 | `style` | 글자 스타일(`NORMAL`~`KEY`), 필요 시 `SLIT_GUI_BOLD` 비트 OR |
-| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP` 비트 마스크 |
+| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED` 비트 마스크 |
 | `swatch` | `SLIT_GUI_SWATCH`가 켜졌을 때 배경을 채울 `COLORREF` 색상 |
 | `value`, `min`, `max`, `step` | 값 상태 (`TOGGLE`/`RADIO`/`TAB`: 0 또는 1, `CHOICE`: `min`~`max`, `RANGE`: 범위와 증감치) |
 | `group` | 상호 배타 라디오·탭 그룹 번호 |
@@ -121,8 +122,10 @@ enum {
     SLIT_GUI_FOCUSABLE      = 64,
     SLIT_GUI_TIGHT          = 128,
     SLIT_GUI_HIDDEN         = 256,
-    SLIT_GUI_INLINE_EDIT    = 512
+    SLIT_GUI_INLINE_EDIT    = 512,
+    SLIT_GUI_DOCKED_EDIT    = 1024
 };
+typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -160,6 +163,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_close(slit_gui_win *w)` | 창 파괴 및 `on_close` 호출(호출 후 `w` 무효) |
 | `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | 새 `describe` 호출 및 화면 다시 그리기 예약 |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | 하단 유휴 상태 줄 설정 또는 비우기 |
+| `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | 창 팔레트 설정(`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, `DARK` 및 다크 제목 표시줄 적용) |
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | `(id, index)` 상자의 하단 `EDIT` 편집 줄 열기 |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | 내부 Win32 `HWND` 핸들 반환 |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | 창 현재 DPI 기준으로 DIP(1/96인치)를 픽셀로 변환 |

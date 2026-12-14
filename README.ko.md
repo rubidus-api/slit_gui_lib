@@ -1,8 +1,8 @@
-**한국어** | [English](README.md) — **Slit GUI Library v0.0.9** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.9/slit_gui-0.0.9-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.9/slit-gui-manual-0.0.9-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.9/slit-gui-manual-0.0.9-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
+**한국어** | [English](README.md) — **Slit GUI Library v0.0.10** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.10/slit_gui-0.0.10-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.10/slit-gui-manual-0.0.10-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.10/slit-gui-manual-0.0.10-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
 
 # Slit GUI Library
 
-C23으로 쓴, Windows용 아주 작고 단순한 GUI 라이브러리입니다. 바탕은 단 하나, 텍스트 조각(text span)입니다. 판은 **0.0.9**입니다.
+C23으로 쓴, Windows용 아주 작고 단순한 GUI 라이브러리입니다. 바탕은 단 하나, 텍스트 조각(text span)입니다. 판은 **0.0.10**입니다.
 
 ![Slit GUI Library 코어 컨트롤](screenshots/comp-controls.png)
 
@@ -21,7 +21,7 @@ SlitGUI는 이런 프로그램을 간단하고 안전하게 구현할 수 있도
 자원의 낭비입니다. 반대로 성능이 낮거나 버벅대는 PC에서도 가볍고 민첩하게 돌아가는 프로그램이 있다면, 오래된 장비와 제한된
 환경에서도 훨씬 더 많은 일을 해낼 수 있습니다.
 
-DOS 시절을 떠올려 보면 8MHz 남짓한 8비트 컴퓨터로도 매우 전문적인 업무를 거뜬히 처리했습니다. 도구에 한 번 익숙해지고
+DOS 시절을 떠올려 보면 8MHz 남짓한 16비트 컴퓨터로도 매우 전문적인 업무를 거뜬히 처리했습니다. 도구에 한 번 익숙해지고
 나면, 화면을 꾸미는 화려한 장식보다 손끝으로 전해지는 즉각적이고 일관된 조작감이 훨씬 더 중요합니다. SlitGUI는 입체 장식과
 무거운 위젯 계층을 덜어 내고, 같은 높이의 텍스트 조각(text span)과 Win32 GDI 렌더링만으로 예측 가능한 반응 속도와
 조작감에 집중합니다.
@@ -58,7 +58,7 @@ DOS 시절을 떠올려 보면 8MHz 남짓한 8비트 컴퓨터로도 매우 전
 겸한 CRT 없는 예제 14종이 있습니다. 구성요소별 상세 스크린샷, 완전한 `WndProc` + `wWinMain`/무 CRT `start`
 전체 소스 예제, API 문서는 [`docs/manual/`](docs/manual/ko/README.md), 온라인
 [rubidus-api.github.io/slit_gui_lib/ko/manual/](https://rubidus-api.github.io/slit_gui_lib/ko/manual/),
-[PDF 매뉴얼](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.9-ko.pdf)에서
+[PDF 매뉴얼](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.10-ko.pdf)에서
 볼 수 있습니다. 목록, 메뉴, 값, 대화상자, 고르개, 그림은 나중에 모듈로 들어옵니다.
 
 ## 빌드와 시험

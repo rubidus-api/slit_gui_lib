@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.0.10] - 2026-12-14
+
+### Added
+
+- `slit_gui_theme` (`SLIT_GUI_THEME_SYSTEM`, `SLIT_GUI_THEME_LIGHT`, `SLIT_GUI_THEME_DARK`) and
+  `slit_gui_set_theme(w, theme)` with runtime palette switching and optional `dwmapi.dll` dark
+  titlebar support (`DwmSetWindowAttribute`), wired into `examples/rk_settings.c`.
+- `SLIT_GUI_EDIT_DOCKED` (`1024`, box flag) and `SLIT_GUI_DOCKED_EDIT` (`1024`, window flag) for
+  opt-in bottom-bar editing.
+
+### Changed
+
+- In-place editing over the clicked field is now the default for `SLIT_GUI_B_EDIT` controls across
+  all windows while keeping opt-in bottom-bar editing intact.
+- Label-less checkboxes (`TOGGLE` with no text, such as `examples/rows.c`) omit the link-style
+  accent underline beneath the box glyph.
+
+### Fixed
+
+- Vertically centered single-line native `EDIT` child controls using `GetTextMetricsW` (`tmHeight`)
+  and separated the docked bottom bar's calm bold left label (`BG2`) from the framed right
+  `EDIT_BG` + `RING` input box.
+- Corrected the DOS-era machine description in README and Pages background from 8-bit to 16-bit.
+
 ## [0.0.9] - 2026-12-14
 
 ### Added

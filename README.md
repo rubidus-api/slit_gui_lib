@@ -1,9 +1,9 @@
-[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.9** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.9/slit_gui-0.0.9-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.9/slit-gui-manual-0.0.9-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.9/slit-gui-manual-0.0.9-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.10** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.10/slit_gui-0.0.10-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.10/slit-gui-manual-0.0.10-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.10/slit-gui-manual-0.0.10-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # Slit GUI Library
 
 A minimal, very simple GUI library for Windows, in C23, built on one primitive: the text span.
-Version **0.0.9**.
+Version **0.0.10**.
 
 ![Slit GUI Library core controls](screenshots/comp-controls.png)
 
@@ -23,7 +23,7 @@ simple utilities as JavaScript web apps bundled with Electron or Chromium. At gl
 adds up to an enormous waste of memory, energy, and hardware. Lightweight native programs that run
 smoothly on modest or sluggish PCs let people get far more done on the machines they already have.
 
-In the DOS era, 8-bit machines running around 8 MHz handled demanding professional work every day.
+In the DOS era, 16-bit machines running around 8 MHz handled demanding professional work every day.
 Once you know a tool, crisp and predictable tactile feel under your hands matters far more than
 visual ornament. SlitGUI strips away heavy widget hierarchies and decorative chrome, using a uniform
 flow of equal-height text spans over Win32 GDI to keep every interaction immediate and consistent.
@@ -63,7 +63,7 @@ and `slit_gui_run` with opt-in `SLIT_GUI_QUIT_ON_CLOSE`) and explicit Win32 wind
 CRT-free examples in [`examples/`](examples/) that double as tests. Full component guide, complete
 `WndProc` + `wWinMain` / CRT-free `start` examples, and API documentation live in [`docs/manual/`](docs/manual/en/README.md), online at
 [rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/),
-and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.9-en.pdf).
+and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.10-en.pdf).
 Lists, menus, values, dialogs, choosers and pictures come as modules later.
 
 ## Build and test

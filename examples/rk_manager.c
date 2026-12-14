@@ -130,10 +130,10 @@ static void describe(slit_gui_win *w, void *u) {
 
     slit_gui_text(w, L"배열", SLIT_GUI_MUTED);
     slit_gui_edit(w, 20, jmt_doc, 1024,
-                  SLIT_GUI_MULTILINE | SLIT_GUI_EDIT_INLINE | (word_wrap ? 0u : SLIT_GUI_EDIT_NOWRAP));
+                  SLIT_GUI_MULTILINE | (word_wrap ? 0u : SLIT_GUI_EDIT_NOWRAP));
     slit_gui_break(w);
     slit_gui_text(w, L"입력 테스트", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 21, test_buf, 128, SLIT_GUI_EDIT_INLINE);
+    slit_gui_edit(w, 21, test_buf, 128, 0);
     slit_gui_break(w);
     slit_gui_check(w, 22, L"자동 줄바꿈", word_wrap);
 }

@@ -48,7 +48,7 @@ static void setup(void) {
     p.frags = frags; p.frag_cap = 64;
     p.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
     p.bar_w = 16; p.arrow_h = 16; p.min_thumb = 8; p.ring = 2;
-    p.edit_lines = 1; p.multi_lines = 4; p.look = &slit__look_light;
+    p.edit_lines = 1; p.multi_lines = 4; p.docked_edit = 1; p.look = &slit__look_light;
     p.status = L"ready"; p.status_len = 5;
     slit__panel_init(&p);
 }
@@ -155,7 +155,7 @@ static void editing(void) {
     setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
     rec_port_clear(&rp);
     CHECK(click_box(12, -1) && E.kind == 0 && p.editing == 12 && rp.edit_open, "click opens the edit area");
-    CHECK(strstr(rp.log, "edit 40 122 196 138 0 \"abc\"") != 0, "the native box after the label 'Name', with the text: %s", rp.log);
+    CHECK(strstr(rp.log, "edit 48 122 196 138 0 \"abc\"") != 0, "the native box after the label 'Name', with the text: %s", rp.log);
     CHECK(!key('X', 0) && !key(SLIT__K_LEFT, 0), "other keys stay in the native box");
     memcpy(rp.edit, L"xyz", 4 * sizeof *rp.edit);
     CHECK(key(SLIT__K_ENTER, 0) && E.kind == SLIT__B_EDIT && E.id == 6 && E.text == name && name[0] == L'x' && name[3] == 0, "Enter commits: " SHOWE);
@@ -224,14 +224,16 @@ static void paint(void) {
           "geometric scrollbar track divider, inset thumb, and arrow triangles painted via fill");
     CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\nfill 0 120 200 121 #937fb0\n") != 0 && strstr(rp.log, "\"ready\"") != 0, "the idle edit line shows divider and status");
 
-    /* active edit mode highlights the bottom bar, adds the focus ring, and raises the prompt contrast */
+    /* active edit mode keeps the left label calm on BG2 and frames only the right input box */
     CHECK(slit__panel_edit_open(&p, &P, 12) == 1, "open edit mode for paint check");
     rec_port_clear(&rp); slit__panel_paint(&p, &P);
-    CHECK(strstr(rp.log, "fill 0 120 200 140 #fffae8\n") != 0 && strstr(rp.log, "fill 0 120 200 140 #eeeaf4\n") == 0,
-          "active edit bar uses distinct EDIT_BG fill");
-    CHECK(strstr(rp.log, "fill 0 120 200 122 #96530f\nfill 0 138 200 140 #96530f\nfill 0 122 2 138 #96530f\nfill 198 122 200 138 #96530f\n") != 0,
-          "active edit bar draws focus ring");
-    CHECK(strstr(rp.log, "f0 #221e2c 0 \"Name\"") != 0, "active edit prompt uses full FG colour");
+    CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\n") != 0 &&
+          strstr(rp.log, "fill 44 120 200 140 #fffae8\n") != 0 &&
+          strstr(rp.log, "fill 0 120 200 140 #fffae8\n") == 0,
+          "active edit bar highlights only the framed right input box");
+    CHECK(strstr(rp.log, "fill 44 120 200 122 #96530f\nfill 44 138 200 140 #96530f\nfill 44 122 46 138 #96530f\nfill 198 122 200 138 #96530f\n") != 0,
+          "active edit bar draws focus ring around input box only");
+    CHECK(strstr(rp.log, "text 4 122 40 138 f1 #221e2c 4 \"Name\"") != 0, "active edit prompt draws bold in left label zone");
 
     /* closing edit mode restores the muted idle bar */
     CHECK(key(SLIT__K_ESC, 0) == 1 && p.editing < 0, "Esc exits edit mode");
@@ -368,7 +370,7 @@ static void audit_l2_panel_full(void) {
     q.box = b2; q.n = n2; q.items = it2; q.labels = lbl2; q.label_cap = 512;
     q.frags = fr2; q.frag_cap = 32; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
     q.bar_w = 16; q.arrow_h = 16; q.min_thumb = 8; q.ring = 2;
-    q.edit_lines = 1; q.multi_lines = 4; q.look = &slit__look_light;
+    q.edit_lines = 1; q.multi_lines = 4; q.docked_edit = 1; q.look = &slit__look_light;
     slit__panel_init(&q);
     CHECK(slit__panel_layout(&q, &P2, (slit__rect){ 0, 0, 200, 120 }) == 0, "multiedit panel layout");
     CHECK(!q.has_bar && q.m.width == 200, "before multi edit: 4 lines in 5 visible -> no bar");
@@ -746,7 +748,7 @@ static void menu_single_dividers(void) {
 
 static void toggle_radio_affordance(void) {
     rec_port rpa = { 0 }; slit__port Pa = rec_port_make(&rpa, 8, 20);
-    slit__box ba[8]; slit__item ita[8]; wchar_t lbla[256]; slit__frag fra[16];
+    slit__box ba[10]; slit__item ita[10]; wchar_t lbla[256]; slit__frag fra[16];
     memset(ba, 0, sizeof ba);
     ba[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Mute", .len = 4, .value = 0, .width = 120 };
     ba[1] = (slit__box){ .kind = SLIT__BREAK };
@@ -755,24 +757,28 @@ static void toggle_radio_affordance(void) {
     ba[4] = (slit__box){ .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_RADIO, .group = 1, .text = L"Opt", .len = 3, .value = 1, .width = 120 };
     ba[5] = (slit__box){ .kind = SLIT__BREAK };
     ba[6] = (slit__box){ .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Mute", .len = 4, .flags = SLIT__BF_DISABLED, .width = 120 };
+    ba[7] = (slit__box){ .kind = SLIT__BREAK };
+    ba[8] = (slit__box){ .id = 5, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .value = 0 };
 
     slit__panel q; memset(&q, 0, sizeof q);
-    q.box = ba; q.n = 7; q.items = ita; q.labels = lbla; q.label_cap = 256;
+    q.box = ba; q.n = 9; q.items = ita; q.labels = lbla; q.label_cap = 256;
     q.frags = fra; q.frag_cap = 16; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
     q.look = &slit__look_light;
     slit__panel_init(&q);
-    CHECK(slit__panel_layout(&q, &Pa, (slit__rect){ 0, 0, 160, 100 }) == 0, "affordance layout");
+    CHECK(slit__panel_layout(&q, &Pa, (slit__rect){ 0, 0, 160, 120 }) == 0, "affordance layout");
     q.focus = -1;
     rec_port_clear(&rpa); slit__panel_paint(&q, &Pa);
     CHECK(strstr(rpa.log, "text 4 0 12 20 f0 #937fb0 8 \"\xE2\x96\xA1\"") != 0 &&
           strstr(rpa.log, "text 4 20 12 40 f0 #584576 8 \"\xE2\x96\xA0\"") != 0 &&
-          strstr(rpa.log, "text 4 40 12 60 f0 #584576 8 \"\xE2\x97\x8F\"") != 0,
+          strstr(rpa.log, "text 4 40 12 60 f0 #584576 8 \"\xE2\x97\x8F\"") != 0 &&
+          strstr(rpa.log, "text 4 80 12 100 f0 #937fb0 8 \"\xE2\x96\xA1\"") != 0,
           "toggle/radio paint filled/hollow geometric indicators with accent vs line color");
     CHECK(strstr(rpa.log, "fill 4 18 52 19 #584576\n") != 0 &&
           strstr(rpa.log, "fill 4 38 52 39 #584576\n") != 0 &&
           strstr(rpa.log, "fill 4 58 44 59 #584576\n") != 0,
-          "enabled idle toggles and radios draw 1px link-style accent underline under span");
+          "enabled idle toggles and radios with labels draw 1px link-style accent underline");
     CHECK(strstr(rpa.log, "fill 4 78") == 0, "disabled toggle omits accent link underline");
+    CHECK(strstr(rpa.log, "fill 4 98") == 0, "label-less toggle omits accent link underline");
 }
 
 static void inline_edit_and_clipping(void) {
@@ -792,7 +798,7 @@ static void inline_edit_and_clipping(void) {
     slit__panel q; memset(&q, 0, sizeof q);
     q.box = bi; q.n = 6; q.items = iti; q.labels = lbli; q.label_cap = 256;
     q.frags = fri; q.frag_cap = 16;
-    q.edit_lines = 1; q.multi_lines = 4; q.look = &slit__look_light;
+    q.edit_lines = 1; q.multi_lines = 4; q.docked_edit = 1; q.look = &slit__look_light;
     q.status = L"Status text"; q.status_len = 11;
     slit__panel_init(&q);
     slit__panel_metrics(&q, 16, 12, 96, 0); /* line_h=22, pad=6, ring=2, pad_x=6, pad_y=4 */
@@ -832,14 +838,30 @@ static void inline_edit_and_clipping(void) {
           "toggling NOWRAP off updates edit flags live to MULTILINE (1)");
     slit__panel_edit_end(&q, &Pi, 0, &E);
 
-    /* 4. edit_lines == 0 (CHILD pane) or q.inline_edit opens edits in place even without SLIT__BF_EDIT_INLINE */
-    bi[3].flags = 0; q.edit_lines = 0;
+    /* 4. Default is in-place; EDIT_DOCKED / docked_edit opts into bottom bar, EDIT_INLINE overrides */
+    bi[3].flags = 0; q.edit_lines = 1; q.docked_edit = 0;
     CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
-          q.edit_box.r > q.edit_box.l, "edit_lines == 0 opens in place automatically");
+          q.edit_box.t < q.edit_area.t, "plain panel EDIT opens in place by default");
     slit__panel_edit_end(&q, &Pi, 0, &E);
-    q.edit_lines = 1; q.inline_edit = 1;
+
+    bi[3].flags = SLIT__BF_EDIT_DOCKED;
     CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
-          q.edit_box.t < q.edit_area.t, "panel inline_edit flag opens edits in place");
+          q.edit_box.t == q.edit_area.t, "SLIT__BF_EDIT_DOCKED opens in bottom bar");
+    slit__panel_edit_end(&q, &Pi, 0, &E);
+
+    bi[3].flags = 0; q.docked_edit = 1;
+    CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
+          q.edit_box.t == q.edit_area.t, "window docked_edit=1 opens in bottom bar");
+    slit__panel_edit_end(&q, &Pi, 0, &E);
+
+    bi[3].flags = SLIT__BF_EDIT_INLINE;
+    CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
+          q.edit_box.t < q.edit_area.t, "SLIT__BF_EDIT_INLINE overrides docked_edit");
+    slit__panel_edit_end(&q, &Pi, 0, &E);
+
+    bi[3].flags = 0; q.edit_lines = 0; q.docked_edit = 1;
+    CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
+          q.edit_box.t < q.edit_area.t, "edit_lines == 0 opens in place even with docked_edit");
 }
 
 static void arrow_nav_and_multiline_chrome(void) {
@@ -926,6 +948,7 @@ static void arrow_nav_and_multiline_chrome(void) {
           "OK button commits and closes");
 
     /* 3. Docked multiline chrome: vertical resize drag & Cancel button */
+    q.docked_edit = 1;
     CHECK(slit__panel_edit_open(&q, &Pn, 8) == 1 && q.edit_hdr.r > q.edit_hdr.l, "docked multiline shows header");
     CHECK(slit__panel_edit_cursor(&q, q.edit_hdr.l + 6, q.edit_hdr.t + 4) == 3, "docked header cursor is NS");
     int dh = q.edit_area.b - q.edit_area.t;

@@ -53,14 +53,22 @@ editor's header bar to move it and its right/bottom edge or corner grip to resiz
 parent window automatically clamps custom position and size back inside the visible client area so
 the editor never disappears off-screen.
 
-## In-place editing (`SLIT_GUI_EDIT_INLINE` / `SLIT_GUI_INLINE_EDIT`)
+## In-place default & docked bottom bar (`SLIT_GUI_EDIT_DOCKED` / `SLIT_GUI_DOCKED_EDIT`)
 
-By default, `SLIT_GUI_PANEL` windows dock the active `EDIT` control into the bottom bar while
-`SLIT_GUI_CHILD` panes (`edit_lines == 0`) edit directly in place. Pass `SLIT_GUI_EDIT_INLINE` in
-`box.flags` for an individual field — or `SLIT_GUI_INLINE_EDIT` in `slit_gui_desc.flags` for the
-whole window — to open the native `EDIT` control directly over the box itself while keeping any
-bottom status strip intact. Combine `SLIT_GUI_MULTILINE` with or without `SLIT_GUI_EDIT_NOWRAP` to
-toggle word-wrap on demand.
+By default, every `SLIT_GUI_B_EDIT` control opens **in place** directly over its box while leaving
+any bottom status strip undisturbed. Pass `SLIT_GUI_EDIT_DOCKED` in `box.flags` (per field) or
+`SLIT_GUI_DOCKED_EDIT` in `slit_gui_desc.flags` (per window) to edit inside the bottom bar instead —
+showing a calm left label beside a framed right input box with vertical centering (or top `[✓]`/`[×]`
+header + height-drag bar for `SLIT_GUI_MULTILINE`). Use `SLIT_GUI_EDIT_INLINE` when an individual
+field inside a `SLIT_GUI_DOCKED_EDIT` window should still open in place, and combine
+`SLIT_GUI_MULTILINE` with or without `SLIT_GUI_EDIT_NOWRAP` to toggle word-wrap on demand.
+
+## Theme selection (`slit_gui_set_theme`)
+
+Call `slit_gui_set_theme(w, theme)` with `SLIT_GUI_THEME_SYSTEM`, `SLIT_GUI_THEME_LIGHT`, or
+`SLIT_GUI_THEME_DARK` to switch between following the Windows app theme and forcing a light or dark
+palette (updating top-level Win32 titlebars via `DwmSetWindowAttribute` when supported). OS High
+Contrast colors still take precedence automatically.
 
 ## Opening edit mode programmatically
 

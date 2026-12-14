@@ -85,7 +85,10 @@ static void bar(slit__panel *p) {
 
 static int is_inline_edit(const slit__panel *p, int b) {
     if (!p || b < 0 || b >= p->n) return 0;
-    return p->inline_edit || p->edit_lines <= 0 || (p->box[b].flags & SLIT__BF_EDIT_INLINE) != 0;
+    if (p->box[b].flags & SLIT__BF_EDIT_INLINE) return 1;
+    if (p->edit_lines <= 0) return 1;
+    if (p->docked_edit || (p->box[b].flags & SLIT__BF_EDIT_DOCKED)) return 0;
+    return 1;
 }
 static unsigned edit_flags_of(const slit__box *b) {
     return ((b->flags & SLIT__BF_MULTILINE) ? SLIT__EDIT_MULTILINE : 0u) |
@@ -199,9 +202,17 @@ static slit__rect compute_edit_rects(slit__panel *p, const slit__port *port, sli
                 r.l += port->measure(port->ctx, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, 0) + p->m.gap;
         }
     } else {
-        r = (slit__rect){ outer.l + p->m.pad, outer.t + vp, outer.r - p->m.pad, outer.b - vp };
-        if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
-            r.l += port->measure(port->ctx, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, 0) + p->m.gap;
+        int has_lbl = (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text);
+        if (has_lbl) {
+            int lbl_w = port->measure(port->ctx, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_BOLD, 0);
+            int split_x = outer.l + p->m.pad + lbl_w + p->m.gap;
+            int min_in = outer.r - outer.l >= 80 ? 40 : (outer.r - outer.l) / 2;
+            if (split_x > outer.r - min_in) split_x = outer.r - min_in;
+            if (split_x < outer.l) split_x = outer.l;
+            outer = (slit__rect){ split_x, outer.t, outer.r, outer.b };
+        }
+        int hp = p->m.pad > vp + 1 ? p->m.pad : vp + 1;
+        r = (slit__rect){ outer.l + hp, outer.t + vp, outer.r - hp, outer.b - vp };
     }
     if (r.r < r.l) r.l = r.r = (outer.l + outer.r) / 2;
     if (r.b < r.t) r.t = r.b = (outer.t + outer.b) / 2;
@@ -656,7 +667,8 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
                 port->fill(port->ctx, (slit__rect){ br.l + 1, br.b - 2, br.r - 1, br.b - 1 }, k->c[SLIT__C_LINE]);
         } else if (b->behaviour == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_HEADING && r.b > r.t + 2) {
             port->fill(port->ctx, (slit__rect){ r.l, r.b - 1, r.r, r.b }, k->c[SLIT__C_BG3]);
-        } else if (is_toggle_radio && !(b->flags & SLIT__BF_DISABLED) && ul_r > ul_l && br.b > br.t + 2) {
+        } else if (is_toggle_radio && !(b->flags & SLIT__BF_DISABLED) && b->text && b->len > 0 &&
+                   ul_r > ul_l && br.b > br.t + 2) {
             int uy = br.b - br.t >= 4 ? br.b - 2 : br.b - 1;
             port->fill(port->ctx, (slit__rect){ ul_l, uy, ul_r, uy + 1 }, k->c[SLIT__C_ACCENT]);
         }
@@ -720,25 +732,39 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
     }
     if (p->edit_area.b > p->edit_area.t) {
         int active = p->editing >= 0 && !is_inline_edit(p, p->editing);
-        port->fill(port->ctx, p->edit_area, k->c[active ? SLIT__C_EDIT_BG : SLIT__C_BG2]);
-        if (active) {
+        int multiline_dock = active && p->edit_hdr.r > p->edit_hdr.l;
+        int vp = edit_vpad(p);
+        if (multiline_dock) {
+            port->fill(port->ctx, p->edit_area, k->c[SLIT__C_EDIT_BG]);
             paint_edit_chrome(p, port, k, 0);
             ring(port, p->edit_area, p->ring, k->c[SLIT__C_RING]);
-        } else {
+        } else if (active) {
+            port->fill(port->ctx, p->edit_area, k->c[SLIT__C_BG2]);
             port->fill(port->ctx, (slit__rect){ p->edit_area.l, p->edit_area.t, p->edit_area.r, p->edit_area.t + 1 },
                        k->c[SLIT__C_LINE]);
+            slit__rect inr = (p->edit_box.r > p->edit_box.l && p->edit_box.b > p->edit_box.t) ? p->edit_box : p->edit_area;
+            port->fill(port->ctx, inr, k->c[SLIT__C_EDIT_BG]);
+            ring(port, inr, p->ring, k->c[SLIT__C_RING]);
+            int b = p->editing;
+            if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE &&
+                p->box[b - 1].text && inr.l > p->edit_area.l + p->m.pad + p->m.gap) {
+                slit__rect lt = { p->edit_area.l + p->m.pad, p->edit_area.t + vp,
+                                  inr.l - p->m.gap, p->edit_area.b - vp };
+                if (lt.b > lt.t && lt.r > lt.l)
+                    port->text(port->ctx, lt, p->box[b - 1].text, p->box[b - 1].len,
+                               SLIT__FONT_BOLD, k->c[SLIT__C_FG], SLIT__TEXT_ELLIPSIS);
+            }
+        } else {
+            port->fill(port->ctx, p->edit_area, k->c[SLIT__C_BG2]);
+            port->fill(port->ctx, (slit__rect){ p->edit_area.l, p->edit_area.t, p->edit_area.r, p->edit_area.t + 1 },
+                       k->c[SLIT__C_LINE]);
+            slit__rect t = { p->edit_area.l + p->m.pad, p->edit_area.t + vp,
+                             p->edit_area.r - p->m.pad, p->edit_area.t + p->m.line_h - vp };
+            if (t.b > p->edit_area.b - vp) t.b = p->edit_area.b - vp;
+            if (t.b < t.t) t.b = t.t;
+            if (p->status)
+                port->text(port->ctx, t, p->status, p->status_len, SLIT__FONT_NORMAL, k->c[SLIT__C_MUTED], SLIT__TEXT_ELLIPSIS);
         }
-        int vp = edit_vpad(p);
-        slit__rect t = { p->edit_area.l + p->m.pad, p->edit_area.t + vp,
-                         p->edit_area.r - p->m.pad, p->edit_area.t + p->m.line_h - vp };
-        if (t.b > p->edit_area.b - vp) t.b = p->edit_area.b - vp;
-        if (t.b < t.t) t.b = t.t;
-        int b = active ? p->editing : -1;
-        if (b >= 0 && p->edit_hdr.r <= p->edit_hdr.l &&
-            b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
-            port->text(port->ctx, t, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, k->c[SLIT__C_FG], 0);
-        else if (b < 0 && p->status)
-            port->text(port->ctx, t, p->status, p->status_len, SLIT__FONT_NORMAL, k->c[SLIT__C_MUTED], SLIT__TEXT_ELLIPSIS);
     }
     if (p->framed && p->view.r - p->view.l >= 2 && p->view.b - p->view.t >= 2)
         ring(port, p->view, 1, k->c[SLIT__C_LINE]);

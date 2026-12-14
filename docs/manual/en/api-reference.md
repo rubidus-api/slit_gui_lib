@@ -53,7 +53,8 @@ enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
        SLIT_GUI_ALIGN_RIGHT = 128,
-       SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512 };
+       SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
+       SLIT_GUI_EDIT_DOCKED = 1024 };
 ```
 
 ## `slit_gui_box`
@@ -84,7 +85,7 @@ typedef struct slit_gui_box {
 | `behaviour` | One of `slit_gui_behaviour` |
 | `form` | For `SLIT_GUI_B_PICK`: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, or `SLIT_GUI_TAB` |
 | `style` | Text style (`NORMAL`..`KEY`), optionally combined with `SLIT_GUI_BOLD` |
-| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP` |
+| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED` |
 | `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
 | `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment) |
 | `group` | Exclusive radio/tab group identifier |
@@ -122,8 +123,10 @@ enum {
     SLIT_GUI_FOCUSABLE      = 64,
     SLIT_GUI_TIGHT          = 128,
     SLIT_GUI_HIDDEN         = 256,
-    SLIT_GUI_INLINE_EDIT    = 512
+    SLIT_GUI_INLINE_EDIT    = 512,
+    SLIT_GUI_DOCKED_EDIT    = 1024
 };
+typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -161,6 +164,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_close(slit_gui_win *w)` | Destroy window and invoke `on_close`; `w` is invalid afterward |
 | `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | Request a fresh `describe` pass and repaint |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | Set or clear the bottom idle status text |
+| `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | Override window palette (`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, or `DARK`, including Win32 dark titlebar) |
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | Open the bottom `EDIT` bar for box `(id, index)` |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | Return underlying Win32 `HWND` |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | Convert DIPs (1/96 in) to pixels for `w`'s current DPI |
