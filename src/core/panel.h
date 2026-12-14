@@ -30,10 +30,11 @@ typedef struct {
     int no_wrap;                            /* 1: leave lines unwrapped for horizontal scroll */
     int tight;                              /* 1: pack boxes by gap without 4U tab-stop alignment */
     int framed;                             /* 1: 1 px LINE frame around view (for POPUPs) */
+    int inline_edit;                        /* 1: open EDIT controls in place over their box */
     const slit__look *look;
     const wchar_t *status; int status_len;  /* the idle edit line */
     /* state */
-    slit__rect view, content, edit_area;
+    slit__rect view, content, edit_area, edit_box;
     slit__scrollbar sb; int has_bar;
     slit__hscrollbar hsb; int has_hbar;
     int top, visible;

@@ -52,7 +52,8 @@ enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_G
 enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
-       SLIT_GUI_ALIGN_RIGHT = 128 };
+       SLIT_GUI_ALIGN_RIGHT = 128,
+       SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512 };
 ```
 
 ## `slit_gui_box`
@@ -83,7 +84,7 @@ typedef struct slit_gui_box {
 | `behaviour` | One of `slit_gui_behaviour` |
 | `form` | For `SLIT_GUI_B_PICK`: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, or `SLIT_GUI_TAB` |
 | `style` | Text style (`NORMAL`..`KEY`), optionally combined with `SLIT_GUI_BOLD` |
-| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH` |
+| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP` |
 | `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
 | `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment) |
 | `group` | Exclusive radio/tab group identifier |
@@ -120,7 +121,8 @@ enum {
     SLIT_GUI_NO_WRAP        = 32,
     SLIT_GUI_FOCUSABLE      = 64,
     SLIT_GUI_TIGHT          = 128,
-    SLIT_GUI_HIDDEN         = 256
+    SLIT_GUI_HIDDEN         = 256,
+    SLIT_GUI_INLINE_EDIT    = 512
 };
 
 typedef struct slit_gui_desc {

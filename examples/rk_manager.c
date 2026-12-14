@@ -31,6 +31,18 @@ static void describe_drop(slit_gui_win *w, void *u) {
     }
 }
 
+static bool on_drop_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)w;
+    slit_gui_win *owner = u;
+    if (e->id == 100) {
+        word_wrap = e->value != 0;
+        slit_gui_invalidate(owner);
+        slit_gui_set_status(owner, word_wrap ? L"자동 줄바꿈: 켜짐" : L"자동 줄바꿈: 꺼짐");
+        return true;
+    }
+    return false;
+}
+
 static void show_drop(slit_gui_win *w, int menu_id) {
     if (open_menu == menu_id && slit_gui_visible(drop)) {
         slit_gui_hide(drop); open_menu = 0; return;
@@ -38,12 +50,21 @@ static void show_drop(slit_gui_win *w, int menu_id) {
     open_menu = menu_id;
     if (!drop) {
         slit_gui_desc d = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w), .describe = describe_drop,
+                            .on_event = on_drop_event, .user = w,
                             .flags = SLIT_GUI_UNICODE_GLYPHS, .width_dip = 170 };
         if (slit_gui_create(&d, &drop) != SLIT_GUI_OK) { ex_say(L"ABORT: menu popup create"); ExitProcess(4); }
     }
-    RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
-    int dx = 12 + (menu_id - 1) * 48;
-    RECT a = { r.left + dx, r.top + 36, r.left + dx + 48, r.top + 60 };
+    RECT br, a;
+    HWND hw = slit_gui_hwnd(w);
+    if (slit_gui_box_rect(w, menu_id, 0, &br)) {
+        POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
+        ClientToScreen(hw, &p1); ClientToScreen(hw, &p2);
+        a = (RECT){ p1.x, p1.y, p2.x, p2.y };
+    } else {
+        RECT r; GetWindowRect(hw, &r);
+        int dx = 12 + (menu_id - 1) * 48;
+        a = (RECT){ r.left + dx, r.top + 56, r.left + dx + 48, r.top + 80 };
+    }
     slit_gui_show_at(drop, a);
     if (!slit_gui_visible(drop) || GetForegroundWindow() != ex_h) {
         ex_say(L"ABORT: menu popup focus/show"); ExitProcess(4);
@@ -80,10 +101,13 @@ static void describe(slit_gui_win *w, void *u) {
     }
 
     slit_gui_text(w, L"배열", SLIT_GUI_MUTED);
-    slit_gui_edit(w, 20, jmt_doc, 1024, SLIT_GUI_MULTILINE);
+    slit_gui_edit(w, 20, jmt_doc, 1024,
+                  SLIT_GUI_MULTILINE | SLIT_GUI_EDIT_INLINE | (word_wrap ? 0u : SLIT_GUI_EDIT_NOWRAP));
     slit_gui_break(w);
     slit_gui_text(w, L"입력 테스트", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 21, test_buf, 128, 0);
+    slit_gui_edit(w, 21, test_buf, 128, SLIT_GUI_EDIT_INLINE);
+    slit_gui_break(w);
+    slit_gui_check(w, 22, L"자동 줄바꿈", word_wrap);
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
@@ -91,6 +115,12 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     ex_event(w, e);
     if (e->id >= 1 && e->id <= 5) { show_drop(w, e->id); return false; }
     if (e->id == 10) { slit_gui_edit_open(w, 20, 0); return false; }
+    if (e->id == 22) {
+        word_wrap = e->value != 0;
+        if (drop && slit_gui_visible(drop)) slit_gui_invalidate(drop);
+        slit_gui_set_status(w, word_wrap ? L"자동 줄바꿈: 켜짐" : L"자동 줄바꿈: 꺼짐");
+        return true;
+    }
     return true;
 }
 

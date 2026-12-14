@@ -49,12 +49,12 @@ static void desc_normalize(void) {
     CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == SLIT__WF_FOCUSABLE, "focusable popup accepted");
     in = (slit__desc_spec){ SLIT__K_OVERLAY, 1, 1, SLIT__WF_FOCUSABLE, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "focusable overlay rejected");
-    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_TIGHT | SLIT__WF_HIDDEN, 0, 0, 0, 0, 0, 0, 0 };
-    CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == (SLIT__WF_TIGHT | SLIT__WF_HIDDEN),
-          "tight and hidden accepted and preserved");
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_TIGHT | SLIT__WF_HIDDEN | SLIT__WF_INLINE_EDIT, 0, 0, 0, 0, 0, 0, 0 };
+    CHECK(slit__desc_normalize(&in, &out) == 0 && out.flags == (SLIT__WF_TIGHT | SLIT__WF_HIDDEN | SLIT__WF_INLINE_EDIT),
+          "tight, hidden, and inline_edit accepted and preserved");
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, SLIT__WF_COMPACT | SLIT__WF_TOUCH, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "compact+touch conflict rejected");
-    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x200u, 0, 0, 0, 0, 0, 0, 0 };
+    in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0x400u, 0, 0, 0, 0, 0, 0, 0 };
     CHECK(slit__desc_normalize(&in, &out) < 0, "out-of-range win flags rejected");
 
     in = (slit__desc_spec){ SLIT__K_PANEL, 1, 0, 0u, -1, 0, 0, 0, 0, 0, 0 };
@@ -111,6 +111,9 @@ static void box_validate(void) {
     CHECK(slit__box_validate(SLIT__B_PICK, SLIT__PICK_CHOICE, SLIT__S_NORMAL, 0u, 0, 1, 1, 0, 0, 0) == 0, "CHOICE valid");
     CHECK(slit__box_validate(SLIT__B_RANGE, 0, SLIT__S_NORMAL, 0u, -10, 10, 0, 0, 0, 40) == 0, "RANGE valid");
     CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL, SLIT__BF_MULTILINE, 0, 0, 0, 1, 32, 0) == 0, "EDIT valid");
+    CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL,
+                             SLIT__BF_MULTILINE | SLIT__BF_EDIT_INLINE | SLIT__BF_EDIT_NOWRAP,
+                             0, 0, 0, 1, 32, 0) == 0, "EDIT inline + nowrap valid");
     CHECK(slit__box_validate(SLIT__B_PRESS, 0, SLIT__S_NORMAL, SLIT__BF_ALIGN_LEFT, 0, 0, 0, 0, 0, 60) == 0, "ALIGN_LEFT valid");
     CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_NORMAL, SLIT__BF_ALIGN_CENTER, 0, 0, 0, 0, 0, 60) == 0, "ALIGN_CENTER valid");
     CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_NORMAL, SLIT__BF_ALIGN_RIGHT, 0, 0, 0, 0, 0, 60) == 0, "ALIGN_RIGHT valid");

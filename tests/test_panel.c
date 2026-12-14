@@ -155,7 +155,7 @@ static void editing(void) {
     setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
     rec_port_clear(&rp);
     CHECK(click_box(12, -1) && E.kind == 0 && p.editing == 12 && rp.edit_open, "click opens the edit area");
-    CHECK(strstr(rp.log, "edit 40 124 196 136 0 \"abc\"") != 0, "the native box after the label 'Name', with the text: %s", rp.log);
+    CHECK(strstr(rp.log, "edit 40 122 196 138 0 \"abc\"") != 0, "the native box after the label 'Name', with the text: %s", rp.log);
     CHECK(!key('X', 0) && !key(SLIT__K_LEFT, 0), "other keys stay in the native box");
     memcpy(rp.edit, L"xyz", 4 * sizeof *rp.edit);
     CHECK(key(SLIT__K_ENTER, 0) && E.kind == SLIT__B_EDIT && E.id == 6 && E.text == name && name[0] == L'x' && name[3] == 0, "Enter commits: " SHOWE);
@@ -178,7 +178,7 @@ static void editing(void) {
     /* a rebuild keeps the open box by identity, and moves it without resetting its text */
     slit__panel_edit_open(&p, &P, 12); rec_port_clear(&rp);
     slit__panel_layout(&p, &P, p.view);
-    CHECK(p.editing == 12 && strstr(rp.log, "edit 40 64 196 ") != 0 && strstr(rp.log, "\"\"") != 0, "moved only: %s", rp.log);
+    CHECK(p.editing == 12 && strstr(rp.log, "edit 40 62 196 ") != 0 && strstr(rp.log, "\"\"") != 0, "moved only: %s", rp.log);
     bx[12].id = 99; slit__panel_layout(&p, &P, p.view);
     CHECK(p.editing < 0 && !rp.edit_open, "its box gone: the area closes");
 }
@@ -775,4 +775,71 @@ static void toggle_radio_affordance(void) {
     CHECK(strstr(rpa.log, "fill 4 78") == 0, "disabled toggle omits accent link underline");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); return T_END("test_panel"); }
+static void inline_edit_and_clipping(void) {
+    rec_port rpi = { 0 }; slit__port Pi = rec_port_make(&rpi, 8, 16);
+    static wchar_t sbuf[32] = L"inline-text";
+    static wchar_t mbuf[64] = L"line1\r\nline2";
+    slit__box bi[8]; slit__item iti[8]; wchar_t lbli[256]; slit__frag fri[16];
+    memset(bi, 0, sizeof bi);
+    bi[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"OK", .len = 2 };
+    bi[1] = (slit__box){ .kind = SLIT__BREAK };
+    bi[2] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Field", .len = 5 };
+    bi[3] = (slit__box){ .id = 10, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = sbuf, .cap = 32, .flags = SLIT__BF_EDIT_INLINE };
+    bi[4] = (slit__box){ .kind = SLIT__BREAK };
+    bi[5] = (slit__box){ .id = 11, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = mbuf, .cap = 64,
+                         .flags = SLIT__BF_MULTILINE | SLIT__BF_EDIT_INLINE | SLIT__BF_EDIT_NOWRAP, .width = 160 };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bi; q.n = 6; q.items = iti; q.labels = lbli; q.label_cap = 256;
+    q.frags = fri; q.frag_cap = 16;
+    q.edit_lines = 1; q.multi_lines = 4; q.look = &slit__look_light;
+    q.status = L"Status text"; q.status_len = 11;
+    slit__panel_init(&q);
+    slit__panel_metrics(&q, 16, 12, 96, 0); /* line_h=22, pad=6, ring=2, pad_x=6, pad_y=4 */
+
+    CHECK(slit__panel_layout(&q, &Pi, (slit__rect){ 0, 0, 300, 180 }) == 0, "inline edit layout");
+    /* 1. Status bar text height is line_h - 2*ring = 18 >= text_h (not clipped to 10 px!) */
+    rec_port_clear(&rpi); slit__panel_paint(&q, &Pi);
+    CHECK(strstr(rpi.log, "text 6 160 294 178 f0 #595066 4 \"Status text\"") != 0,
+          "compact status text uses full unclipped 18px line height");
+
+    /* 2. Single-line inline edit opens directly over its box without touching bottom edit_area */
+    slit__rect br; CHECK(slit__panel_box_rect(&q, 3, &br) == 1, "inline box rect");
+    rec_port_clear(&rpi);
+    CHECK(slit__panel_edit_open(&q, &Pi, 3) == 1 && q.editing == 3, "open single-line inline edit");
+    CHECK(q.edit_area.b - q.edit_area.t == 22 && q.edit_box.l == br.l && q.edit_box.t == br.t &&
+          q.edit_box.r == br.r && q.edit_box.b == br.b,
+          "inline edit preserves bottom status bar and anchors edit_box to control rect");
+    CHECK(rpi.edit[0] != 0 && strstr(rpi.log, " 0 \"inline-text\"") != 0,
+          "inline single-line edit passes unclipped rect and nowrap=0 flags: %s", rpi.log);
+    rec_port_clear(&rpi); slit__panel_paint(&q, &Pi);
+    CHECK(strstr(rpi.log, " \"Status text\"") != 0, "bottom bar remains idle status during inline edit");
+    /* Click outside inline edit_box commits and closes; click inside keeps open */
+    CHECK(slit__panel_click(&q, &Pi, (q.edit_box.l + q.edit_box.r) / 2, (q.edit_box.t + q.edit_box.b) / 2, &E) == 0 &&
+          q.editing == 3, "click inside inline edit stays open");
+    CHECK(slit__panel_click(&q, &Pi, 10, 10, &E) == 1 && E.kind == SLIT__B_EDIT && q.editing < 0,
+          "click outside inline edit commits");
+
+    /* 3. Multiline inline edit honors NOWRAP flag and propagates flag updates on relayout */
+    rec_port_clear(&rpi);
+    CHECK(slit__panel_edit_open(&q, &Pi, 5) == 1 && q.editing == 5, "open multiline inline edit");
+    CHECK(q.edit_area.b - q.edit_area.t == 22 && q.edit_box.t == br.t + 22 &&
+          q.edit_box.b <= q.content.b && strstr(rpi.log, " 3 \"line1\r\nline2\"") != 0,
+          "inline multiline opens inside content with MULTILINE|NOWRAP (3): %s", rpi.log);
+    bi[5].flags &= ~SLIT__BF_EDIT_NOWRAP;
+    rec_port_clear(&rpi);
+    CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && strstr(rpi.log, " 1 \"\"") != 0,
+          "toggling NOWRAP off updates edit flags live to MULTILINE (1)");
+    slit__panel_edit_end(&q, &Pi, 0, &E);
+
+    /* 4. edit_lines == 0 (CHILD pane) or q.inline_edit opens edits in place even without SLIT__BF_EDIT_INLINE */
+    bi[3].flags = 0; q.edit_lines = 0;
+    CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
+          q.edit_box.r > q.edit_box.l, "edit_lines == 0 opens in place automatically");
+    slit__panel_edit_end(&q, &Pi, 0, &E);
+    q.edit_lines = 1; q.inline_edit = 1;
+    CHECK(slit__panel_layout(&q, &Pi, q.view) == 0 && slit__panel_edit_open(&q, &Pi, 3) == 1 &&
+          q.edit_box.t < q.edit_area.t, "panel inline_edit flag opens edits in place");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); return T_END("test_panel"); }

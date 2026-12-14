@@ -4,7 +4,31 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
-## [Unreleased]
+## [0.0.8] - 2026-12-14
+
+### Added
+
+- In-place editing support via `SLIT_GUI_EDIT_INLINE` (`256`, box flag), `SLIT_GUI_INLINE_EDIT`
+  (`512`, window flag), or `edit_lines == 0`, opening the native `EDIT` control directly over the
+  clicked field without moving down to the bottom bar.
+- `SLIT_GUI_EDIT_NOWRAP` (`512`, box flag) for multiline `EDIT` boxes: toggles word-wrap off and
+  enables Win32 horizontal scrolling/scrollbar (`WS_HSCROLL | ES_AUTOHSCROLL`) live without losing
+  unsaved text or caret selection.
+- `Ctrl+A` select-all support (`EM_SETSEL(0, -1)`) inside native single-line and multiline `EDIT`
+  controls.
+- `examples/rk_manager.c` updated with in-place single-line/multiline editing, a working word-wrap
+  toggle in both the `View` menu and panel, and box-anchored menu popups.
+
+### Changed
+
+- Refreshed all 15 live Windows 11 manual/README screenshots (and hardened `Capture-EditShot`
+  foreground focus so active edit captures are unoccluded).
+
+### Fixed
+
+- Vertical clipping in the bottom edit bar and status line: inner vertical padding now uses the focus
+  ring thickness (`edit_vpad`) rather than full horizontal `m.pad`, giving single-line controls and
+  status labels full `line_h - 4 px` height.
 
 ## [0.0.7] - 2026-12-14
 

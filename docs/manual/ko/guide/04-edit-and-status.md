@@ -5,8 +5,10 @@ SlitGUI 창은 클라이언트 영역 맨 아래에 고정된 **단 하나의** 
 열 때만 아래쪽 네이티브 입력 줄로 내용을 옮겨 받습니다.
 
 글자 입력이 자체 구현 키 핸들러가 아닌 실제 Win32 `EDIT` 컨트롤에서 이루어지므로, Windows에 설치된
-한글·일본어·중국어 입력기(IME) 조합, 클립보드 단축키, 블록 지정, 실행 취소가 별도 작업 없이 그대로
-동작합니다.
+한글·일본어·중국어 입력기(IME) 조합, 클립보드 단축키, `Ctrl+A` 전체 선택, 실행 취소가 별도 작업
+없이 그대로 동작합니다. 한 줄 `EDIT`는 스크롤 막대 없이 가로 스크롤(`ES_AUTOHSCROLL`)되며,
+여러 줄 `EDIT`는 기본적으로 자동 줄바꿈 + 세로 스크롤 막대를 쓰고 `SLIT_GUI_EDIT_NOWRAP`을 주면
+자동 줄바꿈을 끄고 가로 스크롤 막대를 함께 켭니다.
 
 ## 한 줄 편집 (`SLIT_GUI_B_EDIT`)
 
@@ -41,6 +43,14 @@ slit_gui_edit(w, 6, name, 64, 0);
 
 여러 줄 편집 중에는 `Enter`가 줄바꿈을 입력하고, **`Ctrl+Enter`**가 입력을 확정하여 `on_event`로
 `SLIT_GUI_B_EDIT`를 전달합니다. `Esc`는 마찬가지로 변경 없이 취소합니다.
+
+## 제자리 편집 (`SLIT_GUI_EDIT_INLINE` / `SLIT_GUI_INLINE_EDIT`)
+
+기본적으로 `SLIT_GUI_PANEL`은 하단 편집 영역에 `EDIT`를 열고, `edit_lines == 0`인
+`SLIT_GUI_CHILD` 패널은 상자 위치에서 바로 편집합니다. 일반 창에서도 개별 상자 플래그
+`SLIT_GUI_EDIT_INLINE`이나 창 플래그 `SLIT_GUI_INLINE_EDIT`를 주면 하단 상태 표시줄을 건드리지
+않고 클릭한 입력 칸 자리에서 바로 네이티브 `EDIT`를 엽니다. `SLIT_GUI_MULTILINE`과 함께
+`SLIT_GUI_EDIT_NOWRAP`을 켜거나 꺼서 멀티라인 자동 줄바꿈 여부를 선택할 수 있습니다.
 
 ## 코드에서 편집 모드 직접 열기
 

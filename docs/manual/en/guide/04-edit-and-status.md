@@ -6,8 +6,11 @@ until activated; when opened, the user types into the native bottom bar while th
 undisturbed.
 
 Because typing always happens inside a genuine Win32 `EDIT` control rather than a custom synthetic
-key handler, installed Windows IMEs (Hangul, Japanese, Chinese), clipboard shortcuts, selection, and
-undo work out of the box.
+key handler, installed Windows IMEs (Hangul, Japanese, Chinese), clipboard shortcuts, `Ctrl+A`
+select-all, and undo work out of the box. Single-line `EDIT` boxes scroll horizontally without a
+scrollbar (`ES_AUTOHSCROLL`); multiline `EDIT` boxes word-wrap with a vertical scrollbar by
+default, or enable horizontal scrolling and a horizontal scrollbar when `SLIT_GUI_EDIT_NOWRAP` is
+set.
 
 ## Single-line edit (`SLIT_GUI_B_EDIT`)
 
@@ -44,6 +47,15 @@ idle and open heights via two fields in `slit_gui_desc`:
 
 Inside a multi-line edit session, `Enter` inserts a newline as expected, while **`Ctrl+Enter`**
 commits the buffer and sends `SLIT_GUI_B_EDIT` to `on_event`. `Esc` cancels without modifying `buf`.
+
+## In-place editing (`SLIT_GUI_EDIT_INLINE` / `SLIT_GUI_INLINE_EDIT`)
+
+By default, `SLIT_GUI_PANEL` windows dock the active `EDIT` control into the bottom bar while
+`SLIT_GUI_CHILD` panes (`edit_lines == 0`) edit directly in place. Pass `SLIT_GUI_EDIT_INLINE` in
+`box.flags` for an individual field — or `SLIT_GUI_INLINE_EDIT` in `slit_gui_desc.flags` for the
+whole window — to open the native `EDIT` control directly over the box itself while keeping any
+bottom status strip intact. Combine `SLIT_GUI_MULTILINE` with or without `SLIT_GUI_EDIT_NOWRAP` to
+toggle word-wrap on demand.
 
 ## Opening edit mode programmatically
 

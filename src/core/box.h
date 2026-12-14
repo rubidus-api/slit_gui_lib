@@ -13,7 +13,8 @@ enum { SLIT__S_NORMAL, SLIT__S_MUTED, SLIT__S_HEADING, SLIT__S_ERROR, SLIT__S_KE
        SLIT__S_BOLD = 0x10 };                                                  /* style */
 enum { SLIT__BF_DISABLED = 1, SLIT__BF_DEFAULT = 2, SLIT__BF_CANCEL = 4, SLIT__BF_MULTILINE = 8,
        SLIT__BF_RGB = 16 /* fill with rgb: a swatch */,
-       SLIT__BF_ALIGN_LEFT = 32, SLIT__BF_ALIGN_CENTER = 64, SLIT__BF_ALIGN_RIGHT = 128 };
+       SLIT__BF_ALIGN_LEFT = 32, SLIT__BF_ALIGN_CENTER = 64, SLIT__BF_ALIGN_RIGHT = 128,
+       SLIT__BF_EDIT_INLINE = 256, SLIT__BF_EDIT_NOWRAP = 512 };
 
 /* Look roles (D10): plan theme-inanis' values, as gates_gui_lib's theme carries them. */
 enum { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_FG, SLIT__C_MUTED,

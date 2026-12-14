@@ -4,6 +4,7 @@
 void slit__panel_init(slit__panel *p) {
     p->top = 0; p->visible = 0; p->has_bar = 0; p->has_hbar = 0; p->nfrag = 0; p->lines = 0;
     p->scroll_x = 0; p->content_w = 0; p->view_w = 0;
+    p->edit_box = (slit__rect){ 0, 0, 0, 0 };
     p->focus = -1; p->fid = p->findex = 0;
     p->editing = -1; p->eid = p->eindex = 0;
     p->drag = p->drag_off = 0;
@@ -71,18 +72,63 @@ static void bar(slit__panel *p) {
                   : 0;
 }
 
-/* The edit area's native box: after the label (the box before an EDIT box, when it is plain
- * text), padded inside the area. */
-static slit__rect edit_rect(const slit__panel *p, const slit__port *port) {
-    slit__rect r = slit__inset(p->edit_area, p->m.pad);
-    int b = p->editing;
-    if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
-        r.l += port->measure(port->ctx, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, 0) + p->m.gap;
-    if (r.l > r.r) r.l = r.r;
+static int is_inline_edit(const slit__panel *p, int b) {
+    if (!p || b < 0 || b >= p->n) return 0;
+    return p->inline_edit || p->edit_lines <= 0 || (p->box[b].flags & SLIT__BF_EDIT_INLINE) != 0;
+}
+static unsigned edit_flags_of(const slit__box *b) {
+    return ((b->flags & SLIT__BF_MULTILINE) ? SLIT__EDIT_MULTILINE : 0u) |
+           ((b->flags & SLIT__BF_EDIT_NOWRAP) ? SLIT__EDIT_NOWRAP : 0u);
+}
+static int edit_vpad(const slit__panel *p) { return p->ring > 0 ? p->ring : 2; }
+
+/* Native EDIT box placement: in-place over box b (inline), or docked in the bottom bar. */
+static slit__rect compute_edit_rects(const slit__panel *p, const slit__port *port, slit__rect *outer_out) {
+    int b = p->editing, vp = edit_vpad(p);
+    slit__rect outer = p->edit_area, r;
+    if (is_inline_edit(p, b)) {
+        slit__rect br;
+        if (slit__panel_box_rect(p, b, &br)) {
+            if (p->box[b].flags & SLIT__BF_MULTILINE) {
+                int vr = p->has_bar ? p->sb.bar.l : p->content.r;
+                int vb = p->has_hbar ? p->hsb.bar.t : p->content.b;
+                int ml = p->multi_lines > 1 ? p->multi_lines : 6;
+                int mh = ml * p->m.line_h;
+                if (mh > vb - p->content.t) mh = vb - p->content.t;
+                outer.l = br.l < p->content.l ? p->content.l : br.l;
+                outer.r = (p->box[b].width > 0 && br.r - br.l >= 80) ? br.r : vr;
+                if (outer.r > vr) outer.r = vr;
+                if (outer.r < outer.l) outer.r = outer.l;
+                outer.t = br.t;
+                outer.b = outer.t + mh;
+                if (outer.b > vb) {
+                    outer.b = vb;
+                    outer.t = outer.b - mh;
+                    if (outer.t < p->content.t) outer.t = p->content.t;
+                }
+                r = (slit__rect){ outer.l + vp, outer.t + vp, outer.r - vp, outer.b - vp };
+            } else {
+                int hp = vp + 2;
+                if (hp > (br.r - br.l) / 4) hp = (br.r - br.l) / 4;
+                outer = br;
+                r = (slit__rect){ outer.l + hp, outer.t + vp, outer.r - hp, outer.b - vp };
+            }
+        } else {
+            outer = (slit__rect){ 0, 0, 0, 0 };
+            r = outer;
+        }
+    } else {
+        r = (slit__rect){ outer.l + p->m.pad, outer.t + vp, outer.r - p->m.pad, outer.b - vp };
+        if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
+            r.l += port->measure(port->ctx, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, 0) + p->m.gap;
+    }
+    if (r.r < r.l) r.l = r.r = (outer.l + outer.r) / 2;
+    if (r.b < r.t) r.t = r.b = (outer.t + outer.b) / 2;
+    if (outer_out) *outer_out = outer;
     return r;
 }
 static void areas(slit__panel *p) {
-    int multi = p->editing >= 0 && (p->box[p->editing].flags & SLIT__BF_MULTILINE);
+    int multi = p->editing >= 0 && !is_inline_edit(p, p->editing) && (p->box[p->editing].flags & SLIT__BF_MULTILINE);
     int h = (multi && p->multi_lines > p->edit_lines ? p->multi_lines : p->edit_lines) * p->m.line_h;
     if (h > p->view.b - p->view.t) h = p->view.b - p->view.t;
     int cl = p->view.l + p->pad_x, ct = p->view.t + p->pad_y;
@@ -294,9 +340,12 @@ int slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view) 
     if (f >= 0 && !slit__box_focusable(&p->box[f])) f = next_focus(p, f, 1);   /* now disabled: move on */
     if (f < 0) f = next_focus(p, (p->focus >= 0 ? (p->focus < p->n ? p->focus : p->n) : 0) - 1, 1);
     set_focus(p, f);
-    if (p->editing >= 0 && port->edit_open)     /* move it; the text typed so far stays */
-        port->edit_open(port->ctx, edit_rect(p, port), 0, 0,
-                        (p->box[p->editing].flags & SLIT__BF_MULTILINE) ? SLIT__EDIT_MULTILINE : 0);
+    if (p->editing >= 0 && port->edit_open) {     /* move/restyle it; the text typed so far stays */
+        slit__rect er = compute_edit_rects(p, port, &p->edit_box);
+        port->edit_open(port->ctx, er, 0, 0, edit_flags_of(&p->box[p->editing]));
+    } else {
+        p->edit_box = (slit__rect){ 0, 0, 0, 0 };
+    }
     return 0;
 }
 
@@ -535,17 +584,23 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
     }
     if (p->has_bar && p->has_hbar)
         port->fill(port->ctx, (slit__rect){ p->sb.bar.l, p->hsb.bar.t, p->content.r, p->content.b }, k->c[SLIT__C_BG2]);
+    if (p->editing >= 0 && is_inline_edit(p, p->editing) &&
+        p->edit_box.r > p->edit_box.l && p->edit_box.b > p->edit_box.t) {
+        port->fill(port->ctx, p->edit_box, k->c[SLIT__C_EDIT_BG]);
+        ring(port, p->edit_box, p->ring, k->c[SLIT__C_RING]);
+    }
     if (p->edit_area.b > p->edit_area.t) {
-        int active = p->editing >= 0;
+        int active = p->editing >= 0 && !is_inline_edit(p, p->editing);
         port->fill(port->ctx, p->edit_area, k->c[active ? SLIT__C_EDIT_BG : SLIT__C_BG2]);
         if (active) ring(port, p->edit_area, p->ring, k->c[SLIT__C_RING]);
         else port->fill(port->ctx, (slit__rect){ p->edit_area.l, p->edit_area.t, p->edit_area.r, p->edit_area.t + 1 },
                         k->c[SLIT__C_LINE]);
-        slit__rect t = slit__inset(p->edit_area, p->m.pad);
-        t.b = t.t + p->m.line_h - 2 * p->m.pad;
-        if (t.b > p->edit_area.b) t.b = p->edit_area.b;
+        int vp = edit_vpad(p);
+        slit__rect t = { p->edit_area.l + p->m.pad, p->edit_area.t + vp,
+                         p->edit_area.r - p->m.pad, p->edit_area.t + p->m.line_h - vp };
+        if (t.b > p->edit_area.b - vp) t.b = p->edit_area.b - vp;
         if (t.b < t.t) t.b = t.t;
-        int b = p->editing;
+        int b = active ? p->editing : -1;
         if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
             port->text(port->ctx, t, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, k->c[SLIT__C_FG], 0);
         else if (b < 0 && p->status)
@@ -612,7 +667,9 @@ int slit__panel_find_box_rect(const slit__panel *p, int id, int index, slit__rec
 
 int slit__panel_edit_open(slit__panel *p, const slit__port *port, int b) {
     if (b < 0 || b >= p->n || p->box[b].behaviour != SLIT__B_EDIT || (p->box[b].flags & SLIT__BF_DISABLED)) return 0;
-    if (!port->edit_open || p->edit_lines <= 0) return 0;
+    if (!port->edit_open) return 0;
+    int inl = is_inline_edit(p, b);
+    if (!inl && p->edit_lines <= 0) return 0;
     int old_h = p->edit_area.b - p->edit_area.t;
     p->editing = b; p->eid = p->box[b].id; p->eindex = p->box[b].index;
     p->show_keys = 0; p->hover = -1; p->pressed = -1; p->press_inside = 0;
@@ -620,11 +677,14 @@ int slit__panel_edit_open(slit__panel *p, const slit__port *port, int b) {
     areas(p);
     if ((p->edit_area.b - p->edit_area.t) != old_h) {
         if (reflow(p, port) == 0) slit__panel_reveal(p, b);
-    } else bar(p);
+    } else {
+        if (inl) slit__panel_reveal(p, b);
+        else bar(p);
+    }
     int n = 0;
     while (p->box[b].buf && p->box[b].cap > 0 && n < p->box[b].cap && p->box[b].buf[n]) n++;
-    port->edit_open(port->ctx, edit_rect(p, port), p->box[b].buf, n,
-                    (p->box[b].flags & SLIT__BF_MULTILINE) ? SLIT__EDIT_MULTILINE : 0);
+    slit__rect er = compute_edit_rects(p, port, &p->edit_box);
+    port->edit_open(port->ctx, er, p->box[b].buf ? p->box[b].buf : L"", n, edit_flags_of(&p->box[b]));
     return 1;
 }
 
@@ -640,6 +700,7 @@ int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, sli
     port->edit_close(port->ctx);
     int old_h = p->edit_area.b - p->edit_area.t;
     p->editing = -1;
+    p->edit_box = (slit__rect){ 0, 0, 0, 0 };
     areas(p);
     if ((p->edit_area.b - p->edit_area.t) != old_h) reflow(p, port);
     else bar(p);
@@ -869,7 +930,8 @@ int slit__panel_down(slit__panel *p, const slit__port *port, int x, int y, slit_
     int chg = 0;
     if (p->show_keys) { p->show_keys = 0; chg = 1; }
     if (p->editing >= 0) {                       /* one gesture: a click elsewhere commits, no more */
-        if (slit__rect_has(p->edit_area, x, y)) return chg;
+        slit__rect er = is_inline_edit(p, p->editing) ? p->edit_box : p->edit_area;
+        if (slit__rect_has(er, x, y)) return chg;
         return slit__panel_edit_end(p, port, 1, e) | chg;
     }
     if (p->has_bar && slit__rect_has(p->sb.bar, x, y)) {
@@ -953,7 +1015,8 @@ int slit__panel_click(slit__panel *p, const slit__port *port, int x, int y, slit
     e->kind = 0;
     p->show_keys = 0;
     if (p->editing >= 0) {                       /* one gesture: a click elsewhere commits, no more */
-        if (slit__rect_has(p->edit_area, x, y)) return 0;
+        slit__rect er = is_inline_edit(p, p->editing) ? p->edit_box : p->edit_area;
+        if (slit__rect_has(er, x, y)) return 0;
         return slit__panel_edit_end(p, port, 1, e);
     }
     if (p->has_bar && slit__rect_has(p->sb.bar, x, y)) {

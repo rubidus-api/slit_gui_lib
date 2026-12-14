@@ -105,21 +105,53 @@ static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp);
 static void g_edit_open(void *ctx, slit__rect r, const wchar_t *s, int n, unsigned flags) {
     slit__win *w = ctx;
     if (!w || !slit__life_alive(&w->life) || !w->hwnd) return;
-    if (w->edit && s && flags != w->edit_flags) { DestroyWindow(w->edit); w->edit = NULL; }
+    wchar_t stack_buf[512], *saved = NULL;
+    int saved_n = 0, saved_focus = 0;
+    DWORD sel_s = 0, sel_e = 0;
+    if (w->edit && flags != w->edit_flags) {
+        if (!s) {
+            saved_focus = (GetFocus() == w->edit);
+            SendMessageW(w->edit, EM_GETSEL, (WPARAM)&sel_s, (LPARAM)&sel_e);
+            int cur_n = GetWindowTextLengthW(w->edit);
+            if (cur_n >= 0 && (SIZE_T)cur_n < (~(SIZE_T)0) / sizeof(wchar_t) - 1) {
+                saved = cur_n < (int)(sizeof stack_buf / sizeof *stack_buf)
+                      ? stack_buf
+                      : HeapAlloc(GetProcessHeap(), 0, ((SIZE_T)cur_n + 1) * sizeof *saved);
+                if (saved) saved_n = GetWindowTextW(w->edit, saved, cur_n + 1);
+            }
+        }
+        DestroyWindow(w->edit);
+        w->edit = NULL;
+    }
     if (!w->edit) {
-        DWORD st = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL;
-        if (flags & SLIT__EDIT_MULTILINE) st |= ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL;
+        DWORD st = WS_CHILD | WS_VISIBLE;
+        if (flags & SLIT__EDIT_MULTILINE) {
+            st |= ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL;
+            if (flags & SLIT__EDIT_NOWRAP) st |= ES_AUTOHSCROLL | WS_HSCROLL;
+        } else {
+            st |= ES_AUTOHSCROLL;
+        }
         w->edit = CreateWindowExW(0, L"EDIT", L"", st, r.l, r.t, r.r - r.l, r.b - r.t, w->hwnd, NULL,
                                   (HINSTANCE)GetWindowLongPtrW(w->hwnd, GWLP_HINSTANCE), NULL);
-        if (!w->edit) return;
+        if (!w->edit) {
+            if (saved && saved != stack_buf) HeapFree(GetProcessHeap(), 0, saved);
+            return;
+        }
         w->edit_flags = flags;
         SendMessageW(w->edit, WM_SETFONT, (WPARAM)w->font[SLIT__FONT_NORMAL], 0);
+        SendMessageW(w->edit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(2, 2));
         w->edit_old = (WNDPROC)GetWindowLongPtrW(w->edit, GWLP_WNDPROC);
         SetWindowLongPtrW(w->edit, GWLP_USERDATA, (LONG_PTR)w);
         SetWindowLongPtrW(w->edit, GWLP_WNDPROC, (LONG_PTR)edit_proc);
     } else MoveWindow(w->edit, r.l, r.t, r.r - r.l, r.b - r.t, TRUE);
-    if (s && n >= 0 && (SIZE_T)n < (~(SIZE_T)0) / sizeof(wchar_t) - 1) {
-        wchar_t stack_buf[512], *z = stack_buf;
+    if (saved) {
+        saved[saved_n] = 0;
+        SetWindowTextW(w->edit, saved);
+        if (saved != stack_buf) HeapFree(GetProcessHeap(), 0, saved);
+        SendMessageW(w->edit, EM_SETSEL, (WPARAM)sel_s, (LPARAM)sel_e);
+        if (saved_focus) SetFocus(w->edit);
+    } else if (s && n >= 0 && (SIZE_T)n < (~(SIZE_T)0) / sizeof(wchar_t) - 1) {
+        wchar_t *z = stack_buf;
         if (n >= (int)(sizeof stack_buf / sizeof *stack_buf))
             z = HeapAlloc(GetProcessHeap(), 0, ((SIZE_T)n + 1) * sizeof *z);
         if (z) {
@@ -509,6 +541,10 @@ static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             w->ime_note = 0; w->ime_ext = 0;
             if (wp == VK_ESCAPE && ended) goto done;
         }
+        if (wp == 'A' && (GetKeyState(VK_CONTROL) < 0) && (GetKeyState(VK_MENU) >= 0) && (GetKeyState(VK_SHIFT) >= 0)) {
+            SendMessageW(h, EM_SETSEL, 0, -1);
+            goto done;
+        }
         if (wp == VK_RETURN || wp == VK_ESCAPE || wp == VK_TAB) {
             slit__event e;
             if (slit__panel_key(&w->panel, &w->port, (unsigned)wp, mods(), &e)) { after(w, 1, &e); goto done; }
@@ -518,7 +554,7 @@ static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
         w->in_key--;
         goto done;
     case WM_CHAR:                                /* no beep, no stray character */
-        if (wp == 0x1B || wp == L'\t' || wp == 0x0A || (wp == L'\r' && !multi)) goto done;
+        if (wp == 0x01 || wp == 0x1B || wp == L'\t' || wp == 0x0A || (wp == L'\r' && !multi)) goto done;
         w->in_key++;
         res = CallWindowProcW(old, h, m, wp, lp);
         w->in_key--;
@@ -954,6 +990,7 @@ static slit_gui_status win_alloc_init(const slit_gui_desc *d, int has_owner, con
     slit__panel_init(&w->panel);
     w->panel.no_wrap = (dn_in->flags & SLIT_GUI_NO_WRAP) != 0;
     w->panel.tight = (dn_in->flags & SLIT_GUI_TIGHT) != 0;
+    w->panel.inline_edit = (dn_in->flags & SLIT_GUI_INLINE_EDIT) != 0;
     w->panel.framed = (dn_in->kind == SLIT_GUI_POPUP);
     w->thread = GetCurrentThreadId();
     slit__life_init(&w->life);

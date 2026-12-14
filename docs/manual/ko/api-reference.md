@@ -52,7 +52,8 @@ enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_G
 enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
-       SLIT_GUI_ALIGN_RIGHT = 128 };
+       SLIT_GUI_ALIGN_RIGHT = 128,
+       SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512 };
 ```
 
 ## `slit_gui_box`
@@ -83,7 +84,7 @@ typedef struct slit_gui_box {
 | `behaviour` | `slit_gui_behaviour` 중 하나 |
 | `form` | `SLIT_GUI_B_PICK`의 형태: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, `SLIT_GUI_TAB` |
 | `style` | 글자 스타일(`NORMAL`~`KEY`), 필요 시 `SLIT_GUI_BOLD` 비트 OR |
-| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH` 비트 마스크 |
+| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP` 비트 마스크 |
 | `swatch` | `SLIT_GUI_SWATCH`가 켜졌을 때 배경을 채울 `COLORREF` 색상 |
 | `value`, `min`, `max`, `step` | 값 상태 (`TOGGLE`/`RADIO`/`TAB`: 0 또는 1, `CHOICE`: `min`~`max`, `RANGE`: 범위와 증감치) |
 | `group` | 상호 배타 라디오·탭 그룹 번호 |
@@ -119,7 +120,8 @@ enum {
     SLIT_GUI_NO_WRAP        = 32,
     SLIT_GUI_FOCUSABLE      = 64,
     SLIT_GUI_TIGHT          = 128,
-    SLIT_GUI_HIDDEN         = 256
+    SLIT_GUI_HIDDEN         = 256,
+    SLIT_GUI_INLINE_EDIT    = 512
 };
 
 typedef struct slit_gui_desc {
