@@ -209,8 +209,9 @@ static void paint(void) {
     rec_port_clear(&rp); slit__panel_paint(&p, &P);
     CHECK(strncmp(rp.log, "fill 0 0 200 120 #f8f6fb\nclip 0 0 200 120\n", 41) == 0, "background, then clip: %.60s", rp.log);
     CHECK(strstr(rp.log, "text 4 0 49 20 f1 #221e2c 0 \"Input\"") != 0, "the heading, bold");
-    CHECK(strstr(rp.log, "text 4 20 68 40 f0 #221e2c 0 \"[ ] Mute\"") != 0, "the toggle's glyphs");
-    CHECK(strstr(rp.log, "fill 0 20 72 22 #96530f\nfill 0 38 72 40 #96530f\nfill 0 22 2 38 #96530f\nfill 70 22 72 38 #96530f\n") != 0, "a 2 px ring of four fills on the focused box");
+    CHECK(strstr(rp.log, "text 4 20 12 40 f0 #937fb0 8 \"\xE2\x96\xA1\"") != 0 &&
+          strstr(rp.log, "text 20 20 52 40 f0 #221e2c 0 \"Mute\"") != 0, "the toggle's glyphs");
+    CHECK(strstr(rp.log, "fill 0 20 56 22 #96530f\nfill 0 38 56 40 #96530f\nfill 0 22 2 38 #96530f\nfill 54 22 56 38 #96530f\n") != 0, "a 2 px ring of four fills on the focused box");
     CHECK(strstr(rp.log, "\"Cancel\"") == 0, "the 7th line is scrolled out");
     CHECK(strstr(rp.log, "clip none\n") != 0, "clip released");
     CHECK(strstr(rp.log, "text 184 88 200 104 f0 #221e2c 8 \"^\"") == 0 && strstr(rp.log, "text 184 104 200 120 f0 #221e2c 8 \"v\"") == 0,
@@ -419,18 +420,18 @@ static void hover_and_press(void) {
     CHECK(slit__panel_hover(&p, fx, fy) == 1 && p.hover == 2, "hover Mute");
     CHECK(slit__panel_hover(&p, fx + 2, fy) == 0, "same box hover returns 0 (no redundant repaint)");
     rec_port_clear(&rp); slit__panel_paint(&p, &P);
-    CHECK(strstr(rp.log, "fill 0 20 72 40 #eeeaf4\n") != 0 &&
-          strstr(rp.log, "fill 0 20 72 21 #937fb0\n") != 0 &&
-          strstr(rp.log, "fill 0 38 72 40 #584576\n") != 0,
+    CHECK(strstr(rp.log, "fill 0 20 56 40 #eeeaf4\n") != 0 &&
+          strstr(rp.log, "fill 0 20 56 21 #937fb0\n") != 0 &&
+          strstr(rp.log, "fill 0 38 56 40 #584576\n") != 0,
           "hovered box shows BG2 fill, 1px line frame, and 2px accent underline");
 
     /* Down enters pressed state visually without firing event yet */
     CHECK(slit__panel_down(&p, &P, fx, fy, &E) == 1 && E.kind == 0 && p.pressed == 2 && p.press_inside == 1 && p.focus == 2,
           "down sets pressed state without firing toggle");
     rec_port_clear(&rp); slit__panel_paint(&p, &P);
-    CHECK(strstr(rp.log, "fill 0 20 72 40 #d0c5e0\n") != 0 &&
-          strstr(rp.log, "text 4 21 68 41 f0 #221e2c 0 \"[ ] Mute\"") != 0 &&
-          strstr(rp.log, "fill 0 20 72 22 #584576\n") != 0,
+    CHECK(strstr(rp.log, "fill 0 20 56 40 #d0c5e0\n") != 0 &&
+          strstr(rp.log, "text 20 21 52 41 f0 #221e2c 0 \"Mute\"") != 0 &&
+          strstr(rp.log, "fill 0 20 56 22 #584576\n") != 0,
           "pressed box paints SELECT fill, +1px text shift, and ACCENT ring");
 
     /* Dragging outside hides press highlight and release cancels activation */
@@ -497,14 +498,14 @@ static void access_keys(void) {
     /* Normal paint hides prefixes & does not paint keycaps */
     rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
     CHECK(strstr(rp2.log, "f0 #221e2c 0 \"R&D keeps its ampersand.\"") != 0, "plain text passes DT_NOPREFIX (0)");
-    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"[ ] &Mute\"") != 0, "explicit &Mute passes HIDEPREFIX (1) when Alt is up");
+    CHECK(strstr(rp2.log, "f0 #221e2c 1 \"&Mute\"") != 0, "explicit &Mute passes HIDEPREFIX (1) when Alt is up");
     CHECK(strstr(rp2.log, "f0 #221e2c 9 \"Detach && Close\"") != 0, "escaped && button passes HIDEPREFIX | CENTER (9)");
     CHECK(strstr(rp2.log, " f2 ") == 0, "no SLIT__FONT_KEY badges painted when Alt is up");
 
     /* Alt held shows underlines + keycap badges */
     CHECK(slit__panel_alt(&q, 1) == 1 && slit__panel_alt(&q, 1) == 0 && q.show_keys == 1, "Alt held toggles show_keys once");
     rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
-    CHECK(strstr(rp2.log, "f0 #221e2c 2 \"[ ] &Mute\"") != 0, "explicit &Mute switches to SHOWPREFIX (2) when Alt is down");
+    CHECK(strstr(rp2.log, "f0 #221e2c 2 \"&Mute\"") != 0, "explicit &Mute switches to SHOWPREFIX (2) when Alt is down");
     CHECK(strstr(rp2.log, "f0 #221e2c 9 \"Detach && Close\"") != 0, "escaped && button stays HIDEPREFIX | CENTER (9) when Alt is down");
     CHECK(strstr(rp2.log, "f2 #ffffff 8 \"M\"") != 0 && strstr(rp2.log, "f2 #ffffff 8 \"1\"") != 0 &&
           strstr(rp2.log, "f2 #ffffff 8 \"2\"") != 0 && strstr(rp2.log, "f2 #ffffff 8 \"A\"") != 0,
@@ -656,16 +657,16 @@ static void tight_toolbar_and_rects(void) {
 
     /* Wide 1-row toolbar: boxes pack strictly by m.gap (4 px), without 12 px rounding or 48 px tab snaps */
     CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 400, 40 }) == 0, "tight wide layout");
-    CHECK(frt[0].r.l == 0 && frt[0].r.r == 28 && frt[1].r.l == 32 && frt[1].r.r == 92 &&
-          frt[2].r.l == 96 && frt[2].r.r == 140,
+    CHECK(frt[0].r.l == 0 && frt[0].r.r == 28 && frt[1].r.l == 32 && frt[1].r.r == 76 &&
+          frt[2].r.l == 80 && frt[2].r.r == 124,
           "tight packing separates by 4px gap: [%d..%d] [%d..%d] [%d..%d]",
           frt[0].r.l, frt[0].r.r, frt[1].r.l, frt[1].r.r, frt[2].r.l, frt[2].r.r);
     bt[1].value = 1;
-    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 400, 40 }) == 0 && frt[2].r.l == 96,
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 400, 40 }) == 0 && frt[2].r.l == 80,
           "tight toggle keeps anti-jitter presize offset: %d", frt[2].r.l);
 
     /* 1-row wrapped toolbar (visible == 1): wheel steps by 1 line and short scrollbar stays usable */
-    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 112, 30 }) == 0, "1-row wrapped layout");
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 96, 30 }) == 0, "1-row wrapped layout");
     CHECK(q.visible == 1 && q.lines >= 3 && q.has_bar, "1-row wraps into %d lines with bar", q.lines);
     CHECK(q.sb.up.t >= q.content.t && q.sb.up.b == q.sb.down.t && q.sb.down.b <= q.content.b &&
           q.sb.up.b - q.sb.up.t > 0 && q.sb.down.b - q.sb.down.t > 0,
@@ -682,14 +683,14 @@ static void tight_toolbar_and_rects(void) {
 
     /* visible == 2 steps by 2 lines per notch */
     q.top = 0;
-    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 112, 52 }) == 0 && q.visible == 2 && q.lines >= 4,
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 96, 52 }) == 0 && q.visible == 2 && q.lines >= 4,
           "2-row layout: vis=%d lines=%d", q.visible, q.lines);
     CHECK(slit__panel_wheel(&q, -1) && q.top == 2, "2-row wheel steps by 2: top=%d", q.top);
 
     /* Box rect lookup: visible filtering, B_NONE id rules, and clipping against scrollbar/scroll_x */
     slit__rect br;
     q.top = 0;
-    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 112, 30 }) == 0, "rect query layout");
+    CHECK(slit__panel_layout(&q, &Pt, (slit__rect){ 0, 0, 96, 30 }) == 0, "rect query layout");
     CHECK(slit__panel_find_box_rect(&q, 10, 0, &br) == 1 && br.l == q.content.l && br.t == q.content.t && br.r <= q.sb.bar.l,
           "visible box 10 rect returned in client coords");
     CHECK(slit__panel_find_box_rect(&q, 11, 2, &br) == 0, "off-screen row returns 0 before scroll");
@@ -707,4 +708,71 @@ static void tight_toolbar_and_rects(void) {
           "partially scrolled box rect clipped at left edge: %d..%d", br.l, br.r);
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); return T_END("test_panel"); }
+static void menu_single_dividers(void) {
+    rec_port rpm = { 0 }; slit__port Pm = rec_port_make(&rpm, 8, 20);
+    slit__box bm[6]; slit__item itm[6]; wchar_t lblm[128]; slit__frag frm[16];
+    memset(bm, 0, sizeof bm);
+    bm[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"New", .len = 3, .width = 100 };
+    bm[1] = (slit__box){ .kind = SLIT__BREAK };
+    bm[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Open", .len = 4, .width = 100 };
+    bm[3] = (slit__box){ .kind = SLIT__BREAK };
+    bm[4] = (slit__box){ .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Close", .len = 5, .width = 100 };
+
+    /* Framed popup menu: single 1px BG3 divider between rows, no 4-sided row borders, no bottom seam on last row */
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bm; q.n = 5; q.items = itm; q.labels = lblm; q.label_cap = 128;
+    q.frags = frm; q.frag_cap = 16; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    q.framed = 1; q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &Pm, (slit__rect){ 0, 0, 100, 60 }) == 0, "framed menu layout");
+    q.focus = -1;
+    rec_port_clear(&rpm); slit__panel_paint(&q, &Pm);
+    CHECK(strstr(rpm.log, "fill 0 19 100 20 #937fb0\n") == 0 && strstr(rpm.log, "fill 0 20 100 21 #937fb0\n") == 0,
+          "menu rows do not draw double LINE borders between rows");
+    CHECK(strstr(rpm.log, "fill 0 19 100 20 #e0d8ec\n") != 0 && strstr(rpm.log, "fill 0 39 100 40 #e0d8ec\n") != 0,
+          "menu rows draw single 1px BG3 divider between rows");
+    CHECK(strstr(rpm.log, "fill 0 20 100 21 #e0d8ec\n") == 0 && strstr(rpm.log, "fill 0 59 100 60 #e0d8ec\n") == 0,
+          "no adjacent second divider and no divider after last row");
+
+    /* Non-framed compact stacked buttons at line_h=21 keep vy=1 separation so borders never double */
+    q.framed = 0; q.m.line_h = 21;
+    CHECK(slit__panel_layout(&q, &Pm, (slit__rect){ 0, 0, 100, 64 }) == 0, "compact stacked layout");
+    q.focus = -1;
+    rec_port_clear(&rpm); slit__panel_paint(&q, &Pm);
+    CHECK(strstr(rpm.log, "fill 0 19 100 20 #937fb0\n") != 0 && strstr(rpm.log, "fill 0 22 100 23 #937fb0\n") != 0 &&
+          strstr(rpm.log, "fill 0 20 100 21 #937fb0\n") == 0 && strstr(rpm.log, "fill 0 21 100 22 #937fb0\n") == 0,
+          "compact line_h=21 separates adjacent button borders by 2px gap");
+}
+
+static void toggle_radio_affordance(void) {
+    rec_port rpa = { 0 }; slit__port Pa = rec_port_make(&rpa, 8, 20);
+    slit__box ba[8]; slit__item ita[8]; wchar_t lbla[256]; slit__frag fra[16];
+    memset(ba, 0, sizeof ba);
+    ba[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Mute", .len = 4, .value = 0, .width = 120 };
+    ba[1] = (slit__box){ .kind = SLIT__BREAK };
+    ba[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Mute", .len = 4, .value = 1, .width = 120 };
+    ba[3] = (slit__box){ .kind = SLIT__BREAK };
+    ba[4] = (slit__box){ .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_RADIO, .group = 1, .text = L"Opt", .len = 3, .value = 1, .width = 120 };
+    ba[5] = (slit__box){ .kind = SLIT__BREAK };
+    ba[6] = (slit__box){ .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Mute", .len = 4, .flags = SLIT__BF_DISABLED, .width = 120 };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = ba; q.n = 7; q.items = ita; q.labels = lbla; q.label_cap = 256;
+    q.frags = fra; q.frag_cap = 16; q.m = (slit__flow_metrics){ 0, 20, 4, 4, 0, 0 };
+    q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &Pa, (slit__rect){ 0, 0, 160, 100 }) == 0, "affordance layout");
+    q.focus = -1;
+    rec_port_clear(&rpa); slit__panel_paint(&q, &Pa);
+    CHECK(strstr(rpa.log, "text 4 0 12 20 f0 #937fb0 8 \"\xE2\x96\xA1\"") != 0 &&
+          strstr(rpa.log, "text 4 20 12 40 f0 #584576 8 \"\xE2\x96\xA0\"") != 0 &&
+          strstr(rpa.log, "text 4 40 12 60 f0 #584576 8 \"\xE2\x97\x8F\"") != 0,
+          "toggle/radio paint filled/hollow geometric indicators with accent vs line color");
+    CHECK(strstr(rpa.log, "fill 4 18 52 19 #584576\n") != 0 &&
+          strstr(rpa.log, "fill 4 38 52 39 #584576\n") != 0 &&
+          strstr(rpa.log, "fill 4 58 44 59 #584576\n") != 0,
+          "enabled idle toggles and radios draw 1px link-style accent underline under span");
+    CHECK(strstr(rpa.log, "fill 4 78") == 0, "disabled toggle omits accent link underline");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); return T_END("test_panel"); }

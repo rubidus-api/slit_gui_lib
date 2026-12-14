@@ -19,7 +19,7 @@ const slit__look slit__look_dark = { {
     [SLIT__C_SELECT] = RGB_(74, 64, 99), [SLIT__C_DANGER] = RGB_(240, 122, 140), [SLIT__C_RING] = RGB_(212, 136, 59) } };
 
 static const wchar_t *const glyphs[2][SLIT__G_COUNT] = {
-    { L"[x]", L"[ ]", L"(*)", L"( )", L"< ", L" >", L"\x25A0", L"\x25A1", L"^", L"v" },
+    { L"\x25A0", L"\x25A1", L"\x25CF", L"\x25CB", L"< ", L" >", L"\x25A0", L"\x25A1", L"^", L"v" },
     { L"\x2611", L"\x2610", L"\x25C9", L"\x25CB", L"\x25C0 ", L" \x25B6", L"\x25A0", L"\x25A1", L"\x25B2", L"\x25BC" },
 };
 const wchar_t *slit__glyph(int unicode, int g) {

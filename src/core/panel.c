@@ -372,11 +372,17 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
         int is_tab = (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_TAB);
         int styled = b->behaviour == SLIT__B_PRESS || b->behaviour == SLIT__B_EDIT ||
                      is_choice || is_tab || (b->flags & SLIT__BF_RGB) || is_key;
-        int vy = (styled && (r.b - r.t) >= 22) ? 2 : 0;
+        int is_menu_row = (p->framed && b->behaviour == SLIT__B_PRESS);
+        int vy = (!is_menu_row && styled && (r.b - r.t) >= 21) ? ((r.b - r.t) >= 24 ? 2 : 1) : 0;
         slit__rect br = { r.l, r.t + vy, r.r, r.b - vy };
         unsigned st = (f->item == p->focus ? SLIT__ST_FOCUS : 0) |
                       (is_press ? SLIT__ST_PRESSED : is_hover ? SLIT__ST_HOVER : 0);
         slit__paint s = slit__box_paint(b, st, k);
+        if (is_menu_row && !is_press && !is_hover &&
+            !(b->flags & (SLIT__BF_DEFAULT | SLIT__BF_RGB | SLIT__BF_DISABLED))) {
+            s.has_fill = (st & SLIT__ST_FOCUS) != 0;
+            s.fill = k->c[SLIT__C_BG2];
+        }
         if (s.has_fill) port->fill(port->ctx, br, s.fill);
         else if (is_key) port->fill(port->ctx, br, k->c[SLIT__C_BG2]);
         const slit__item *it = &p->items[f->item];
@@ -386,19 +392,28 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
         unsigned tflags = (b->width > 0 ? SLIT__TEXT_ELLIPSIS : 0) | af;
         if (it->key_explicit) tflags |= (hints && it->key_explicit == 1) ? SLIT__TEXT_SHOWPREFIX : SLIT__TEXT_HIDEPREFIX;
         int single = (f->start == 0 && f->len == it->len), drawn = 0;
-        if (single && af == 0 && (b->behaviour == SLIT__B_TOGGLE || (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_RADIO))
-            && b->text && b->len > 0) {
+        int is_toggle_radio = (b->behaviour == SLIT__B_TOGGLE || (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_RADIO));
+        int ul_l = 0, ul_r = 0;
+        if (single && af == 0 && is_toggle_radio) {
             int g1 = b->behaviour == SLIT__B_TOGGLE ? SLIT__G_ON : SLIT__G_RADIO_ON;
             int g2 = b->behaviour == SLIT__B_TOGGLE ? SLIT__G_OFF : SLIT__G_RADIO_OFF;
-            int same = 1, gw = max_glyph_w(port, p->unicode, g1, g2, s.font, &same);
-            if (!same) {
-                const wchar_t *g = slit__glyph(p->unicode, b->value ? g1 : g2);
-                int x = tr.l + p->m.pad, sw = port->measure(port->ctx, L" ", 1, s.font, 0);
-                port->text(port->ctx, (slit__rect){ x, tr.t, x + gw, tr.b }, g, wlen(g), s.font, s.fg, SLIT__TEXT_CENTER);
-                port->text(port->ctx, (slit__rect){ x + gw + sw, tr.t, tr.r - p->m.pad, tr.b },
+            int gw = max_glyph_w(port, p->unicode, g1, g2, s.font, 0);
+            const wchar_t *g = slit__glyph(p->unicode, b->value ? g1 : g2);
+            unsigned gc = k->c[(b->flags & SLIT__BF_DISABLED) ? SLIT__C_LINE : b->value ? SLIT__C_ACCENT : SLIT__C_LINE];
+            int x = tr.l + p->m.pad;
+            port->text(port->ctx, (slit__rect){ x, tr.t, x + gw, tr.b }, g, wlen(g), s.font, gc, SLIT__TEXT_CENTER);
+            ul_l = x;
+            ul_r = x + gw;
+            if (b->text && b->len > 0) {
+                int sw = port->measure(port->ctx, L" ", 1, s.font, 0);
+                int tx = x + gw + sw;
+                port->text(port->ctx, (slit__rect){ tx, tr.t, tr.r - p->m.pad, tr.b },
                            b->text, b->len, s.font, s.fg, tflags);
-                drawn = 1;
+                int tw = port->measure(port->ctx, b->text, b->len, s.font, 0);
+                ul_r = tx + tw;
             }
+            if (ul_r > tr.r - p->m.pad) ul_r = tr.r - p->m.pad;
+            drawn = 1;
         } else if (single && is_choice) {
             const wchar_t *ct = (b->choices && b->max >= b->min && b->value >= b->min && b->value <= b->max)
                                 ? b->choices[(unsigned)b->value - (unsigned)b->min] : L"";
@@ -428,17 +443,31 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
                            it->text + 10, it->len - 10, s.font, s.fg, b->width > 0 ? SLIT__TEXT_ELLIPSIS : 0);
             drawn = 1;
         }
-        if (!drawn)
+        if (!drawn) {
             port->text(port->ctx, (slit__rect){ tr.l + p->m.pad, tr.t, tr.r - p->m.pad, tr.b }, it->text + f->start, f->len,
                        s.font, s.fg, tflags);
+            if (is_toggle_radio) {
+                int tw = port->measure(port->ctx, it->text + f->start, f->len, s.font, 0);
+                int avail = (tr.r - p->m.pad) - (tr.l + p->m.pad);
+                if (avail < 0) avail = 0;
+                if (tw > avail) tw = avail;
+                if (af == SLIT__TEXT_CENTER) ul_l = tr.l + p->m.pad + (avail - tw) / 2;
+                else if (af == SLIT__TEXT_RIGHT) ul_l = (tr.r - p->m.pad) - tw;
+                else ul_l = tr.l + p->m.pad;
+                ul_r = ul_l + tw;
+            }
+        }
         if (is_press) ring(port, br, p->ring, k->c[SLIT__C_ACCENT]);
         else if (st & SLIT__ST_FOCUS) ring(port, br, p->ring, k->c[SLIT__C_RING]);
         else if (is_hover) {
-            ring(port, br, 1, k->c[SLIT__C_LINE]);
+            if (!is_menu_row) ring(port, br, 1, k->c[SLIT__C_LINE]);
             int uh = p->ring > 2 ? p->ring : 2;
             if (uh > br.b - br.t) uh = br.b - br.t;
             port->fill(port->ctx, (slit__rect){ br.l, br.b - uh, br.r, br.b },
                        k->c[(b->flags & SLIT__BF_DEFAULT) ? SLIT__C_RING : SLIT__C_ACCENT]);
+        } else if (is_menu_row) {
+            if (!(b->flags & SLIT__BF_DEFAULT) && f->line + 1 < p->lines && br.b > br.t + 1)
+                port->fill(port->ctx, (slit__rect){ br.l, br.b - 1, br.r, br.b }, k->c[SLIT__C_BG3]);
         } else if (is_tab) {
             int th = b->value ? (p->ring > 2 ? p->ring : 3) : 1;
             if (th > br.b - br.t) th = br.b - br.t;
@@ -450,6 +479,9 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
                 port->fill(port->ctx, (slit__rect){ br.l + 1, br.b - 2, br.r - 1, br.b - 1 }, k->c[SLIT__C_LINE]);
         } else if (b->behaviour == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_HEADING && r.b > r.t + 2) {
             port->fill(port->ctx, (slit__rect){ r.l, r.b - 1, r.r, r.b }, k->c[SLIT__C_BG3]);
+        } else if (is_toggle_radio && !(b->flags & SLIT__BF_DISABLED) && ul_r > ul_l && br.b > br.t + 2) {
+            int uy = br.b - br.t >= 4 ? br.b - 2 : br.b - 1;
+            port->fill(port->ctx, (slit__rect){ ul_l, uy, ul_r, uy + 1 }, k->c[SLIT__C_ACCENT]);
         }
         if (hints && f->start == 0 && it->key && focusable) {
             int kh = (br.b - br.t) - 2;

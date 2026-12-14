@@ -6,6 +6,26 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-14
+
+### Added
+
+- Focus-preserving drag-to-move on non-interactive space of `SLIT_GUI_POPUP` windows.
+- Clickable `×` close button, `SLIT_GUI_TIGHT` candidate strip, and `slit_gui_box_rect`-based
+  below-button anchoring in `examples/popup.c` so `pop`, `overlay`, and `menu` never cover toggle
+  buttons.
+
+### Changed
+
+- Default `TOGGLE` (`■`/`□`) and `RADIO` (`●`/`○`) indicators now use equal-width filled/hollow
+  geometric shapes with accent/line indicator coloring and a subtle 1 px link-style accent underline
+  on enabled items so clickability stays clear without heavy box chrome.
+
+### Fixed
+
+- Single 1 px `BG3` hairline dividers between framed `SLIT_GUI_POPUP` menu rows (eliminating 2 px
+  doubled borders between stacked boxes), plus 1 px vertical inset at compact `line_h` 21–23 px.
+
 ## [0.0.6] - 2026-12-14
 
 ### Added
@@ -18,6 +38,12 @@ This project follows Keep a Changelog.
 - `slit_gui_box_rect(w, id, index, &out_rect)` public helper (backed by `slit__panel_find_box_rect`)
   returning the viewport-clipped client-pixel `RECT` of a visible control for Win32 tooltips and
   anchors.
+
+### Changed
+
+- Default `TOGGLE` (`■`/`□`) and `RADIO` (`●`/`○`) indicators now use equal-width filled/hollow
+  geometric shapes with accent/line indicator coloring and a subtle 1 px link-style accent underline
+  on enabled items so clickability stays clear without heavy box chrome.
 
 ### Fixed
 
@@ -141,6 +167,12 @@ This project follows Keep a Changelog.
 ### Deprecated
 
 ### Removed
+
+### Changed
+
+- Default `TOGGLE` (`■`/`□`) and `RADIO` (`●`/`○`) indicators now use equal-width filled/hollow
+  geometric shapes with accent/line indicator coloring and a subtle 1 px link-style accent underline
+  on enabled items so clickability stays clear without heavy box chrome.
 
 ### Fixed
 

@@ -44,9 +44,10 @@ slit_gui_button(w, 30, L"Close", SLIT_GUI_CANCEL);
 
 ## Check boxes (`SLIT_GUI_B_TOGGLE`)
 
-A toggle displays a state indicator before its label (`[ ]` / `[x]` in ASCII mode, or empty/checked
-box glyphs with `SLIT_GUI_UNICODE_GLYPHS`). Activating it flips `value` between `0` and `1` and
-delivers `e->value` to `on_event`.
+A toggle displays a fixed-width geometric indicator before its label (`□` / `■` by default, or
+`☐` / `☑` with `SLIT_GUI_UNICODE_GLYPHS`) and a subtle 1 px accent underline beneath enabled spans
+to signal clickability. Activating it flips `value` between `0` and `1` and delivers `e->value` to
+`on_event`.
 
 ```c
 slit_gui_check(w, 10, L"Start automatically", app->autostart);
@@ -56,9 +57,9 @@ slit_gui_check(w, 10, L"Start automatically", app->autostart);
 
 `SLIT_GUI_B_PICK` covers three mutually exclusive selection patterns via `form`:
 
-- **Radio (`SLIT_GUI_RADIO`)**: renders `(*)` / `( )` before each option sharing the same `group`.
-  `Left`/`Right` arrow keys move between choices in the row, and activating one sets its `value`
-  to `1`.
+- **Radio (`SLIT_GUI_RADIO`)**: renders equal-width circle glyphs (`●` / `○`) with a subtle
+  link-style accent underline on enabled options sharing the same `group`. `Left`/`Right` arrow keys
+  move between choices in the row, and activating one sets its `value` to `1`.
 - **Choice (`SLIT_GUI_CHOICE`)**: renders an outlined inline dropdown selector displaying the
   active string and a downward caret (`▼`) over an array of strings (`min`..`max`). Clicking it
   or pressing `Space`, `Enter`, `F4`, or `Alt+Down` opens a focusable drop-down list popup aligned
@@ -119,10 +120,10 @@ with zero dynamic allocation:
   frame, and a 2 px bottom accent bar. Pressing the left mouse button captures the pointer, fills
   with the selection colour and accent ring, and shifts the label downward by 1 px; releasing
   outside cancels safely, while `RANGE` bars smoothly drag across cells.
-- **Unicode vs ASCII glyphs**: by default, checkbox/radio/choice indicators use 7-bit ASCII
-  (`[x]`, `(*)`, `< >`) while `RANGE` bars always render equal-width square blocks (`■` / `□`). Setting
-  `SLIT_GUI_UNICODE_GLYPHS` in `slit_gui_desc.flags` switches toggles, radios, and pickers to
-  geometric glyphs (`☑`, `◉`, `◀`, `▶`).
+- **Geometric vs alternate Unicode glyphs**: by default, check boxes (`■` / `□`), radio buttons
+  (`●` / `○`), and `RANGE` bars (`■` / `□`) all use equal-width filled and hollow geometric shapes
+  while `CHOICE` labels stay plain (`< >`). Setting `SLIT_GUI_UNICODE_GLYPHS` in `slit_gui_desc.flags`
+  switches toggles, radios, and pickers to alternate symbols (`☑`/`☐`, `◉`, `◀`, `▶`).
 - **On-demand `Alt` access keys**: hold `Alt` (outside an active bottom edit box) to reveal
   high-contrast single-character badges (`SLIT_GUI_KEY` font) on every visible focusable control
   and underline any explicit `&` mnemonic. Prefix `&` in interactive labels (for example `L"&Apply"`)

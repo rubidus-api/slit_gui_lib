@@ -19,11 +19,11 @@ static slit__box mk(int beh, const wchar_t *t) {
 
 static void labels(void) {
     slit__box b = mk(SLIT__B_TOGGLE, L"Mute");
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[ ] Mute"), "off: %s", u8(o));
-    b.value = 1; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[x] Mute"), "on: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A1 Mute"), "off: %s", u8(o));
+    b.value = 1; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A0 Mute"), "on: %s", u8(o));
     slit__box_label(&b, 1, o, 64); CHECK(eq(o, L"\x2611 Mute"), "unicode on: %s", u8(o));
     b = mk(SLIT__B_PICK, L"A"); b.form = SLIT__PICK_RADIO; b.value = 1;
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"(*) A"), "radio: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25CF A"), "radio: %s", u8(o));
     static const wchar_t *const ch[] = { L"2-set", L"3-set" };
     b = mk(SLIT__B_PICK, L"Layout"); b.form = SLIT__PICK_CHOICE; b.choices = ch; b.min = 0; b.max = 1; b.value = 1;
     int n = slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"< 3-set >") && n == 9, "choice: %s", u8(o));
@@ -37,17 +37,17 @@ static void labels(void) {
     b = mk(SLIT__B_EDIT, L"ignored"); b.buf = buf; b.cap = 16;
     n = slit__box_label(&b, 0, o, 64); CHECK(n == 3 && eq(o, L"one"), "edit shows the first line: %s", u8(o));
     b = mk(SLIT__B_TOGGLE, L"Mute");
-    CHECK(slit__box_label(&b, 0, o, 8) == -1 && slit__box_label(&b, 0, o, 9) == 8, "cap: 8 units need 9");
+    CHECK(slit__box_label(&b, 0, o, 6) == -1 && slit__box_label(&b, 0, o, 7) == 6, "cap: 6 units need 7");
     b = mk(SLIT__B_TOGGLE, 0);
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[ ]"), "empty toggle off: %s", u8(o));
-    b.value = 1; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[x]"), "empty toggle on: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A1"), "empty toggle off: %s", u8(o));
+    b.value = 1; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A0"), "empty toggle on: %s", u8(o));
     slit__box_label(&b, 1, o, 64); CHECK(eq(o, L"\x2611"), "empty unicode toggle on: %s", u8(o));
     b = mk(SLIT__B_TOGGLE, L""); b.value = 0;
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"[ ]"), "zero-len toggle off: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A1"), "zero-len toggle off: %s", u8(o));
     b = mk(SLIT__B_PICK, 0); b.form = SLIT__PICK_RADIO;
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"( )"), "empty radio off: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25CB"), "empty radio off: %s", u8(o));
     b.value = 1; b.text = L"";
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"(*)"), "empty radio on: %s", u8(o));
+    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25CF"), "empty radio on: %s", u8(o));
 }
 
 static void paints(void) {

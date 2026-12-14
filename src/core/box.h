@@ -35,12 +35,12 @@ typedef struct {
     int width;                              /* px; 0: content */
 } slit__box;
 
-/* The glyph table (D10): ASCII by default, Unicode where the system draws it (U1). */
+/* The glyph table (D10): equal-width geometric shapes by default, alternate Unicode set with UNICODE_GLYPHS. */
 enum { SLIT__G_ON, SLIT__G_OFF, SLIT__G_RADIO_ON, SLIT__G_RADIO_OFF, SLIT__G_PREV, SLIT__G_NEXT,
        SLIT__G_FULL, SLIT__G_EMPTY, SLIT__G_UP, SLIT__G_DOWN, SLIT__G_COUNT };
 const wchar_t *slit__glyph(int unicode, int g);
 
-/* The text a box shows: "[x] Mute", "< 2-set >", "[######----] 60". Returns its length, or -1
+/* The text a box shows: "\x25A0 Mute", "< 2-set >", "\x25A0...\x25A1 60". Returns its length, or -1
  * if out (cap units, a 0 added) is too small. */
 int slit__box_label(const slit__box *b, int unicode, wchar_t *out, int cap);
 /* Overflow-safe 0..10 gauge cells for a RANGE value within lo..hi (no 64-bit divide). */

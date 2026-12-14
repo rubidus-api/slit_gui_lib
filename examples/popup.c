@@ -12,7 +12,7 @@ static void describe_main(slit_gui_win *w, void *u) {
     slit_gui_button(w, 2, L"Toggle &overlay", 0);
     slit_gui_button(w, 3, L"&Menu...", 0);
     slit_gui_break(w);
-    slit_gui_text(w, L"Popups/overlays stay passive; Menu... (FOCUSABLE) takes keyboard focus.", SLIT_GUI_MUTED);
+    slit_gui_text(w, L"Drag popups or click \x00D7 to close; Menu... (FOCUSABLE) takes focus.", SLIT_GUI_MUTED);
 }
 
 static void describe_pop(slit_gui_win *w, void *u) {
@@ -20,6 +20,7 @@ static void describe_pop(slit_gui_win *w, void *u) {
     slit_gui_text(w, L"1 \x97D3", SLIT_GUI_NORMAL);
     slit_gui_text(w, L"2 \x6F22", SLIT_GUI_NORMAL);
     slit_gui_text(w, L"3 \x5BD2", SLIT_GUI_NORMAL);
+    slit_gui_button(w, 1, L"\x00D7", 0);
 }
 
 static void describe_ov(slit_gui_win *w, void *u) {
@@ -48,10 +49,31 @@ static bool on_menu_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return false;
 }
 
+static bool on_pop_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    slit_gui_win *owner = u;
+    if (e->id == 1) {
+        slit_gui_hide(w);
+        slit_gui_set_status(owner, L"Popup closed");
+    }
+    return false;
+}
+
+static RECT anchor_of(slit_gui_win *w, int id) {
+    RECT br;
+    HWND hw = slit_gui_hwnd(w);
+    if (slit_gui_box_rect(w, id, 0, &br)) {
+        POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
+        ClientToScreen(hw, &p1);
+        ClientToScreen(hw, &p2);
+        return (RECT){ p1.x, p1.y, p2.x, p2.y };
+    }
+    RECT r; GetWindowRect(hw, &r);
+    return (RECT){ r.left + 12, r.top + 72, r.left + 160, r.bottom };
+}
+
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     (void)u;
     ex_event(w, e);
-    RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
     if (e->id == 1) {
         if (!pop) {
             slit_gui_win *bad = NULL;
@@ -59,7 +81,9 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
             if (slit_gui_create(&db, &bad) != SLIT_GUI_E_ARG) { ex_say(L"ABORT: unowned flag check"); ExitProcess(4); }
             slit_gui_desc dc = { .kind = SLIT_GUI_PANEL, .describe = describe_pop, .flags = SLIT_GUI_COMPACT | SLIT_GUI_TOUCH };
             if (slit_gui_create(&dc, &bad) != SLIT_GUI_E_ARG) { ex_say(L"ABORT: compact+touch flag check"); ExitProcess(4); }
-            slit_gui_desc dp = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w), .describe = describe_pop };
+            slit_gui_desc dp = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w), .describe = describe_pop,
+                                 .on_event = on_pop_event, .user = w,
+                                 .flags = SLIT_GUI_COMPACT | SLIT_GUI_TIGHT };
             if (slit_gui_create(&dp, &pop) != SLIT_GUI_OK) { ex_say(L"ABORT: popup create"); ExitProcess(4); }
         }
         if (slit_gui_visible(pop)) {
@@ -68,8 +92,7 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
             slit_gui_close(pop);
             pop = NULL;
         } else {
-            RECT a = { r.left + 12, r.top + 40, r.left + 120, r.top + 68 };
-            slit_gui_show_at(pop, a);
+            slit_gui_show_at(pop, anchor_of(w, 1));
             if (!slit_gui_visible(pop)) { ex_say(L"ABORT: popup not visible"); ExitProcess(4); }
             if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: popup stole focus"); ExitProcess(4); }
         }
@@ -81,8 +104,7 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
         if (slit_gui_visible(ov)) {
             slit_gui_hide(ov);
         } else {
-            RECT a = { r.left + 140, r.top + 40, r.left + 200, r.top + 68 };
-            slit_gui_show_at(ov, a);
+            slit_gui_show_at(ov, anchor_of(w, 2));
             if (!slit_gui_visible(ov)) { ex_say(L"ABORT: overlay not visible"); ExitProcess(4); }
             if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: overlay stole focus"); ExitProcess(4); }
         }
@@ -96,8 +118,7 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
         if (slit_gui_visible(menu)) {
             slit_gui_hide(menu);
         } else {
-            RECT a = { r.left + 210, r.top + 40, r.left + 320, r.top + 68 };
-            slit_gui_show_at(menu, a);
+            slit_gui_show_at(menu, anchor_of(w, 3));
         }
     }
     return false;
@@ -114,6 +135,6 @@ static void script(void) {
 
 void start(void) {
     slit_gui_desc d = { .kind = SLIT_GUI_PANEL, .title = L"SlitGUI popup", .describe = describe_main,
-                        .on_event = on_event, .on_close = ex_closed, .width_dip = 320, .height_dip = 160 };
+                        .on_event = on_event, .on_close = ex_closed, .width_dip = 420, .height_dip = 170 };
     ExitProcess((UINT)ex_run(&d, script));
 }

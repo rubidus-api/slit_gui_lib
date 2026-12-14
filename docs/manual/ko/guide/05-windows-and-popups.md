@@ -307,6 +307,8 @@ SlitGUI는 기준 사각형 바로 옆에 창을 배치하고, 화면 가장자�
 - `slit_gui_invalidate(w)`: 외부 상태(후보 페이지 번호나 칩 글자 등)가 바뀌었을 때 `describe`와
   다시 그리기를 요청합니다.
 - `slit_gui_close(w)`: 창을 파괴하고 `on_close`를 호출합니다.
+- `SLIT_GUI_POPUP`의 비대화형 라벨이나 빈 여백을 마우스로 끌면 소유 창의 포커스를 빼앗지 않은 채
+  팝업 위치를 옮길 수 있습니다.
 
 - `slit_gui_box_rect(w, id, index, &rc)`: 화면에 보이는 컨트롤 `(id, index)`의 클라이언트 픽셀 `RECT`를 얻습니다(스크롤 막대/뷰포트 기준 클리핑, `id == 0`인 `SLIT_GUI_B_NONE` 제외). 네이티브 Win32 `TOOLTIPS_CLASSW` 영역을 계산할 때 흐름 배치를 재구현하지 않고 바로 쓸 수 있습니다.
 
@@ -365,22 +367,34 @@ static void describe_main(slit_gui_win *w, void *u) {
     slit_gui_button(w, 3, L"닫기", SLIT_GUI_CANCEL);
 }
 
+static RECT button_anchor(slit_gui_win *w, int id) {
+    RECT br;
+    HWND hw = slit_gui_hwnd(w);
+    if (slit_gui_box_rect(w, id, 0, &br)) {
+        POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
+        ClientToScreen(hw, &p1);
+        ClientToScreen(hw, &p2);
+        return (RECT){ p1.x, p1.y, p2.x, p2.y };
+    }
+    RECT r;
+    GetWindowRect(hw, &r);
+    return (RECT){ r.left + 12, r.top + 72, r.left + 180, r.bottom };
+}
+
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     popup_app *a = u;
-    RECT r;
-    GetWindowRect(slit_gui_hwnd(w), &r);
     if (e->id == 1) {
         if (!a->pop) {
             if (slit_gui_create_popup(slit_gui_hwnd(w), describe_pop, NULL, NULL, &a->pop) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->pop)) slit_gui_hide(a->pop);
-        else slit_gui_show_at(a->pop, (RECT){ r.left + 12, r.top + 48, r.left + 180, r.top + 72 });
+        else slit_gui_show_at(a->pop, button_anchor(w, 1));
     } else if (e->id == 2) {
         if (!a->ov) {
             if (slit_gui_create_overlay(slit_gui_hwnd(w), describe_ov, NULL, &a->ov) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->ov)) slit_gui_hide(a->ov);
-        else slit_gui_show_at(a->ov, (RECT){ r.left + 200, r.top + 48, r.left + 280, r.top + 72 });
+        else slit_gui_show_at(a->ov, button_anchor(w, 2));
     } else if (e->id == 3) {
         slit_gui_close(w);
     }
@@ -475,8 +489,15 @@ static bool on_main_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
             };
             if (slit_gui_create(&md, &a->menu) != SLIT_GUI_OK) return false;
         }
-        RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
-        slit_gui_show_at(a->menu, (RECT){ r.left + 8, r.top + 36, r.left + 128, r.top + 60 });
+        RECT br;
+        if (slit_gui_box_rect(w, 1, 0, &br)) {
+            POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
+            ClientToScreen(slit_gui_hwnd(w), &p1); ClientToScreen(slit_gui_hwnd(w), &p2);
+            slit_gui_show_at(a->menu, (RECT){ p1.x, p1.y, p2.x, p2.y });
+        } else {
+            RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
+            slit_gui_show_at(a->menu, (RECT){ r.left + 8, r.top + 72, r.left + 128, r.top + 96 });
+        }
     }
     return false;
 }

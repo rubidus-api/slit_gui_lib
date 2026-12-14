@@ -310,6 +310,8 @@ Use these lifecycle functions to toggle popups cleanly without tearing them down
 - `slit_gui_invalidate(w)`: schedule a fresh `describe` call and repaint when external state
   (such as the current candidate page or chip glyph) changed.
 - `slit_gui_close(w)`: destroy the window and trigger `on_close`.
+- Dragging any non-interactive label or empty margin of a `SLIT_GUI_POPUP` repositions it
+  without stealing focus from the owner window.
 
 - `slit_gui_box_rect(w, id, index, &rc)`: query a visible control's client-pixel `RECT` (clipped to the viewport and excluding `SLIT_GUI_B_NONE` with `id == 0`), e.g. to update Win32 `TOOLTIPS_CLASSW` tool rectangles without reimplementing flow math.
 
@@ -370,22 +372,34 @@ static void describe_main(slit_gui_win *w, void *u) {
     slit_gui_button(w, 3, L"Close", SLIT_GUI_CANCEL);
 }
 
+static RECT button_anchor(slit_gui_win *w, int id) {
+    RECT br;
+    HWND hw = slit_gui_hwnd(w);
+    if (slit_gui_box_rect(w, id, 0, &br)) {
+        POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
+        ClientToScreen(hw, &p1);
+        ClientToScreen(hw, &p2);
+        return (RECT){ p1.x, p1.y, p2.x, p2.y };
+    }
+    RECT r;
+    GetWindowRect(hw, &r);
+    return (RECT){ r.left + 12, r.top + 72, r.left + 180, r.bottom };
+}
+
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     popup_app *a = u;
-    RECT r;
-    GetWindowRect(slit_gui_hwnd(w), &r);
     if (e->id == 1) {
         if (!a->pop) {
             if (slit_gui_create_popup(slit_gui_hwnd(w), describe_pop, NULL, NULL, &a->pop) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->pop)) slit_gui_hide(a->pop);
-        else slit_gui_show_at(a->pop, (RECT){ r.left + 12, r.top + 48, r.left + 180, r.top + 72 });
+        else slit_gui_show_at(a->pop, button_anchor(w, 1));
     } else if (e->id == 2) {
         if (!a->ov) {
             if (slit_gui_create_overlay(slit_gui_hwnd(w), describe_ov, NULL, &a->ov) != SLIT_GUI_OK) return false;
         }
         if (slit_gui_visible(a->ov)) slit_gui_hide(a->ov);
-        else slit_gui_show_at(a->ov, (RECT){ r.left + 200, r.top + 48, r.left + 280, r.top + 72 });
+        else slit_gui_show_at(a->ov, button_anchor(w, 2));
     } else if (e->id == 3) {
         slit_gui_close(w);
     }
@@ -480,8 +494,15 @@ static bool on_main_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
             };
             if (slit_gui_create(&md, &a->menu) != SLIT_GUI_OK) return false;
         }
-        RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
-        slit_gui_show_at(a->menu, (RECT){ r.left + 8, r.top + 36, r.left + 128, r.top + 60 });
+        RECT br;
+        if (slit_gui_box_rect(w, 1, 0, &br)) {
+            POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
+            ClientToScreen(slit_gui_hwnd(w), &p1); ClientToScreen(slit_gui_hwnd(w), &p2);
+            slit_gui_show_at(a->menu, (RECT){ p1.x, p1.y, p2.x, p2.y });
+        } else {
+            RECT r; GetWindowRect(slit_gui_hwnd(w), &r);
+            slit_gui_show_at(a->menu, (RECT){ r.left + 8, r.top + 72, r.left + 128, r.top + 96 });
+        }
     }
     return false;
 }
