@@ -31,13 +31,23 @@ static void describe_drop(slit_gui_win *w, void *u) {
     }
 }
 
+static void hide_drop(void) {
+    if (drop && slit_gui_visible(drop)) slit_gui_hide(drop);
+    open_menu = 0;
+}
+
+static void on_drop_close(slit_gui_win *w, void *u) {
+    (void)u;
+    if (drop == w) drop = NULL;
+}
+
 static bool on_drop_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
-    (void)w;
     slit_gui_win *owner = u;
     if (e->id == 100) {
         word_wrap = e->value != 0;
         slit_gui_invalidate(owner);
         slit_gui_set_status(owner, word_wrap ? L"자동 줄바꿈: 켜짐" : L"자동 줄바꿈: 꺼짐");
+        if (GetFocus() == slit_gui_hwnd(w) && ex_h) SetFocus(ex_h);
         return true;
     }
     return false;
@@ -45,30 +55,48 @@ static bool on_drop_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 
 static void show_drop(slit_gui_win *w, int menu_id) {
     if (open_menu == menu_id && slit_gui_visible(drop)) {
-        slit_gui_hide(drop); open_menu = 0; return;
+        hide_drop(); return;
     }
     open_menu = menu_id;
     if (!drop) {
-        slit_gui_desc d = { .kind = SLIT_GUI_POPUP, .owner = slit_gui_hwnd(w), .describe = describe_drop,
-                            .on_event = on_drop_event, .user = w,
-                            .flags = SLIT_GUI_UNICODE_GLYPHS, .width_dip = 170 };
-        if (slit_gui_create(&d, &drop) != SLIT_GUI_OK) { ex_say(L"ABORT: menu popup create"); ExitProcess(4); }
+        slit_gui_desc d = { .kind = SLIT_GUI_CHILD, .owner = slit_gui_hwnd(w), .describe = describe_drop,
+                            .on_event = on_drop_event, .on_close = on_drop_close, .user = w,
+                            .flags = SLIT_GUI_UNICODE_GLYPHS | SLIT_GUI_HIDDEN, .width_dip = 170 };
+        if (slit_gui_create(&d, &drop) != SLIT_GUI_OK) { ex_say(L"ABORT: menu child create"); ExitProcess(4); }
     }
     RECT br, a;
-    HWND hw = slit_gui_hwnd(w);
     if (slit_gui_box_rect(w, menu_id, 0, &br)) {
-        POINT p1 = { br.left, br.top }, p2 = { br.right, br.bottom + 2 };
-        ClientToScreen(hw, &p1); ClientToScreen(hw, &p2);
-        a = (RECT){ p1.x, p1.y, p2.x, p2.y };
+        a = (RECT){ br.left, br.top, br.right, br.bottom + 2 };
     } else {
-        RECT r; GetWindowRect(hw, &r);
         int dx = 12 + (menu_id - 1) * 48;
-        a = (RECT){ r.left + dx, r.top + 56, r.left + dx + 48, r.top + 80 };
+        a = (RECT){ dx, 4, dx + 48, 28 };
     }
     slit_gui_show_at(drop, a);
     if (!slit_gui_visible(drop) || GetForegroundWindow() != ex_h) {
-        ex_say(L"ABORT: menu popup focus/show"); ExitProcess(4);
+        ex_say(L"ABORT: menu child focus/show"); ExitProcess(4);
     }
+}
+
+static bool on_msg(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *out) {
+    (void)h; (void)out;
+    if (m == WM_DESTROY || m == WM_NCDESTROY || !drop || !slit_gui_visible(drop) || !ex_w) return false;
+    switch (m) {
+    case WM_LBUTTONDOWN: {
+        RECT br;
+        POINT pt = { (short)LOWORD(lp), (short)HIWORD(lp) };
+        if (open_menu >= 1 && open_menu <= 5 && slit_gui_box_rect(ex_w, open_menu, 0, &br) && PtInRect(&br, pt))
+            return false;
+        hide_drop();
+        return false;
+    }
+    case WM_RBUTTONDOWN: case WM_NCLBUTTONDOWN: case WM_SIZE:
+        hide_drop();
+        return false;
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE) { hide_drop(); return true; }
+        break;
+    }
+    return false;
 }
 
 static void describe(slit_gui_win *w, void *u) {
@@ -139,5 +167,6 @@ void start(void) {
     slit_gui_desc d = { .kind = SLIT_GUI_PANEL, .title = L"RubraKey 관리", .describe = describe,
                         .on_event = on_event, .on_close = ex_closed, .flags = SLIT_GUI_COMPACT,
                         .width_dip = 460, .height_dip = 360, .edit_lines = 1, .multi_lines = 7 };
+    ex_on_msg = on_msg;
     ExitProcess((UINT)ex_run(&d, script));
 }

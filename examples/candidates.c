@@ -33,12 +33,30 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return true;
 }
 
+static bool on_msg(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *out) {
+    (void)h; (void)lp; (void)out;
+    if (m != WM_KEYDOWN || GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return false;
+    slit_gui_event e = { .kind = SLIT_GUI_B_PRESS };
+    if (wp == VK_PRIOR && page > 0) e.id = PREV;
+    else if (wp == VK_NEXT && (page + 1) * PER_PAGE < count()) e.id = NEXT;
+    else {
+        int k = (wp >= '1' && wp <= '9') ? (int)(wp - '1')
+              : (wp >= VK_NUMPAD1 && wp <= VK_NUMPAD9) ? (int)(wp - VK_NUMPAD1) : -1;
+        if (k < 0) return false;
+        int idx = page * PER_PAGE + k;
+        if (idx >= count()) return false;
+        e.id = FIRST + idx;
+    }
+    if (ex_w && on_event(ex_w, &e, NULL)) slit_gui_invalidate(ex_w);
+    return true;
+}
+
 static void script(void) {
-    ex_step(L"Tab twice, Space: the third candidate"); ex_taps(VK_TAB, 2); ex_tap(VK_SPACE);
-    ex_step(L"Tab to the next-page arrow (the disabled one is skipped), Space"); ex_taps(VK_TAB, 7); ex_tap(VK_SPACE);
+    ex_step(L"Right twice, Enter: the third candidate"); ex_taps(VK_RIGHT, 2); ex_tap(VK_RETURN);
+    ex_step(L"PgDn: page 2"); ex_tap(VK_NEXT);
     ex_shot(6000);
-    ex_step(L"Shift+Tab twice: the last candidate of page 2, Space"); ex_chord(VK_SHIFT, VK_TAB); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_SPACE);
-    ex_step(L"Tab to the previous-page arrow, Space"); ex_tap(VK_TAB); ex_tap(VK_SPACE);
+    ex_step(L"Key '2': second candidate on page 2"); ex_tap('2');
+    ex_step(L"PgUp, Left, Space: second candidate on page 1"); ex_tap(VK_PRIOR); ex_tap(VK_LEFT); ex_tap(VK_SPACE);
     ex_step(L"Esc: no cancel box, the window closes"); ex_tap(VK_ESCAPE);
 }
 
@@ -46,5 +64,6 @@ void start(void) {
     slit_gui_desc d = { .kind = SLIT_GUI_PANEL, .title = L"SlitGUI candidates", .describe = describe, .on_event = on_event,
                         .on_close = ex_closed, .flags = SLIT_GUI_UNICODE_GLYPHS | SLIT_GUI_COMPACT, .font_dip = 16,
                         .width_dip = 260, .height_dip = 150, .edit_lines = 1 };
+    ex_on_msg = on_msg;
     ExitProcess((UINT)ex_run(&d, script));
 }

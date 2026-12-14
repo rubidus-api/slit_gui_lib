@@ -30,7 +30,7 @@ typedef enum {
 | `SLIT_GUI_OK` | Call succeeded |
 | `SLIT_GUI_E_ARG` | Invalid argument, missing callback, conflicting flags, or unowned popup without `SLIT_GUI_UNOWNED` |
 | `SLIT_GUI_E_THREAD` | Called from a thread other than the window's creator thread |
-| `SLIT_GUI_E_STATE` | Operation invalid in the window's current state (for example `slit_gui_put` outside `describe`, or `slit_gui_show_at` on `CHILD`) |
+| `SLIT_GUI_E_STATE` | Operation invalid in the window's current state (for example `slit_gui_put` outside `describe`, or `slit_gui_detach` on an owned window) |
 | `SLIT_GUI_E_FULL` | Static arena capacity (`max_boxes` or `text_units`) exceeded during `describe` |
 | `SLIT_GUI_E_SYSTEM` | Underlying Win32 window/GDI allocation or creation failure |
 
@@ -154,7 +154,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_create_popup(HWND owner, describe, on_event, user, slit_gui_win **out)` | Inline syntactic sugar creating a hidden non-activating `SLIT_GUI_POPUP` owned by `owner` |
 | `slit_gui_status slit_gui_create_overlay(HWND owner, describe, user, slit_gui_win **out)` | Inline syntactic sugar creating a hidden click-through `SLIT_GUI_OVERLAY` owned by `owner` |
 | `int slit_gui_run(void)` | Inline standard Win32 `GetMessageW` / `TranslateMessage` / `DispatchMessageW` loop helper returning `(int)msg.wParam` |
-| `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | Position and show `POPUP` or `OVERLAY` at screen-pixel `anchor` |
+| `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | Position and show `POPUP`/`OVERLAY` at screen-pixel `anchor`, or an in-window `CHILD` at parent client-pixel `anchor` |
 | `slit_gui_status slit_gui_show(slit_gui_win *w)` | Show hidden window |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | Hide window without destroying |
 | `bool slit_gui_visible(const slit_gui_win *w)` | Return whether `w` is currently visible |

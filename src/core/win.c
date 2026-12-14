@@ -646,6 +646,21 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
     case WM_NCHITTEST:
         if (w->d.kind == SLIT_GUI_OVERLAY) { res = HTTRANSPARENT; handled = true; }
         break;
+    case WM_SETCURSOR:
+        if (LOWORD(lp) == HTCLIENT && w->panel.editing >= 0) {
+            POINT pt;
+            if (GetCursorPos(&pt) && ScreenToClient(h, &pt)) {
+                int cm = slit__panel_edit_cursor(&w->panel, pt.x, pt.y);
+                if (cm > 0) {
+                    static const LPCWSTR ids[4] = {
+                        (LPCWSTR)IDC_SIZEALL, (LPCWSTR)IDC_SIZEWE, (LPCWSTR)IDC_SIZENS, (LPCWSTR)IDC_SIZENWSE
+                    };
+                    SetCursor(LoadCursorW(NULL, ids[cm - 1]));
+                    res = TRUE; handled = true;
+                }
+            }
+        }
+        break;
     case WM_SETFOCUS:
         if (w->edit && !w->committing) { SetFocus(w->edit); handled = true; }
         else handled = w->owned_hwnd != 0;
@@ -685,10 +700,14 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         }
         int c = slit__panel_key(&w->panel, &w->port, (unsigned)wp, mods(), &e);
         if (c) { if (m == WM_SYSKEYDOWN) w->alt_used = 1; after(w, 1, &e); handled = true; break; }
-        if (w->owned_hwnd && w->d.kind != SLIT_GUI_CHILD && wp == VK_ESCAPE) {
-            if (is_focusable_popup(w)) slit_gui_hide(w);
-            else PostMessageW(h, WM_CLOSE, 0, 0);
-            handled = true;
+        if (w->owned_hwnd && wp == VK_ESCAPE) {
+            if (is_focusable_popup(w) || (w->d.kind == SLIT_GUI_CHILD && (w->d.flags & SLIT_GUI_FOCUSABLE))) {
+                slit_gui_hide(w);
+                handled = true;
+            } else if (w->d.kind != SLIT_GUI_CHILD) {
+                PostMessageW(h, WM_CLOSE, 0, 0);
+                handled = true;
+            }
         }
         break;
     }
@@ -713,8 +732,8 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
     case WM_LBUTTONDOWN: {
         if (is_interactive_host(w) && !w->edit && GetFocus() != h) SetFocus(h);
         int c = slit__panel_down(&w->panel, &w->port, (short)LOWORD(lp), (short)HIWORD(lp), &e);
-        if (w->panel.drag || w->panel.pressed >= 0 || w->panel.press_sb != SLIT__HIT_NONE ||
-            w->panel.press_hsb != SLIT__HIT_NONE) {
+        if (w->panel.drag || w->panel.edit_btn_press || w->panel.pressed >= 0 ||
+            w->panel.press_sb != SLIT__HIT_NONE || w->panel.press_hsb != SLIT__HIT_NONE) {
             SetCapture(h);
         } else if (!c && w->d.kind == SLIT_GUI_POPUP && w->panel.editing < 0) {
             w->win_drag = 1;
@@ -877,20 +896,29 @@ static void no_ime(HWND h) {
 slit_gui_status slit_gui_show_at(slit__win *w, RECT anchor) {
     slit_gui_status st = check_win(w);
     if (st != SLIT_GUI_OK) return st;
-    if (w->describing || w->d.kind == SLIT_GUI_CHILD) return SLIT_GUI_E_STATE;
+    if (w->describing) return SLIT_GUI_E_STATE;
+    int is_child = (w->d.kind == SLIT_GUI_CHILD);
+    if (is_child && (!w->d.owner || !IsWindow(w->d.owner))) return SLIT_GUI_E_ARG;
     slit__life_retain(&w->life);
-    HWND z = w->d.kind == SLIT_GUI_PANEL ? NULL : HWND_TOPMOST;
-    UINT zf = w->d.kind == SLIT_GUI_PANEL ? SWP_NOZORDER : 0;
+    HWND z = is_child ? HWND_TOP : (w->d.kind == SLIT_GUI_PANEL ? NULL : HWND_TOPMOST);
+    UINT zf = is_child ? 0 : (w->d.kind == SLIT_GUI_PANEL ? SWP_NOZORDER : 0);
     RECT work = { 0, 0, 0, 0 };
-    HMONITOR mon = MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi = { .cbSize = sizeof mi };
-    if (mon && GetMonitorInfoW(mon, &mi)) work = mi.rcWork;
-    else SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-    int dpi = dpi_of_monitor(mon);
-    if (dpi <= 0) {
-        if (!IsWindowVisible(w->hwnd))
-            SetWindowPos(w->hwnd, z, anchor.left, anchor.bottom, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | zf);
-        dpi = slit__life_alive(&w->life) ? dpi_of(w->hwnd) : 0;
+    int dpi = 0;
+    if (is_child) {
+        GetClientRect(w->d.owner, &work);
+        w->panel.framed = 1;
+        dpi = dpi_of(w->d.owner);
+    } else {
+        HMONITOR mon = MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO mi = { .cbSize = sizeof mi };
+        if (mon && GetMonitorInfoW(mon, &mi)) work = mi.rcWork;
+        else SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        dpi = dpi_of_monitor(mon);
+        if (dpi <= 0) {
+            if (!IsWindowVisible(w->hwnd))
+                SetWindowPos(w->hwnd, z, anchor.left, anchor.bottom, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | zf);
+            dpi = slit__life_alive(&w->life) ? dpi_of(w->hwnd) : 0;
+        }
     }
     if (!slit__life_alive(&w->life)) { win_release(w); return SLIT_GUI_E_STATE; }
     if (dpi > 0 && dpi != w->dpi) { w->dpi = dpi; make_fonts(w); }
@@ -915,15 +943,16 @@ slit_gui_status slit_gui_show_at(slit__win *w, RECT anchor) {
     }
     slit__rect pos = slit__place_popup((slit__rect){ anchor.left, anchor.top, anchor.right, anchor.bottom },
                                        ow, oh, (slit__rect){ work.left, work.top, work.right, work.bottom });
-    UINT swp = zf | SWP_SHOWWINDOW | (is_interactive_host(w) ? 0u : SWP_NOACTIVATE);
+    int activate = is_child ? ((w->d.flags & SLIT_GUI_FOCUSABLE) != 0) : is_interactive_host(w);
+    UINT swp = zf | SWP_SHOWWINDOW | (activate ? 0u : SWP_NOACTIVATE);
     SetWindowPos(w->hwnd, z, pos.l, pos.t, pos.r - pos.l, pos.b - pos.t, swp);
     if (slit__life_alive(&w->life) && w->hwnd) {
         RECT cr; GetClientRect(w->hwnd, &cr);
         back_buffer(w, cr.right, cr.bottom);
         layout(w);
         InvalidateRect(w->hwnd, NULL, FALSE);
-        if (is_interactive_host(w)) {
-            SetForegroundWindow(w->hwnd);
+        if (activate) {
+            if (!is_child) SetForegroundWindow(w->hwnd);
             SetFocus(w->hwnd);
         }
     }
@@ -956,7 +985,9 @@ slit_gui_status slit_gui_hide(slit__win *w) {
     slit_gui_status st = check_win(w);
     if (st != SLIT_GUI_OK) return st;
     w->win_drag = 0;
-    if (is_focusable_popup(w) && w->d.owner && IsWindow(w->d.owner)) {
+    if (w->d.kind == SLIT_GUI_CHILD && w->d.owner && IsWindow(w->d.owner)) {
+        if (GetFocus() == w->hwnd) SetFocus(w->d.owner);
+    } else if (is_focusable_popup(w) && w->d.owner && IsWindow(w->d.owner)) {
         HWND cur = GetForegroundWindow(), foc = GetFocus();
         if (cur == w->hwnd || foc == w->hwnd) SetForegroundWindow(w->d.owner);
     }

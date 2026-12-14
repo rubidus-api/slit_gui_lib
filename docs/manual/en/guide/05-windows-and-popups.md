@@ -297,9 +297,18 @@ RECT anchor = { r.left + 12, r.top + 36, r.left + 120, r.top + 60 };
 slit_gui_show_at(popup_win, anchor);
 ```
 
-SlitGUI places the popup cleanly adjacent to `anchor` and clamps it inside the nearest monitor work
-area so menus and candidate lists stay on screen near screen edges. Neither `POPUP` nor `OVERLAY`
-steals keyboard focus from the foreground window.
+SlitGUI places `POPUP` and `OVERLAY` windows cleanly adjacent to screen-coordinate `anchor` and
+clamps them inside the nearest monitor work area so menus and candidate lists stay on screen near
+screen edges. `slit_gui_show_at` also accepts `SLIT_GUI_CHILD` windows (`SLIT_GUI_HIDDEN`) with a
+**parent-client-coordinate** `RECT` (such as `slit_gui_box_rect` output): ideal for drop-down menus
+that stay clipped, minimized, and moved strictly inside their owner window and can be dismissed from
+the host `WndProc` on outside clicks, `WM_ACTIVATE(WA_INACTIVE)`, `WM_SIZE`, or `Esc`. Neither
+non-focusable `POPUP`/`OVERLAY` nor non-focusable `CHILD` steals keyboard focus.
+
+Every SlitGUI panel also supports `Left`/`Right` arrow navigation across `B_PRESS` buttons and
+other controls (except value-stepping `RANGE`/`RADIO`/`TAB`/`CHOICE`), and passes `PgUp`/`PgDn`/
+`Home`/`End` through to the host `WndProc` whenever the panel has no vertical scroll range so
+host windows (such as candidate lists) can handle page keys and `1`–`9` hotkeys directly.
 
 ## Show, hide, visibility, and invalidation
 

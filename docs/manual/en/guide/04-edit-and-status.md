@@ -47,6 +47,11 @@ idle and open heights via two fields in `slit_gui_desc`:
 
 Inside a multi-line edit session, `Enter` inserts a newline as expected, while **`Ctrl+Enter`**
 commits the buffer and sends `SLIT_GUI_B_EDIT` to `on_event`. `Esc` cancels without modifying `buf`.
+Multi-line editors also display a top header bar with **`[✓]`** (commit) and **`[×]`** (cancel)
+buttons: drag the docked header bar to resize height vertically, or drag an in-place multi-line
+editor's header bar to move it and its right/bottom edge or corner grip to resize it. Resizing the
+parent window automatically clamps custom position and size back inside the visible client area so
+the editor never disappears off-screen.
 
 ## In-place editing (`SLIT_GUI_EDIT_INLINE` / `SLIT_GUI_INLINE_EDIT`)
 

@@ -178,7 +178,7 @@ static void editing(void) {
     /* a rebuild keeps the open box by identity, and moves it without resetting its text */
     slit__panel_edit_open(&p, &P, 12); rec_port_clear(&rp);
     slit__panel_layout(&p, &P, p.view);
-    CHECK(p.editing == 12 && strstr(rp.log, "edit 40 62 196 ") != 0 && strstr(rp.log, "\"\"") != 0, "moved only: %s", rp.log);
+    CHECK(p.editing == 12 && strstr(rp.log, "edit 2 83 198 138 ") != 0 && strstr(rp.log, "\"\"") != 0, "moved only: %s", rp.log);
     bx[12].id = 99; slit__panel_layout(&p, &P, p.view);
     CHECK(p.editing < 0 && !rp.edit_open, "its box gone: the area closes");
 }
@@ -842,4 +842,103 @@ static void inline_edit_and_clipping(void) {
           q.edit_box.t < q.edit_area.t, "panel inline_edit flag opens edits in place");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); return T_END("test_panel"); }
+static void arrow_nav_and_multiline_chrome(void) {
+    rec_port rpn = { 0 }; slit__port Pn = rec_port_make(&rpn, 8, 16);
+    slit__box bn[10]; slit__item itn[10]; wchar_t lbln[256]; slit__frag frn[16];
+    static wchar_t ebuf[64] = L"a\r\nb", dbuf[64] = L"dock1\r\ndock2";
+    memset(bn, 0, sizeof bn);
+    bn[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"One", .len = 3 };
+    bn[1] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Two", .len = 3 };
+    bn[2] = (slit__box){ .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Flag", .len = 4 };
+    bn[3] = (slit__box){ .kind = SLIT__BREAK };
+    bn[4] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Note", .len = 4 };
+    bn[5] = (slit__box){ .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = ebuf, .cap = 64,
+                         .flags = SLIT__BF_MULTILINE | SLIT__BF_EDIT_INLINE, .width = 160 };
+    bn[6] = (slit__box){ .kind = SLIT__BREAK };
+    bn[7] = (slit__box){ .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Dock", .len = 4 };
+    bn[8] = (slit__box){ .id = 5, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = dbuf, .cap = 64,
+                         .flags = SLIT__BF_MULTILINE };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bn; q.n = 9; q.items = itn; q.labels = lbln; q.label_cap = 256;
+    q.frags = frn; q.frag_cap = 16;
+    q.edit_lines = 1; q.multi_lines = 5; q.look = &slit__look_light; q.unicode = 1;
+    slit__panel_init(&q);
+    slit__panel_metrics(&q, 16, 12, 96, 0);
+    CHECK(slit__panel_layout(&q, &Pn, (slit__rect){ 0, 0, 320, 240 }) == 0, "arrow/chrome layout");
+
+    /* 1. Left/Right move between PRESS/TOGGLE/EDIT, PgUp/PgDn pass through when unscrollable */
+    CHECK(q.focus == 0, "starts on One");
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_RIGHT, 0, &E) == 1 && E.kind == 0 && q.focus == 1, "Right moves to Two");
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_RIGHT, 0, &E) == 1 && E.kind == 0 && q.focus == 2, "Right moves to Toggle");
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_LEFT, 0, &E) == 1 && q.focus == 1, "Left moves back to Two");
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_LEFT, 0, &E) == 1 && q.focus == 0, "Left moves back to One");
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_LEFT, 0, &E) == 1 && q.focus == 8, "Left wraps to Dock edit");
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_PGDN, 0, &E) == 0 && slit__panel_key(&q, &Pn, SLIT__K_PGUP, 0, &E) == 0 &&
+          slit__panel_key(&q, &Pn, SLIT__K_HOME, 0, &E) == 0 && slit__panel_key(&q, &Pn, SLIT__K_END, 0, &E) == 0,
+          "non-scrollable panel leaves PgUp/PgDn/Home/End unconsumed for host WndProc");
+
+    /* 2. Inline multiline chrome: cursor hints, move, resize, clamp, OK/Cancel */
+    CHECK(slit__panel_edit_open(&q, &Pn, 5) == 1 && q.edit_hdr.r > q.edit_hdr.l &&
+          q.edit_ok.r > q.edit_ok.l && q.edit_cancel.r > q.edit_cancel.l && q.edit_grip.r > q.edit_grip.l,
+          "inline multiline shows header, OK, Cancel, and resize grip");
+    CHECK(slit__panel_edit_cursor(&q, q.edit_hdr.l + 6, q.edit_hdr.t + 4) == 1, "header cursor is move");
+    CHECK(slit__panel_edit_cursor(&q, q.edit_ok.l + 4, q.edit_ok.t + 4) == 0 &&
+          slit__panel_edit_cursor(&q, q.edit_cancel.l + 4, q.edit_cancel.t + 4) == 0, "button cursor is arrow");
+    CHECK(slit__panel_edit_cursor(&q, q.edit_grip.l + 4, q.edit_grip.t + 2) == 4, "grip cursor is NWSE");
+    CHECK(slit__panel_edit_cursor(&q, q.edit_box.r - 3, q.edit_hdr.b + 10) == 2, "right edge cursor is WE");
+    CHECK(slit__panel_edit_cursor(&q, q.edit_box.l + 20, q.edit_box.b - 3) == 3, "bottom edge cursor is NS");
+
+    int orig_l = q.edit_box.l, orig_t = q.edit_box.t;
+    int hx = q.edit_hdr.l + 8, hy = q.edit_hdr.t + 8;
+    CHECK(slit__panel_down(&q, &Pn, hx, hy, &E) == 1 && q.drag == 4, "down on header starts move drag");
+    CHECK(slit__panel_move(&q, &Pn, hx + 25, hy + 18, &E) == 1 && q.edit_box.l == orig_l + 25 && q.edit_box.t == orig_t + 18,
+          "move drag shifts inline edit_box: l=%d t=%d", q.edit_box.l, q.edit_box.t);
+    CHECK(slit__panel_up(&q, &Pn, hx + 25, hy + 18, &E) == 1 && q.drag == 0 && q.edit_custom, "up finishes move");
+
+    int gx = q.edit_grip.l + 4, gy = q.edit_grip.t + 4;
+    int ow = q.edit_box.r - q.edit_box.l, oh = q.edit_box.b - q.edit_box.t;
+    CHECK(slit__panel_down(&q, &Pn, gx, gy, &E) == 1 && q.drag == 5 && q.edit_drag_mode == 6, "grip starts NWSE resize");
+    CHECK(slit__panel_move(&q, &Pn, gx + 20, gy + 24, &E) == 1 &&
+          (q.edit_box.r - q.edit_box.l) == ow + 20 && (q.edit_box.b - q.edit_box.t) == oh + 24,
+          "grip drag grows inline editor");
+    CHECK(slit__panel_up(&q, &Pn, gx + 20, gy + 24, &E) == 1 && q.drag == 0, "up finishes resize");
+
+    /* Shrinking parent window clamps custom rect completely inside content */
+    CHECK(slit__panel_layout(&q, &Pn, (slit__rect){ 0, 0, 180, 130 }) == 0, "shrink parent while inline multiline open");
+    CHECK(q.editing == 5 && q.edit_box.l >= q.content.l && q.edit_box.t >= q.content.t &&
+          q.edit_box.r <= q.content.r && q.edit_box.b <= q.content.b &&
+          q.edit_user.r <= q.content.r && q.edit_user.b <= q.content.b,
+          "shrunk parent clamps inline editor inside bounds: box=%d..%d,%d..%d content=%d..%d,%d..%d",
+          q.edit_box.l, q.edit_box.r, q.edit_box.t, q.edit_box.b, q.content.l, q.content.r, q.content.t, q.content.b);
+
+    /* Cancel button discards edits, OK button commits */
+    CHECK(slit__panel_layout(&q, &Pn, (slit__rect){ 0, 0, 320, 240 }) == 0, "restore parent size");
+    memcpy(rpn.edit, L"discarded", 10 * sizeof *rpn.edit);
+    CHECK(slit__panel_down(&q, &Pn, q.edit_cancel.l + 4, q.edit_cancel.t + 4, &E) == 1 && q.edit_btn_press == 2, "press X");
+    CHECK(slit__panel_up(&q, &Pn, q.edit_cancel.l + 4, q.edit_cancel.t + 4, &E) == 1 && E.kind == 0 && q.editing < 0 && ebuf[0] == L'a',
+          "X button cancels without modifying buffer");
+
+    CHECK(slit__panel_edit_open(&q, &Pn, 5) == 1, "reopen inline multiline");
+    memcpy(rpn.edit, L"committed", 10 * sizeof *rpn.edit);
+    CHECK(slit__panel_click(&q, &Pn, q.edit_ok.l + 4, q.edit_ok.t + 4, &E) == 1 &&
+          E.kind == SLIT__B_EDIT && E.id == 4 && ebuf[0] == L'c' && q.editing < 0,
+          "OK button commits and closes");
+
+    /* 3. Docked multiline chrome: vertical resize drag & Cancel button */
+    CHECK(slit__panel_edit_open(&q, &Pn, 8) == 1 && q.edit_hdr.r > q.edit_hdr.l, "docked multiline shows header");
+    CHECK(slit__panel_edit_cursor(&q, q.edit_hdr.l + 6, q.edit_hdr.t + 4) == 3, "docked header cursor is NS");
+    int dh = q.edit_area.b - q.edit_area.t;
+    hx = q.edit_hdr.l + 6; hy = q.edit_hdr.t + 4;
+    CHECK(slit__panel_down(&q, &Pn, hx, hy, &E) == 1 && q.drag == 5 && q.edit_drag_mode == 8, "down starts docked NS drag");
+    CHECK(slit__panel_move(&q, &Pn, hx, hy - 30, &E) == 1 && (q.edit_area.b - q.edit_area.t) == dh + 30 && q.edit_dock_h == dh + 30,
+          "dragging docked header up grows edit_area: h=%d", q.edit_area.b - q.edit_area.t);
+    CHECK(slit__panel_up(&q, &Pn, hx, hy - 30, &E) == 1 && q.drag == 0, "up ends docked resize");
+    CHECK(slit__panel_layout(&q, &Pn, (slit__rect){ 0, 0, 200, 90 }) == 0 &&
+          q.edit_area.t >= q.view.t && q.edit_area.b <= q.view.b,
+          "shrunk parent clamps docked multiline height safely");
+    CHECK(slit__panel_click(&q, &Pn, q.edit_cancel.l + 4, q.edit_cancel.t + 4, &E) == 1 && E.kind == 0 && q.editing < 0,
+          "docked X closes edit");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); return T_END("test_panel"); }

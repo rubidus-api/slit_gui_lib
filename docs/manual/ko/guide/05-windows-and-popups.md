@@ -294,9 +294,17 @@ RECT anchor = { r.left + 12, r.top + 36, r.left + 120, r.top + 60 };
 slit_gui_show_at(popup_win, anchor);
 ```
 
-SlitGUI는 기준 사각형 바로 옆에 창을 배치하고, 화면 가장자리에서도 잘리지 않도록 가장 가까운 모니터의
-작업 영역 안으로 위치를 자동 보정합니다. `POPUP`과 `OVERLAY` 모두 현재 활성 창의 포커스를 빼앗지
-않습니다.
+SlitGUI는 `POPUP`/`OVERLAY`를 화면 좌표 기준 `anchor` 바로 옆에 배치하고 가장 가까운 모니터의 작업
+영역 안으로 자동 보정합니다. 또한 `SLIT_GUI_CHILD`(`SLIT_GUI_HIDDEN`) 창에도 **부모 클라이언트
+좌표계** `RECT`(예: `slit_gui_box_rect` 결과)를 넘겨 `slit_gui_show_at`을 호출할 수 있습니다. 이를
+사용하면 풀다운 메뉴가 주 창 내부에 속해 주 창을 최소화하거나 옮겨도 함께 숨겨지거나 따라다니며,
+호스트 `WndProc`에서 바깥 클릭·비활성화(`WM_ACTIVATE`)·창 크기 변경·`Esc`에 맞춰 깔끔하게 닫을 수
+있습니다. `SLIT_GUI_FOCUSABLE`이 없는 한 키보드 포커스도 빼앗지 않습니다.
+
+일반 패널에서는 `Left`/`Right` 화살표로 버튼(`B_PRESS`)과 컨트롤 사이를 이동할 수 있고(`RANGE`/
+`RADIO`/`TAB`/`CHOICE`는 기존 값 조절 유지), 세로 스크롤이 없는 패널에서는 `PgUp`/`PgDn`/`Home`/
+`End`가 소비되지 않고 호스트 `WndProc`로 전달되어 후보창 페이지 넘김이나 숫자키 `1`~`9` 단축 선택을
+직접 처리할 수 있습니다.
 
 ## 보이기, 숨기기, 가시성, 무효화
 

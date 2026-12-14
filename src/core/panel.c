@@ -1,12 +1,23 @@
 /* L2 panel: layout, paint and the router over boxes (RFC-0002, RFC-0001 D3, D6, D7). */
 #include "panel.h"
 
+static void clear_edit_chrome(slit__panel *p) {
+    slit__rect z = { 0, 0, 0, 0 };
+    p->edit_hdr = z; p->edit_ok = z; p->edit_cancel = z; p->edit_grip = z;
+    p->edit_btn_hover = 0; p->edit_btn_press = 0;
+}
+
 void slit__panel_init(slit__panel *p) {
     p->top = 0; p->visible = 0; p->has_bar = 0; p->has_hbar = 0; p->nfrag = 0; p->lines = 0;
     p->scroll_x = 0; p->content_w = 0; p->view_w = 0;
     p->edit_box = (slit__rect){ 0, 0, 0, 0 };
+    p->edit_user = (slit__rect){ 0, 0, 0, 0 };
+    p->edit_drag_start = (slit__rect){ 0, 0, 0, 0 };
     p->focus = -1; p->fid = p->findex = 0;
     p->editing = -1; p->eid = p->eindex = 0;
+    p->edit_custom = 0; p->edit_dock_h = 0;
+    p->edit_drag_mode = p->edit_drag_x = p->edit_drag_y = 0;
+    clear_edit_chrome(p);
     p->drag = p->drag_off = 0;
     p->hover = -1; p->hover_sb = SLIT__HIT_NONE; p->hover_hsb = SLIT__HIT_NONE;
     p->pressed = -1; p->press_inside = 0; p->press_sb = SLIT__HIT_NONE; p->press_hsb = SLIT__HIT_NONE;
@@ -82,40 +93,110 @@ static unsigned edit_flags_of(const slit__box *b) {
 }
 static int edit_vpad(const slit__panel *p) { return p->ring > 0 ? p->ring : 2; }
 
-/* Native EDIT box placement: in-place over box b (inline), or docked in the bottom bar. */
-static slit__rect compute_edit_rects(const slit__panel *p, const slit__port *port, slit__rect *outer_out) {
+static int wlen(const wchar_t *s);
+
+/* Native EDIT box placement & multiline move/resize/close chrome. */
+static slit__rect compute_edit_rects(slit__panel *p, const slit__port *port, slit__rect *outer_out) {
     int b = p->editing, vp = edit_vpad(p);
-    slit__rect outer = p->edit_area, r;
-    if (is_inline_edit(p, b)) {
-        slit__rect br;
-        if (slit__panel_box_rect(p, b, &br)) {
-            if (p->box[b].flags & SLIT__BF_MULTILINE) {
-                int vr = p->has_bar ? p->sb.bar.l : p->content.r;
-                int vb = p->has_hbar ? p->hsb.bar.t : p->content.b;
-                int ml = p->multi_lines > 1 ? p->multi_lines : 6;
-                int mh = ml * p->m.line_h;
-                if (mh > vb - p->content.t) mh = vb - p->content.t;
-                outer.l = br.l < p->content.l ? p->content.l : br.l;
-                outer.r = (p->box[b].width > 0 && br.r - br.l >= 80) ? br.r : vr;
-                if (outer.r > vr) outer.r = vr;
-                if (outer.r < outer.l) outer.r = outer.l;
-                outer.t = br.t;
-                outer.b = outer.t + mh;
-                if (outer.b > vb) {
-                    outer.b = vb;
-                    outer.t = outer.b - mh;
-                    if (outer.t < p->content.t) outer.t = p->content.t;
-                }
-                r = (slit__rect){ outer.l + vp, outer.t + vp, outer.r - vp, outer.b - vp };
+    int multi = (b >= 0 && (p->box[b].flags & SLIT__BF_MULTILINE) != 0);
+    int inl = is_inline_edit(p, b);
+    int hdr_h = p->m.line_h > 0 ? p->m.line_h : 22;
+    slit__rect z = { 0, 0, 0, 0 }, outer = p->edit_area, r;
+    p->edit_hdr = z; p->edit_ok = z; p->edit_cancel = z; p->edit_grip = z;
+    if (inl) {
+        if (multi) {
+            slit__rect bounds = { p->content.l, p->content.t,
+                                  p->has_bar ? p->sb.bar.l : p->content.r,
+                                  p->has_hbar ? p->hsb.bar.t : p->content.b };
+            int bw = bounds.r - bounds.l, bh = bounds.b - bounds.t;
+            if (bw <= 0 || bh <= 0) {
+                outer = z; r = z;
+                if (outer_out) *outer_out = outer;
+                return r;
+            }
+            int min_w = (p->m.cell > 0 ? p->m.cell : 8) * 12;
+            if (min_w < 120) min_w = 120;
+            if (min_w > bw) min_w = bw;
+            int min_h = 3 * hdr_h;
+            if (min_h > bh) min_h = bh;
+            if (p->edit_custom) {
+                outer = p->edit_user;
             } else {
+                int ml = p->multi_lines > 1 ? p->multi_lines : 6;
+                int mh = ml * hdr_h;
+                slit__rect br;
+                if (slit__panel_box_rect(p, b, &br)) {
+                    outer.l = br.l < bounds.l ? bounds.l : br.l;
+                    outer.r = (p->box[b].width > 0 && br.r - br.l >= 80) ? br.r : bounds.r;
+                    if (outer.r > bounds.r) outer.r = bounds.r;
+                    if (outer.r - outer.l < min_w) outer.r = outer.l + min_w;
+                    outer.t = br.t;
+                    outer.b = outer.t + mh;
+                } else {
+                    outer = (slit__rect){ bounds.l, bounds.t, bounds.r, bounds.t + mh };
+                }
+            }
+            int ow = outer.r - outer.l, oh = outer.b - outer.t;
+            if (ow < min_w) ow = min_w;
+            if (ow > bw) ow = bw;
+            if (oh < min_h) oh = min_h;
+            if (oh > bh) oh = bh;
+            if (outer.l < bounds.l) outer.l = bounds.l;
+            if (outer.l + ow > bounds.r) outer.l = bounds.r - ow;
+            if (outer.l < bounds.l) outer.l = bounds.l;
+            if (outer.t < bounds.t) outer.t = bounds.t;
+            if (outer.t + oh > bounds.b) outer.t = bounds.b - oh;
+            if (outer.t < bounds.t) outer.t = bounds.t;
+            outer.r = outer.l + ow; outer.b = outer.t + oh;
+            if (p->edit_custom) p->edit_user = outer;
+            slit__rect inner = { outer.l + vp, outer.t + vp, outer.r - vp, outer.b - vp };
+            if (inner.b - inner.t >= 2 * hdr_h) {
+                p->edit_hdr = (slit__rect){ inner.l, inner.t, inner.r, inner.t + hdr_h };
+                int bw_btn = hdr_h + 4;
+                if (bw_btn > (inner.r - inner.l) / 3) bw_btn = (inner.r - inner.l) / 3;
+                if (bw_btn >= 12) {
+                    p->edit_cancel = (slit__rect){ inner.r - bw_btn, inner.t, inner.r, inner.t + hdr_h };
+                    if (inner.r - inner.l >= 2 * bw_btn + 24)
+                        p->edit_ok = (slit__rect){ p->edit_cancel.l - bw_btn - 2, inner.t, p->edit_cancel.l - 2, inner.t + hdr_h };
+                }
+                int grip_h = (inner.b - (p->edit_hdr.b + 1) > 10 + hdr_h) ? 10 : 6;
+                if (inner.b - (p->edit_hdr.b + 1) > grip_h + 8) {
+                    p->edit_grip = (slit__rect){ inner.r - 14, inner.b - grip_h, inner.r, inner.b };
+                    if (p->edit_grip.l < inner.l) p->edit_grip.l = inner.l;
+                    r = (slit__rect){ inner.l, p->edit_hdr.b + 1, inner.r - 3, inner.b - grip_h };
+                } else {
+                    r = (slit__rect){ inner.l, p->edit_hdr.b + 1, inner.r, inner.b };
+                }
+            } else {
+                r = inner;
+            }
+        } else {
+            slit__rect br;
+            if (slit__panel_box_rect(p, b, &br)) {
                 int hp = vp + 2;
                 if (hp > (br.r - br.l) / 4) hp = (br.r - br.l) / 4;
                 outer = br;
                 r = (slit__rect){ outer.l + hp, outer.t + vp, outer.r - hp, outer.b - vp };
+            } else {
+                outer = z; r = z;
             }
+        }
+    } else if (multi) {
+        slit__rect inner = { outer.l + vp, outer.t + vp, outer.r - vp, outer.b - vp };
+        if (inner.b - inner.t >= 2 * hdr_h) {
+            p->edit_hdr = (slit__rect){ inner.l, inner.t, inner.r, inner.t + hdr_h };
+            int bw_btn = hdr_h + 4;
+            if (bw_btn > (inner.r - inner.l) / 3) bw_btn = (inner.r - inner.l) / 3;
+            if (bw_btn >= 12) {
+                p->edit_cancel = (slit__rect){ inner.r - bw_btn, inner.t, inner.r, inner.t + hdr_h };
+                if (inner.r - inner.l >= 2 * bw_btn + 24)
+                    p->edit_ok = (slit__rect){ p->edit_cancel.l - bw_btn - 2, inner.t, p->edit_cancel.l - 2, inner.t + hdr_h };
+            }
+            r = (slit__rect){ inner.l, p->edit_hdr.b + 1, inner.r, inner.b };
         } else {
-            outer = (slit__rect){ 0, 0, 0, 0 };
-            r = outer;
+            r = (slit__rect){ outer.l + p->m.pad, outer.t + vp, outer.r - p->m.pad, outer.b - vp };
+            if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
+                r.l += port->measure(port->ctx, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, 0) + p->m.gap;
         }
     } else {
         r = (slit__rect){ outer.l + p->m.pad, outer.t + vp, outer.r - p->m.pad, outer.b - vp };
@@ -129,8 +210,18 @@ static slit__rect compute_edit_rects(const slit__panel *p, const slit__port *por
 }
 static void areas(slit__panel *p) {
     int multi = p->editing >= 0 && !is_inline_edit(p, p->editing) && (p->box[p->editing].flags & SLIT__BF_MULTILINE);
+    int vh = p->view.b - p->view.t;
     int h = (multi && p->multi_lines > p->edit_lines ? p->multi_lines : p->edit_lines) * p->m.line_h;
-    if (h > p->view.b - p->view.t) h = p->view.b - p->view.t;
+    if (multi && p->edit_dock_h > 0) {
+        int min_h = 2 * p->m.line_h;
+        int max_h = vh - p->m.line_h;
+        if (max_h < min_h) max_h = vh;
+        h = p->edit_dock_h;
+        if (h < min_h) h = min_h;
+        if (h > max_h) h = max_h;
+    }
+    if (h > vh) h = vh;
+    if (h < 0) h = 0;
     int cl = p->view.l + p->pad_x, ct = p->view.t + p->pad_y;
     int cr = p->view.r - p->pad_x, cb = (p->view.b - h) - p->pad_y;
     if (cr < cl) cl = cr = (p->view.l + p->view.r) / 2;
@@ -345,6 +436,7 @@ int slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view) 
         port->edit_open(port->ctx, er, 0, 0, edit_flags_of(&p->box[p->editing]));
     } else {
         p->edit_box = (slit__rect){ 0, 0, 0, 0 };
+        clear_edit_chrome(p);
     }
     return 0;
 }
@@ -385,6 +477,42 @@ static void draw_arrow(const slit__port *port, slit__rect r, int dir, unsigned r
     }
 }
 
+static void paint_edit_btn(const slit__port *port, slit__rect r, const wchar_t *txt, int active, int hovered, int danger, const slit__look *k) {
+    if (r.r <= r.l || r.b <= r.t) return;
+    unsigned bg = active ? k->c[danger ? SLIT__C_DANGER : SLIT__C_ACCENT] : k->c[hovered ? SLIT__C_SELECT : SLIT__C_BG3];
+    unsigned fg = k->c[active ? SLIT__C_ON_ACCENT : SLIT__C_FG];
+    port->fill(port->ctx, r, bg);
+    ring(port, r, 1, k->c[SLIT__C_LINE]);
+    port->text(port->ctx, r, txt, wlen(txt), SLIT__FONT_NORMAL, fg, SLIT__TEXT_CENTER);
+}
+
+static void paint_edit_chrome(const slit__panel *p, const slit__port *port, const slit__look *k, int inl) {
+    if (p->edit_hdr.r <= p->edit_hdr.l || p->edit_hdr.b <= p->edit_hdr.t) return;
+    port->fill(port->ctx, p->edit_hdr, k->c[SLIT__C_BG2]);
+    port->fill(port->ctx, (slit__rect){ p->edit_hdr.l, p->edit_hdr.b, p->edit_hdr.r, p->edit_hdr.b + 1 }, k->c[SLIT__C_LINE]);
+    int b = p->editing;
+    const wchar_t *lbl = L"Edit"; int llen = 4;
+    if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text) {
+        lbl = p->box[b - 1].text; llen = p->box[b - 1].len;
+    }
+    int right_lim = p->edit_ok.r > p->edit_ok.l ? p->edit_ok.l :
+                    (p->edit_cancel.r > p->edit_cancel.l ? p->edit_cancel.l : p->edit_hdr.r);
+    slit__rect lr = { p->edit_hdr.l + p->m.pad, p->edit_hdr.t, right_lim - p->m.gap, p->edit_hdr.b };
+    if (lr.r > lr.l)
+        port->text(port->ctx, lr, lbl, llen, SLIT__FONT_BOLD, k->c[SLIT__C_FG], SLIT__TEXT_ELLIPSIS);
+    paint_edit_btn(port, p->edit_ok, p->unicode ? L"\x2713" : L"OK", p->edit_btn_press == 1, p->edit_btn_hover == 1 && !p->edit_btn_press, 0, k);
+    paint_edit_btn(port, p->edit_cancel, p->unicode ? L"\x00D7" : L"X", p->edit_btn_press == 2, p->edit_btn_hover == 2 && !p->edit_btn_press, 1, k);
+    if (inl && p->edit_grip.r > p->edit_grip.l && p->edit_grip.b > p->edit_grip.t) {
+        slit__rect strip = { p->edit_hdr.l, p->edit_grip.t, p->edit_hdr.r, p->edit_grip.b };
+        port->fill(port->ctx, strip, k->c[SLIT__C_BG2]);
+        port->fill(port->ctx, (slit__rect){ strip.l, strip.t, strip.r, strip.t + 1 }, k->c[SLIT__C_BG3]);
+        int gx = p->edit_grip.r - 3, gy = p->edit_grip.b - 3;
+        for (int s = 0; s < 3; s++) {
+            int len = 3 + s * 3;
+            port->fill(port->ctx, (slit__rect){ gx - len, gy - s * 2 - 1, gx - s * 2, gy - s * 2 }, k->c[SLIT__C_LINE]);
+        }
+    }
+}
 static void paint_arrow_btn(const slit__port *port, slit__rect r, int dir, int active, int hovered, const slit__look *k) {
     unsigned bg = k->c[active ? SLIT__C_ACCENT : hovered ? SLIT__C_SELECT : SLIT__C_BG3];
     unsigned fg = k->c[active ? SLIT__C_ON_ACCENT : SLIT__C_FG];
@@ -587,21 +715,27 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
     if (p->editing >= 0 && is_inline_edit(p, p->editing) &&
         p->edit_box.r > p->edit_box.l && p->edit_box.b > p->edit_box.t) {
         port->fill(port->ctx, p->edit_box, k->c[SLIT__C_EDIT_BG]);
+        paint_edit_chrome(p, port, k, 1);
         ring(port, p->edit_box, p->ring, k->c[SLIT__C_RING]);
     }
     if (p->edit_area.b > p->edit_area.t) {
         int active = p->editing >= 0 && !is_inline_edit(p, p->editing);
         port->fill(port->ctx, p->edit_area, k->c[active ? SLIT__C_EDIT_BG : SLIT__C_BG2]);
-        if (active) ring(port, p->edit_area, p->ring, k->c[SLIT__C_RING]);
-        else port->fill(port->ctx, (slit__rect){ p->edit_area.l, p->edit_area.t, p->edit_area.r, p->edit_area.t + 1 },
-                        k->c[SLIT__C_LINE]);
+        if (active) {
+            paint_edit_chrome(p, port, k, 0);
+            ring(port, p->edit_area, p->ring, k->c[SLIT__C_RING]);
+        } else {
+            port->fill(port->ctx, (slit__rect){ p->edit_area.l, p->edit_area.t, p->edit_area.r, p->edit_area.t + 1 },
+                       k->c[SLIT__C_LINE]);
+        }
         int vp = edit_vpad(p);
         slit__rect t = { p->edit_area.l + p->m.pad, p->edit_area.t + vp,
                          p->edit_area.r - p->m.pad, p->edit_area.t + p->m.line_h - vp };
         if (t.b > p->edit_area.b - vp) t.b = p->edit_area.b - vp;
         if (t.b < t.t) t.b = t.t;
         int b = active ? p->editing : -1;
-        if (b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
+        if (b >= 0 && p->edit_hdr.r <= p->edit_hdr.l &&
+            b > 0 && p->box[b - 1].kind == SLIT__BOX && p->box[b - 1].behaviour == SLIT__B_NONE && p->box[b - 1].text)
             port->text(port->ctx, t, p->box[b - 1].text, p->box[b - 1].len, SLIT__FONT_NORMAL, k->c[SLIT__C_FG], 0);
         else if (b < 0 && p->status)
             port->text(port->ctx, t, p->status, p->status_len, SLIT__FONT_NORMAL, k->c[SLIT__C_MUTED], SLIT__TEXT_ELLIPSIS);
@@ -672,6 +806,9 @@ int slit__panel_edit_open(slit__panel *p, const slit__port *port, int b) {
     if (!inl && p->edit_lines <= 0) return 0;
     int old_h = p->edit_area.b - p->edit_area.t;
     p->editing = b; p->eid = p->box[b].id; p->eindex = p->box[b].index;
+    p->edit_custom = 0; p->edit_dock_h = 0; p->edit_drag_mode = 0;
+    p->edit_user = (slit__rect){ 0, 0, 0, 0 };
+    clear_edit_chrome(p);
     p->show_keys = 0; p->hover = -1; p->pressed = -1; p->press_inside = 0;
     set_focus(p, b);
     areas(p);
@@ -701,6 +838,9 @@ int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, sli
     int old_h = p->edit_area.b - p->edit_area.t;
     p->editing = -1;
     p->edit_box = (slit__rect){ 0, 0, 0, 0 };
+    p->edit_user = (slit__rect){ 0, 0, 0, 0 };
+    p->edit_custom = 0; p->edit_dock_h = 0; p->edit_drag_mode = 0; p->drag = 0;
+    clear_edit_chrome(p);
     areas(p);
     if ((p->edit_area.b - p->edit_area.t) != old_h) reflow(p, port);
     else bar(p);
@@ -817,11 +957,17 @@ int slit__panel_key(slit__panel *p, const slit__port *port, unsigned vk, unsigne
     case SLIT__K_TAB: consumed = ctrl ? 0 : move_focus(p, (mods & SLIT__M_SHIFT) ? -1 : 1); break;
     case SLIT__K_UP: consumed = move_focus(p, -1); break;
     case SLIT__K_DOWN: consumed = move_focus(p, 1); break;
-    case SLIT__K_LEFT: case SLIT__K_RIGHT:
-        consumed = x ? step(p, f, vk == SLIT__K_RIGHT ? 1 : -1, (unsigned)page, 0, e) : 0; break;
+    case SLIT__K_LEFT: case SLIT__K_RIGHT: {
+        int d = vk == SLIT__K_RIGHT ? 1 : -1;
+        consumed = (!ctrl && x) ? step(p, f, d, (unsigned)page, 0, e) : 0;
+        if (!consumed && !ctrl) consumed = move_focus(p, d);
+        break;
+    }
     case SLIT__K_HOME: case SLIT__K_END:
-        if (ctrl || !range) consumed = scroll(p, vk == SLIT__K_HOME ? 0 : p->lines);
-        else consumed = step(p, f, 0, 0u, vk == SLIT__K_HOME ? -1 : 1, e);
+        if (ctrl || !range) {
+            if (p->visible > 0 && p->lines > p->visible)
+                consumed = scroll(p, vk == SLIT__K_HOME ? 0 : p->lines);
+        } else consumed = step(p, f, 0, 0u, vk == SLIT__K_HOME ? -1 : 1, e);
         break;
     case SLIT__K_PGUP: case SLIT__K_PGDN: {
         int d = vk == SLIT__K_PGDN ? 1 : -1;
@@ -829,7 +975,7 @@ int slit__panel_key(slit__panel *p, const slit__port *port, unsigned vk, unsigne
             unsigned span = x->max > x->min ? (unsigned)x->max - (unsigned)x->min : 0u;
             unsigned big = span / 10u;
             consumed = step(p, f, d, big > (unsigned)page ? big : (unsigned)page, 0, e);
-        } else {
+        } else if (p->visible > 0 && p->lines > p->visible) {
             consumed = scroll(p, p->top + d * (p->visible > 1 ? p->visible - 1 : 1));
         }
         break;
@@ -900,28 +1046,74 @@ static int box_at(const slit__panel *p, int x, int y, int *fx_out, int *frag_out
     return b;
 }
 
+static int edit_btn_at(const slit__panel *p, int x, int y) {
+    if (p->editing < 0) return 0;
+    if (p->edit_ok.r > p->edit_ok.l && slit__rect_has(p->edit_ok, x, y)) return 1;
+    if (p->edit_cancel.r > p->edit_cancel.l && slit__rect_has(p->edit_cancel, x, y)) return 2;
+    return 0;
+}
+
+static int edit_resize_hit(const slit__panel *p, int x, int y) {
+    if (p->editing < 0 || !(p->box[p->editing].flags & SLIT__BF_MULTILINE)) return 0;
+    if (is_inline_edit(p, p->editing)) {
+        slit__rect o = p->edit_box;
+        if (o.r <= o.l || o.b <= o.t || !slit__rect_has(o, x, y)) return 0;
+        if (p->edit_grip.r > p->edit_grip.l && slit__rect_has(p->edit_grip, x, y)) return 6;
+        int m = 0;
+        if (x >= o.r - 6 && y >= p->edit_hdr.b) m |= 2;
+        if (y >= o.b - 6 && !slit__rect_has(p->edit_hdr, x, y)) m |= 4;
+        return m;
+    }
+    if (edit_btn_at(p, x, y)) return 0;
+    if ((p->edit_hdr.r > p->edit_hdr.l && slit__rect_has(p->edit_hdr, x, y)) ||
+        (y >= p->edit_area.t && y < p->edit_area.t + 5 && x >= p->edit_area.l && x < p->edit_area.r))
+        return 8;
+    return 0;
+}
+
+int slit__panel_edit_cursor(const slit__panel *p, int x, int y) {
+    if (!p || p->editing < 0 || !(p->box[p->editing].flags & SLIT__BF_MULTILINE)) return 0;
+    if (p->drag == 4) return 1;
+    if (p->drag == 5) {
+        if (p->edit_drag_mode == 6) return 4;
+        if (p->edit_drag_mode == 2) return 2;
+        if (p->edit_drag_mode == 4 || p->edit_drag_mode == 8) return 3;
+    }
+    int rm = edit_resize_hit(p, x, y);
+    if (rm == 6) return 4;
+    if (rm == 2) return 2;
+    if (rm == 4 || rm == 8) return 3;
+    if (edit_btn_at(p, x, y)) return 0;
+    if (is_inline_edit(p, p->editing) && p->edit_hdr.r > p->edit_hdr.l && slit__rect_has(p->edit_hdr, x, y)) return 1;
+    return 0;
+}
+
 int slit__panel_hover(slit__panel *p, int x, int y) {
-    int nh = -1, nhsb = SLIT__HIT_NONE, nhhsb = SLIT__HIT_NONE;
+    int nh = -1, nhsb = SLIT__HIT_NONE, nhhsb = SLIT__HIT_NONE, neb = 0;
     if (p->editing < 0) {
         if (p->has_bar && slit__rect_has(p->sb.bar, x, y)) nhsb = slit__scrollbar_hit(&p->sb, x, y);
         else if (p->has_hbar && slit__rect_has(p->hsb.bar, x, y)) nhhsb = slit__hscrollbar_hit(&p->hsb, x, y);
         else nh = box_at(p, x, y, 0, 0);
+    } else {
+        neb = edit_btn_at(p, x, y);
     }
-    if (nh == p->hover && nhsb == p->hover_sb && nhhsb == p->hover_hsb) return 0;
-    p->hover = nh; p->hover_sb = nhsb; p->hover_hsb = nhhsb;
+    if (nh == p->hover && nhsb == p->hover_sb && nhhsb == p->hover_hsb && neb == p->edit_btn_hover) return 0;
+    p->hover = nh; p->hover_sb = nhsb; p->hover_hsb = nhhsb; p->edit_btn_hover = neb;
     return 1;
 }
 
 int slit__panel_hover_leave(slit__panel *p) {
-    if (p->hover < 0 && p->hover_sb == SLIT__HIT_NONE && p->hover_hsb == SLIT__HIT_NONE) return 0;
-    p->hover = -1; p->hover_sb = SLIT__HIT_NONE; p->hover_hsb = SLIT__HIT_NONE;
+    if (p->hover < 0 && p->hover_sb == SLIT__HIT_NONE && p->hover_hsb == SLIT__HIT_NONE && !p->edit_btn_hover) return 0;
+    p->hover = -1; p->hover_sb = SLIT__HIT_NONE; p->hover_hsb = SLIT__HIT_NONE; p->edit_btn_hover = 0;
     return 1;
 }
 
 int slit__panel_cancel_press(slit__panel *p) {
-    int chg = p->drag != 0 || p->pressed >= 0 || p->press_sb != SLIT__HIT_NONE || p->press_hsb != SLIT__HIT_NONE;
+    int chg = p->drag != 0 || p->pressed >= 0 || p->press_sb != SLIT__HIT_NONE || p->press_hsb != SLIT__HIT_NONE ||
+              p->edit_drag_mode != 0 || p->edit_btn_press != 0;
     p->drag = 0; p->pressed = -1; p->press_inside = 0;
     p->press_sb = SLIT__HIT_NONE; p->press_hsb = SLIT__HIT_NONE;
+    p->edit_drag_mode = 0; p->edit_btn_press = 0;
     return chg;
 }
 
@@ -929,8 +1121,24 @@ int slit__panel_down(slit__panel *p, const slit__port *port, int x, int y, slit_
     e->kind = 0;
     int chg = 0;
     if (p->show_keys) { p->show_keys = 0; chg = 1; }
-    if (p->editing >= 0) {                       /* one gesture: a click elsewhere commits, no more */
-        slit__rect er = is_inline_edit(p, p->editing) ? p->edit_box : p->edit_area;
+    if (p->editing >= 0) {
+        int btn = edit_btn_at(p, x, y);
+        if (btn) { p->edit_btn_press = btn; p->edit_btn_hover = btn; return 1; }
+        int inl = is_inline_edit(p, p->editing);
+        int rm = edit_resize_hit(p, x, y);
+        if (rm) {
+            p->drag = 5; p->edit_drag_mode = rm; p->edit_drag_x = x; p->edit_drag_y = y;
+            if (rm == 8) p->edit_drag_start = p->edit_area;
+            else { p->edit_drag_start = p->edit_box; p->edit_user = p->edit_box; p->edit_custom = 1; }
+            return 1;
+        }
+        if (inl && (p->box[p->editing].flags & SLIT__BF_MULTILINE) &&
+            p->edit_hdr.r > p->edit_hdr.l && slit__rect_has(p->edit_hdr, x, y)) {
+            p->drag = 4; p->edit_drag_mode = 1; p->edit_drag_x = x; p->edit_drag_y = y;
+            p->edit_drag_start = p->edit_box; p->edit_user = p->edit_box; p->edit_custom = 1;
+            return 1;
+        }
+        slit__rect er = inl ? p->edit_box : p->edit_area;
         if (slit__rect_has(er, x, y)) return chg;
         return slit__panel_edit_end(p, port, 1, e) | chg;
     }
@@ -982,6 +1190,45 @@ int slit__panel_move(slit__panel *p, const slit__port *port, int x, int y, slit_
         }
         return 0;
     }
+    if (p->drag == 4 && p->editing >= 0) {
+        int dx = x - p->edit_drag_x, dy = y - p->edit_drag_y;
+        p->edit_user = (slit__rect){ p->edit_drag_start.l + dx, p->edit_drag_start.t + dy,
+                                     p->edit_drag_start.r + dx, p->edit_drag_start.b + dy };
+        p->edit_custom = 1;
+        slit__rect er = compute_edit_rects(p, port, &p->edit_box);
+        if (port->edit_open) port->edit_open(port->ctx, er, 0, 0, edit_flags_of(&p->box[p->editing]));
+        return 1;
+    }
+    if (p->drag == 5 && p->editing >= 0) {
+        int dx = x - p->edit_drag_x, dy = y - p->edit_drag_y;
+        if (p->edit_drag_mode == 8) {
+            int nh = (p->edit_drag_start.b - p->edit_drag_start.t) - dy;
+            int min_h = 2 * p->m.line_h, max_h = (p->view.b - p->view.t) - p->m.line_h;
+            if (max_h < min_h) max_h = p->view.b - p->view.t;
+            if (nh < min_h) nh = min_h;
+            if (nh > max_h) nh = max_h;
+            if (nh == p->edit_dock_h) return 0;
+            p->edit_dock_h = nh;
+            if (reflow(p, port) == 0 && port->edit_open) {
+                slit__rect er = compute_edit_rects(p, port, &p->edit_box);
+                port->edit_open(port->ctx, er, 0, 0, edit_flags_of(&p->box[p->editing]));
+            }
+            return 1;
+        }
+        p->edit_user = p->edit_drag_start;
+        if (p->edit_drag_mode & 2) p->edit_user.r += dx;
+        if (p->edit_drag_mode & 4) p->edit_user.b += dy;
+        p->edit_custom = 1;
+        slit__rect er = compute_edit_rects(p, port, &p->edit_box);
+        if (port->edit_open) port->edit_open(port->ctx, er, 0, 0, edit_flags_of(&p->box[p->editing]));
+        return 1;
+    }
+    if (p->edit_btn_press) {
+        int hb = edit_btn_at(p, x, y) == p->edit_btn_press ? p->edit_btn_press : 0;
+        if (hb == p->edit_btn_hover) return 0;
+        p->edit_btn_hover = hb;
+        return 1;
+    }
     if (p->pressed >= 0) {
         int ins = box_at(p, x, y, 0, 0) == p->pressed;
         if (ins == p->press_inside) return 0;
@@ -995,9 +1242,16 @@ int slit__panel_move(slit__panel *p, const slit__port *port, int x, int y, slit_
 int slit__panel_up(slit__panel *p, const slit__port *port, int x, int y, slit__event *e) {
     e->kind = 0;
     int was_drag = p->drag, was_pressed = p->pressed, was_inside = p->press_inside;
-    int was_psb = p->press_sb, was_phsb = p->press_hsb;
+    int was_psb = p->press_sb, was_phsb = p->press_hsb, was_btn = p->edit_btn_press;
     p->drag = 0; p->pressed = -1; p->press_inside = 0;
     p->press_sb = SLIT__HIT_NONE; p->press_hsb = SLIT__HIT_NONE;
+    p->edit_drag_mode = 0; p->edit_btn_press = 0;
+    if (was_btn) {
+        int on = edit_btn_at(p, x, y);
+        slit__panel_hover(p, x, y);
+        if (on == was_btn && p->editing >= 0) return slit__panel_edit_end(p, port, was_btn == 1, e);
+        return 1;
+    }
     slit__panel_hover(p, x, y);
     if (was_drag || was_psb != SLIT__HIT_NONE || was_phsb != SLIT__HIT_NONE) return 1;
     if (was_pressed < 0) return 0;
@@ -1014,7 +1268,9 @@ int slit__panel_up(slit__panel *p, const slit__port *port, int x, int y, slit__e
 int slit__panel_click(slit__panel *p, const slit__port *port, int x, int y, slit__event *e) {
     e->kind = 0;
     p->show_keys = 0;
-    if (p->editing >= 0) {                       /* one gesture: a click elsewhere commits, no more */
+    if (p->editing >= 0) {                       /* header buttons act on click; outside commits */
+        int btn = edit_btn_at(p, x, y);
+        if (btn) return slit__panel_edit_end(p, port, btn == 1, e);
         slit__rect er = is_inline_edit(p, p->editing) ? p->edit_box : p->edit_area;
         if (slit__rect_has(er, x, y)) return 0;
         return slit__panel_edit_end(p, port, 1, e);

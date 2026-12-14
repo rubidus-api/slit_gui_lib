@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.0.9] - 2026-12-14
+
+### Added
+
+- Horizontal arrow (`Left`/`Right`) focus navigation across buttons and controls (`RANGE`, `RADIO`,
+  `TAB`, and `CHOICE` keep their value-stepping behavior), plus host `WndProc` message-hook
+  passthrough for `PgUp`/`PgDn`/`Home`/`End` when no vertical scrollbar is active (demonstrated with
+  `PgUp`/`PgDn`, `Enter`/`Space`, arrows, and `1`–`9` selection in `examples/candidates.c`).
+- `slit_gui_show_at` support for `SLIT_GUI_CHILD` windows using parent client-pixel `RECT` anchors,
+  used by `examples/rk_manager.c` so pull-down menus live inside the owner window, minimize/move with
+  it, and close on outside click, resize/minimize, or `Esc`.
+- Multiline editor header bar with `[✓]` commit and `[×]` cancel buttons, vertical height dragging
+  on docked multiline bars, header drag-to-move and edge/corner resize grips on inline multiline
+  editors, move/resize cursors, and automatic clamping inside parent bounds on resize.
+
+### Changed
+
+- Refreshed all 15 live Windows 11 manual/README screenshots with the updated in-window `CHILD`
+  menu and multiline editor header UI.
+
 ## [0.0.8] - 2026-12-14
 
 ### Added

@@ -30,7 +30,7 @@ typedef enum {
 | `SLIT_GUI_OK` | 성공 |
 | `SLIT_GUI_E_ARG` | 잘못된 인자, 필수 콜백 누락, 충돌 플래그(`COMPACT \| TOUCH`), 또는 `SLIT_GUI_UNOWNED` 없이 `owner == NULL`인 팝업 |
 | `SLIT_GUI_E_THREAD` | 창을 생성한 스레드가 아닌 다른 스레드에서 호출함 |
-| `SLIT_GUI_E_STATE` | 현재 상태에서 허용되지 않은 호출(예: `describe` 밖에서 `slit_gui_put`, 또는 `CHILD`에 `slit_gui_show_at`) |
+| `SLIT_GUI_E_STATE` | 현재 상태에서 허용되지 않은 호출(예: `describe` 밖에서 `slit_gui_put`, 또는 소유 창에 `slit_gui_detach`) |
 | `SLIT_GUI_E_FULL` | `describe` 중 정적 아레나 한도(`max_boxes` 또는 `text_units`) 초과 |
 | `SLIT_GUI_E_SYSTEM` | Win32 창 또는 GDI 자원 할당·생성 실패 |
 
@@ -153,7 +153,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_create_popup(HWND owner, describe, on_event, user, slit_gui_win **out)` | `owner`가 소유하는 숨겨진 비활성 `SLIT_GUI_POPUP`을 만드는 인라인 문법 설탕 |
 | `slit_gui_status slit_gui_create_overlay(HWND owner, describe, user, slit_gui_win **out)` | `owner`가 소유하는 숨겨진 click-through `SLIT_GUI_OVERLAY`를 만드는 인라인 문법 설탕 |
 | `int slit_gui_run(void)` | 표준 `GetMessageW` / `TranslateMessage` / `DispatchMessageW` 루프를 돌고 `(int)msg.wParam`을 반환하는 인라인 도우미 |
-| `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | 화면 픽셀 기준 사각형 `anchor` 옆에 `POPUP`/`OVERLAY` 표시 |
+| `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | 화면 픽셀 `anchor` 옆에 `POPUP`/`OVERLAY` 표시, 또는 부모 클라이언트 픽셀 `anchor` 옆에 창 내부 `CHILD` 표시 |
 | `slit_gui_status slit_gui_show(slit_gui_win *w)` | 숨겨진 창 다시 표시 |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | 파괴하지 않고 창 숨기기 |
 | `bool slit_gui_visible(const slit_gui_win *w)` | 현재 가시 상태 반환 |

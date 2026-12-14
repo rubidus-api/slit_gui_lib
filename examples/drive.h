@@ -14,6 +14,7 @@ static slit_gui_win *ex_w;
 static int ex_code;
 static void (*ex_on_close_cb)(slit_gui_win *w, void *user);
 static void *ex_on_close_user;
+static bool (*ex_on_msg)(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *out);
 
 EX_ int ex_len(const wchar_t *s) { int n = 0; while (s[n]) n++; return n; }
 EX_ int ex_cat(wchar_t *o, int n, const wchar_t *s) { while (*s) o[n++] = *s++; return n; }
@@ -109,6 +110,7 @@ EX_ int ex_find(const wchar_t *s, const wchar_t *t) {
 }
 static LRESULT CALLBACK ex_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     LRESULT res = 0;
+    if (ex_on_msg && ex_on_msg(h, m, wp, lp, &res)) return res;
     if (ex_w && slit_gui_handle_msg(ex_w, h, m, wp, lp, &res)) return res;
     if (m == WM_KEYDOWN && wp == VK_ESCAPE) { PostMessageW(h, WM_CLOSE, 0, 0); return 0; }
     if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
