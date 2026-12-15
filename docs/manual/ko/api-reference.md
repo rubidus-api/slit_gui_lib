@@ -44,7 +44,8 @@ typedef enum {
     SLIT_GUI_B_PICK,
     SLIT_GUI_B_RANGE,
     SLIT_GUI_B_EDIT,
-    SLIT_GUI_B_METER
+    SLIT_GUI_B_METER,
+    SLIT_GUI_B_CAPTURE
 } slit_gui_behaviour;
 
 enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
@@ -109,7 +110,8 @@ typedef struct slit_gui_event {
 
 `kind`는 해당 상자의 `slit_gui_behaviour`입니다. `TOGGLE`, `PICK`, `RANGE`에서는 `value`가 새
 정수 값을 담습니다. `EDIT`에서는 확정 시 `value = 0`, `SLIT_GUI_EDIT_LIVE` 실시간 변경 시
-`value = 1`이며 `text`가 호출자 버퍼 `buf`를 가리킵니다.
+`value = 1`이며 `text`가 호출자 버퍼 `buf`를 가리킵니다. `CAPTURE`(`src/mod/capture.c`)에서는
+`value`가 `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)`이고 `text`가 사람이 읽을 수 있는 키 이름입니다.
 
 ## `slit_gui_desc` 및 창 플래그
 
@@ -187,3 +189,5 @@ typedef struct slit_gui_desc {
 | `slit_gui_range(w, id, value, lo, hi, step)` | `SLIT_GUI_B_RANGE` 범위 게이지 추가 |
 | `slit_gui_edit(w, id, buf, cap, flags)` | `buf`에 연결된 `SLIT_GUI_B_EDIT` 편집 상자 추가 |
 | `slit_gui_meter(w, text, value, max, width_dip)` | 읽기 전용 `SLIT_GUI_B_METER` 진행률 미터 추가(`max <= 0`이면 불확정 상태) |
+| `slit_gui_capture(w, id, vk_mods, flags)` | *(선택 M2 `capture` 모듈)* `vk_mods` 키 조합을 입력받는 `SLIT_GUI_B_CAPTURE` 상자 추가(호출할 때만 링크) |
+| `slit_gui_key_name(vk_mods, out, cap)` | *(선택 M2 `capture` 모듈)* `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)` 값을 `Ctrl+`, `Shift+`, `Alt+`, `Win+` 및 키 이름으로 서식화 |

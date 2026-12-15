@@ -1,11 +1,13 @@
-/* rk_settings: RubraKey settings shell with Input, Candidate, Hotkeys (key-capture shell),
+/* rk_settings: RubraKey settings shell with Input, Candidate, Hotkeys (SLIT_GUI_B_CAPTURE),
  * and Appearance tabs plus Revert/Apply/Cancel. "rk_settings.exe auto <log>" runs it as a test. */
 #include "drive.h"
 
 static int tab, hangul_layout, cand_dir, cand_count = 9, theme, font_pt = 12;
 static bool moachigi, symbol_ext = true, show_gloss = true, show_chip = true, show_code = true;
 static wchar_t font_name[64] = L"Malgun Gothic";
-static wchar_t key_hangul[32] = L"Shift+Space", key_hanja[32] = L"F9 / Right Ctrl", key_code[32] = L"Ctrl+Shift+U";
+static unsigned key_hangul = SLIT_GUI_KEY_CODE(VK_SPACE, SLIT_GUI_MOD_SHIFT);
+static unsigned key_hanja  = SLIT_GUI_KEY_CODE(VK_F9, 0);
+static unsigned key_code   = SLIT_GUI_KEY_CODE('U', SLIT_GUI_MOD_CTRL | SLIT_GUI_MOD_SHIFT);
 
 static const wchar_t *const layouts[] = { L"두벌식", L"세벌식 390", L"세벌식 최종", L"모아치기" };
 static const wchar_t *const themes[] = { L"시스템", L"라이트", L"다크" };
@@ -40,11 +42,11 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_check(w, 24, L"조합 칩 표시", show_chip); slit_gui_break(w);
         slit_gui_check(w, 25, L"코드 입력기 사용", show_code); slit_gui_break(w);
     } else if (tab == 2) {
-        slit_gui_text(w, L"단축키 (키 캡처 자리)", SLIT_GUI_HEADING); slit_gui_break(w);
-        slit_gui_text(w, L"한영 전환", SLIT_GUI_NORMAL); slit_gui_edit(w, 30, key_hangul, 32, 0); slit_gui_button(w, 31, L"초기화", 0); slit_gui_break(w);
-        slit_gui_text(w, L"한자 변환", SLIT_GUI_NORMAL); slit_gui_edit(w, 32, key_hanja, 32, 0); slit_gui_button(w, 33, L"초기화", 0); slit_gui_break(w);
-        slit_gui_text(w, L"코드 입력", SLIT_GUI_NORMAL); slit_gui_edit(w, 34, key_code, 32, 0); slit_gui_button(w, 35, L"초기화", 0); slit_gui_break(w);
-        slit_gui_text(w, L"M2 CAPTURE 모듈 전까지는 입력 상자에서 키 이름을 바로 편집합니다.", SLIT_GUI_MUTED); slit_gui_break(w);
+        slit_gui_text(w, L"단축키 (키 캡처)", SLIT_GUI_HEADING); slit_gui_break(w);
+        slit_gui_text(w, L"한영 전환", SLIT_GUI_NORMAL); slit_gui_capture(w, 30, key_hangul, 0); slit_gui_button(w, 31, L"초기화", 0); slit_gui_break(w);
+        slit_gui_text(w, L"한자 변환", SLIT_GUI_NORMAL); slit_gui_capture(w, 32, key_hanja, 0); slit_gui_button(w, 33, L"초기화", 0); slit_gui_break(w);
+        slit_gui_text(w, L"코드 입력", SLIT_GUI_NORMAL); slit_gui_capture(w, 34, key_code, 0); slit_gui_button(w, 35, L"초기화", 0); slit_gui_break(w);
+        slit_gui_text(w, L"칸을 클릭하거나 Enter를 누른 뒤 원하는 키 조합을 누르세요 (Esc 취소).", SLIT_GUI_MUTED); slit_gui_break(w);
     } else {
         slit_gui_text(w, L"외관", SLIT_GUI_HEADING); slit_gui_break(w);
         slit_gui_text(w, L"테마", SLIT_GUI_NORMAL); slit_gui_choice(w, 40, themes, 3, theme); slit_gui_break(w);
@@ -76,16 +78,21 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     case 23: show_gloss = e->value; break;
     case 24: show_chip = e->value; break;
     case 25: show_code = e->value; break;
-    case 31: set_str(key_hangul, L"Shift+Space"); break;
-    case 33: set_str(key_hanja, L"F9 / Right Ctrl"); break;
-    case 35: set_str(key_code, L"Ctrl+Shift+U"); break;
+    case 30: key_hangul = (unsigned)e->value; break;
+    case 31: key_hangul = SLIT_GUI_KEY_CODE(VK_SPACE, SLIT_GUI_MOD_SHIFT); break;
+    case 32: key_hanja = (unsigned)e->value; break;
+    case 33: key_hanja = SLIT_GUI_KEY_CODE(VK_F9, 0); break;
+    case 34: key_code = (unsigned)e->value; break;
+    case 35: key_code = SLIT_GUI_KEY_CODE('U', SLIT_GUI_MOD_CTRL | SLIT_GUI_MOD_SHIFT); break;
     case 40: theme = e->value; slit_gui_set_theme(w, (slit_gui_theme)theme); break;
     case 50:
         hangul_layout = 0; cand_dir = 0; cand_count = 9; theme = 0; font_pt = 12;
         slit_gui_set_theme(w, SLIT_GUI_THEME_SYSTEM);
         moachigi = false; symbol_ext = show_gloss = show_chip = show_code = true;
         set_str(font_name, L"Malgun Gothic");
-        set_str(key_hangul, L"Shift+Space"); set_str(key_hanja, L"F9 / Right Ctrl"); set_str(key_code, L"Ctrl+Shift+U");
+        key_hangul = SLIT_GUI_KEY_CODE(VK_SPACE, SLIT_GUI_MOD_SHIFT);
+        key_hanja  = SLIT_GUI_KEY_CODE(VK_F9, 0);
+        key_code   = SLIT_GUI_KEY_CODE('U', SLIT_GUI_MOD_CTRL | SLIT_GUI_MOD_SHIFT);
         break;
     case 51: slit_gui_set_status(w, L"설정을 적용했습니다"); return false;
     case 52: ex_code = 0; slit_gui_close(w); break;
@@ -95,9 +102,8 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 
 static void script(void) {
     ex_step(L"Right x2: switch to Hotkeys tab"); ex_taps(VK_RIGHT, 2);
-    ex_step(L"Tab x2 to Hangul hotkey edit, Enter, type F9, Enter");
-    ex_taps(VK_TAB, 2); ex_tap(VK_RETURN); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
-    ex_tap('F'); ex_tap('9'); ex_tap(VK_RETURN);
+    ex_step(L"Tab x2 to Hangul hotkey capture, Enter, tap F9");
+    ex_taps(VK_TAB, 2); ex_tap(VK_RETURN); ex_tap(VK_F9);
     ex_shot(6000);
     ex_step(L"Tab, Space: reset hotkey"); ex_tap(VK_TAB); ex_tap(VK_SPACE);
     ex_step(L"Esc: Cancel button"); ex_tap(VK_ESCAPE);

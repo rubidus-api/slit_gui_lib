@@ -23,7 +23,13 @@ for e in "$root"/examples/*.c; do
     -o "$out/$n.exe" "$out/$n.o" "$out/nocrt.o" "$out/libslit.a" -lkernel32 -luser32 -lgdi32 -ladvapi32
   imports=$(x86_64-w64-mingw32-objdump -p "$out/$n.exe" | sed -n 's/^\s*DLL Name: //p' | tr '\n' ' ')
   bad=""; for d in $imports; do case $(echo "$d" | tr A-Z a-z) in kernel32.dll|user32.dll|gdi32.dll|advapi32.dll) ;; *) bad="$bad $d" ;; esac; done
-  iso=PASS; grep -q 'src_mod_' "$out/$n.map" && iso=FAIL
+  iso=PASS
+  grep -q 'src_mod_probe' "$out/$n.map" && iso=FAIL
+  if grep -qE 'slit_gui_capture|slit_gui_key_name' "$e"; then
+    grep -q 'src_mod_capture' "$out/$n.map" || iso=FAIL
+  else
+    grep -q 'src_mod_' "$out/$n.map" && iso=FAIL
+  fi
   echo "example $n: $(wc -c < "$out/$n.exe") bytes; imports: $imports; isolation: $iso${bad:+; bad imports:$bad}"
   [ "$iso" = PASS ] && [ -z "$bad" ] || fail=1
 done

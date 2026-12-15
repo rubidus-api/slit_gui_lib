@@ -44,7 +44,8 @@ typedef enum {
     SLIT_GUI_B_PICK,
     SLIT_GUI_B_RANGE,
     SLIT_GUI_B_EDIT,
-    SLIT_GUI_B_METER
+    SLIT_GUI_B_METER,
+    SLIT_GUI_B_CAPTURE
 } slit_gui_behaviour;
 
 enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
@@ -109,7 +110,9 @@ typedef struct slit_gui_event {
 
 `kind` matches the box's `slit_gui_behaviour`. For `TOGGLE`, `PICK`, and `RANGE`, `value` holds
 the new integer state. For `EDIT`, `value` is `0` on commit (`1` on opt-in live `SLIT_GUI_EDIT_LIVE`
-change) and `text` points to the caller buffer `buf`.
+change) and `text` points to the caller buffer `buf`. For `CAPTURE` (`src/mod/capture.c`), `value`
+holds `(unsigned)vk_mods` (`SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)`) and `text` is the formatted
+key name.
 
 ## `slit_gui_desc` and window flags
 
@@ -187,3 +190,5 @@ typedef struct slit_gui_desc {
 | `slit_gui_range(w, id, value, lo, hi, step)` | Emit `SLIT_GUI_B_RANGE` bar gauge |
 | `slit_gui_edit(w, id, buf, cap, flags)` | Emit `SLIT_GUI_B_EDIT` box bound to `buf` |
 | `slit_gui_meter(w, text, value, max, width_dip)` | Emit read-only `SLIT_GUI_B_METER` progress bar (`max <= 0` for indeterminate) |
+| `slit_gui_capture(w, id, vk_mods, flags)` | *(Optional M2 `capture` module)* Emit `SLIT_GUI_B_CAPTURE` key-binding box displaying `vk_mods`; linked only when called |
+| `slit_gui_key_name(vk_mods, out, cap)` | *(Optional M2 `capture` module)* Format `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)` into `out` (`Ctrl+`, `Shift+`, `Alt+`, `Win+`, named keys, `Hangul`, `Right Ctrl`, etc.) |

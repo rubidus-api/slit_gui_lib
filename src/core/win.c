@@ -2,6 +2,7 @@
  * RFC-0002). One window class; the panel inside; the edit area as a native EDIT. No C runtime. */
 #include "../slit_gui.h"
 #include "win_core.h"
+#include "mod_api.h"
 #ifndef WM_MOUSEHWHEEL
 #define WM_MOUSEHWHEEL 0x020E
 #endif
@@ -317,6 +318,9 @@ static slit_gui_status check_win(const slit__win *w) {
     if (!slit__life_alive(&w->life) || !w->hwnd) return SLIT_GUI_E_STATE;
     return SLIT_GUI_OK;
 }
+slit__panel *slit__win_panel(slit__win *w) {
+    return check_win(w) == SLIT_GUI_OK ? &w->panel : NULL;
+}
 static slit_gui_status put(slit__win *w, const slit__box *b) {
     slit_gui_status st = check_win(w);
     if (st != SLIT_GUI_OK) return st;
@@ -438,7 +442,8 @@ bool slit_gui_box_rect(const slit__win *w, int id, int index, RECT *out_rect) {
 
 static unsigned mods(void) {
     return (GetKeyState(VK_SHIFT) < 0 ? SLIT__M_SHIFT : 0) | (GetKeyState(VK_CONTROL) < 0 ? SLIT__M_CTRL : 0) |
-           (GetKeyState(VK_MENU) < 0 ? SLIT__M_ALT : 0);
+           (GetKeyState(VK_MENU) < 0 ? SLIT__M_ALT : 0) |
+           ((GetKeyState(VK_LWIN) < 0 || GetKeyState(VK_RWIN) < 0) ? SLIT__M_WIN : 0);
 }
 static void after(slit__win *w, int consumed, const slit__event *e) {
     if (!slit__life_alive(&w->life)) return;
@@ -733,6 +738,14 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         }
         break;
     case WM_KEYDOWN: case WM_SYSKEYDOWN: {
+        if (w->panel.capturing >= 0) {
+            if (wp != VK_PROCESSKEY) {
+                int c = slit__panel_capture_key(&w->panel, (unsigned)wp, mods(), 0, (int)((lp >> 24) & 1L), &e);
+                if (c) after(w, 1, &e);
+            }
+            res = 0; handled = true;
+            break;
+        }
         if (wp == VK_PROCESSKEY) break;
         if (m == WM_SYSKEYDOWN && wp == VK_MENU) {
             if (!(lp & (1L << 30))) w->alt_used = 0;
@@ -764,10 +777,17 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         }
         break;
     }
-    case WM_SYSCHAR:
-        if (w->alt_used) { res = 0; handled = true; }
+    case WM_CHAR: case WM_SYSCHAR:
+        if (w->panel.capturing >= 0) { res = 0; handled = true; break; }
+        if (m == WM_SYSCHAR && w->alt_used) { res = 0; handled = true; }
         break;
     case WM_SYSKEYUP: case WM_KEYUP:
+        if (w->panel.capturing >= 0) {
+            int c = slit__panel_capture_key(&w->panel, (unsigned)wp, mods(), 1, (int)((lp >> 24) & 1L), &e);
+            if (c) after(w, 1, &e);
+            res = 0; handled = true;
+            break;
+        }
         if (wp == VK_MENU) {
             int was_shown = w->panel.show_keys;
             if (slit__panel_alt(&w->panel, 0)) InvalidateRect(h, NULL, FALSE);
@@ -775,10 +795,14 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         }
         break;
     case WM_SYSCOMMAND:
-        if ((wp & 0xFFF0) == SC_KEYMENU && lp == 0) { res = 0; handled = true; }
+        if (((wp & 0xFFF0) == SC_KEYMENU && lp == 0) ||
+            (w->panel.capturing >= 0 && (wp & 0xFFF0) == SC_KEYMENU)) {
+            res = 0; handled = true;
+        }
         break;
     case WM_KILLFOCUS:
         w->alt_used = 0; w->win_drag = 0;
+        slit__panel_capture_cancel(&w->panel);
         if (slit__panel_alt(&w->panel, 0) | slit__panel_cancel_press(&w->panel))
             InvalidateRect(h, NULL, FALSE);
         break;

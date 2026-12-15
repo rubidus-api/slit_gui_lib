@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [Unreleased]
+
+## [0.0.12] - 2026-12-16
+
+### Added
+
+- Optional M2 `capture` module (`src/mod/capture.c`, `1,712 B` `.text` at x64 `-Os`) behind a
+  zero-overhead core plugin hook (`src/core/mod_api.h`, `slit__capture_ops`), adding
+  `SLIT_GUI_B_CAPTURE`, `SLIT_GUI_MOD_*`, `SLIT_GUI_KEY_CODE`, `slit_gui_capture`, and
+  `slit_gui_key_name` (unused binaries still link zero bytes of `src/mod/`).
+- Wired `examples/rk_settings.c` Hotkeys tab (`단축키`) directly to live `slit_gui_capture`
+  controls.
+
+### Changed
+
+- New icon: the double-slit experiment (two slits, crossing wavefronts and the computed bright and
+  dark fringes), white on `#9b1b30`, fitted per size in `resources/slit_gui.ico` (16-256) and as SVG
+  (`icon.svg` plus pixel-fitted 16/20/24/32 SVGs), drawn by `ops/scripts/make-icon.py`.
+
 ## [0.0.11] - 2026-12-15
 
 ### Added

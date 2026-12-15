@@ -11,7 +11,14 @@ build=${BUILD_DIR:-$root/build}; stage=$build/dist/$name; dist=${DIST_DIR:-$root
 sh "$root/tests/win/build.sh" >/dev/null           # the examples, with the import and isolation checks
 rm -rf "$stage"; mkdir -p "$stage/include" "$stage/lib" "$stage/examples/expected" "$dist"
 cp "$root/src/slit_gui.h" "$stage/include/"
-x86_64-w64-mingw32-ar rcs "$stage/lib/libslit.a" "$build"/win/obj/src_core_*.o   # no probe module
+mod_objs=""
+for o in "$build"/win/obj/src_mod_*.o; do
+  [ -e "$o" ] || continue
+  [ "$(basename "$o")" = "src_mod_probe.o" ] && continue
+  mod_objs="$mod_objs $o"
+done
+# shellcheck disable=SC2086
+x86_64-w64-mingw32-ar rcs "$stage/lib/libslit.a" "$build"/win/obj/src_core_*.o $mod_objs   # no probe module
 cp "$root"/examples/*.c "$root"/examples/*.h "$root/examples/README.md" "$stage/examples/"
 cp "$root"/examples/expected/*.txt "$stage/examples/expected/"
 for e in "$root"/examples/*.c; do n=$(basename "$e" .c); [ "$n" = nocrt ] || cp "$build/win/$n.exe" "$stage/examples/"; done

@@ -8,7 +8,7 @@
 /* Behaviours in the core. EDIT opens the edit area (RFC-0002); KEYS, CAPTURE and MENU belong to
  * their modules and join this list there. */
 enum { SLIT__B_NONE, SLIT__B_PRESS, SLIT__B_TOGGLE, SLIT__B_PICK, SLIT__B_RANGE, SLIT__B_EDIT,
-       SLIT__B_METER };
+       SLIT__B_METER, SLIT__B_CAPTURE };
 enum { SLIT__PICK_RADIO, SLIT__PICK_CHOICE, SLIT__PICK_TAB };                  /* PICK's form */
 enum { SLIT__S_NORMAL, SLIT__S_MUTED, SLIT__S_HEADING, SLIT__S_ERROR, SLIT__S_KEY,
        SLIT__S_SUCCESS, SLIT__S_WARN, SLIT__S_BOLD = 0x10 };                   /* style */

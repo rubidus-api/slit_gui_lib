@@ -147,6 +147,9 @@ slit__paint slit__box_paint(const slit__box *b, unsigned state, const slit__look
         if (!(b->buf && b->cap > 0 && b->buf[0]) && b->text && b->len != 0 && !(b->flags & SLIT__BF_DISABLED))
             p.fg = k->c[SLIT__C_MUTED];
     }
+    if (b->behaviour == SLIT__B_CAPTURE) {
+        p.has_fill = 1; p.fill = k->c[SLIT__C_BG2]; p.font = SLIT__FONT_KEY;
+    }
     if (b->behaviour == SLIT__B_METER) { p.has_fill = 1; p.fill = k->c[SLIT__C_BG2]; }
     if (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_CHOICE) { p.has_fill = 1; p.fill = k->c[SLIT__C_BG2]; }
     if (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_TAB && b->value) {
@@ -154,7 +157,8 @@ slit__paint slit__box_paint(const slit__box *b, unsigned state, const slit__look
     }
     if ((state & SLIT__ST_HOVER) && !(state & SLIT__ST_PRESSED) && !(b->flags & (SLIT__BF_DISABLED | SLIT__BF_RGB))) {
         if (!p.has_fill) { p.has_fill = 1; p.fill = k->c[SLIT__C_BG2]; }
-        else if (b->behaviour == SLIT__B_EDIT || (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_CHOICE))
+        else if (b->behaviour == SLIT__B_EDIT || b->behaviour == SLIT__B_CAPTURE ||
+                 (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_CHOICE))
             p.fill = k->c[SLIT__C_BG3];
         else if (b->behaviour == SLIT__B_PRESS && !(b->flags & SLIT__BF_DEFAULT)) p.fill = k->c[SLIT__C_SELECT];
     }

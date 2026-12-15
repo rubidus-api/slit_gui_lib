@@ -44,8 +44,8 @@ EX_ void ex_logs(const wchar_t *s, int n) {
 EX_ void ex_say(const wchar_t *s) { ex_logs(s, ex_len(s)); }
 /* "EDIT id 6 value 0 text "abc"": the line the expected files hold. Also shown in the edit line. */
 EX_ void ex_event(slit_gui_win *w, const slit_gui_event *e) {
-    static const wchar_t *const kinds[] = { L"-", L"PRESS", L"TOGGLE", L"PICK", L"RANGE", L"EDIT" };
-    wchar_t s[600]; int n = ex_cat(s, 0, kinds[e->kind >= 0 && e->kind <= 5 ? e->kind : 0]);
+    static const wchar_t *const kinds[] = { L"-", L"PRESS", L"TOGGLE", L"PICK", L"RANGE", L"EDIT", L"METER", L"CAPTURE" };
+    wchar_t s[600]; int n = ex_cat(s, 0, kinds[e->kind >= 0 && e->kind <= 7 ? e->kind : 0]);
     n = ex_cat(s, n, L" id "); n = ex_int(s, n, e->id);
     if (e->index) { n = ex_cat(s, n, L" index "); n = ex_int(s, n, e->index); }
     n = ex_cat(s, n, L" value "); n = ex_int(s, n, e->value);
