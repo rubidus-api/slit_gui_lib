@@ -1,11 +1,11 @@
-/* settings: a settings window, as Jamotong's (RFC-0002 section 2). Every core behaviour once:
+/* settings: a settings window, as RubraKey's (RFC-0002 section 2). Every core behaviour once:
  * a check, radio buttons, a choice, a range, a one-line and a multi-line edit, OK and Cancel,
  * a long note that wraps, and the scroll bar. "settings.exe auto <log>" runs it as a test. */
 #include "drive.h"
 
 static bool mute;
 static int hand = 2, layout_, volume = 50;
-static wchar_t name[64] = L"Jamotong", notes[512] = L"First line";
+static wchar_t name[64] = L"RubraKey", notes[512] = L"First line";
 static const wchar_t *const layouts[] = { L"2-set", L"3-set", L"390" };
 
 static void describe(slit_gui_win *w, void *u) {

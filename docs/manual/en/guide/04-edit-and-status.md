@@ -31,9 +31,20 @@ slit_gui_edit(w, 6, name, 64, 0);
 ```
 
 When the user commits a single-line edit with `Enter` (or `Tab`), SlitGUI copies the trimmed text back
-into `buf`, closes the bottom edit bar, and fires `on_event` with `kind = SLIT_GUI_B_EDIT` and
-`e->text = buf`. Pressing `Esc` discards uncommitted edits and restores the previous value without
-firing `on_event`.
+into `buf`, closes the bottom edit bar, and fires `on_event` with `kind = SLIT_GUI_B_EDIT`,
+`e->value = 0`, and `e->text = buf`. Pressing `Esc` closes the editor and fires no event (when
+`SLIT_GUI_EDIT_LIVE` is not set, `buf` keeps its previous value).
+
+### Placeholders and live change events (`SLIT_GUI_EDIT_LIVE`)
+
+- **Placeholder hint**: set `box.text` alongside `buf` on a `SLIT_GUI_B_EDIT` box. Whenever
+  `buf[0] == 0` while closed, the box renders `box.text` in `SLIT_GUI_MUTED`; as soon as `buf` is
+  non-empty, `box.text` is ignored and the buffer's first line renders instead.
+- **Live `EN_CHANGE` updates**: add `SLIT_GUI_EDIT_LIVE` to `box.flags` for instant search or URL
+  preview fields. Each `EN_CHANGE` copies the current text into `buf` and fires `on_event` with
+  `e->value = 1` without destroying the native `EDIT` control or interrupting caret placement and
+  IME composition (`e->value = 0` still fires when committed). Note that because live changes write
+  directly into `buf`, copy a backup before opening if you need `Esc` to revert live edits.
 
 ## Multi-line edit (`SLIT_GUI_MULTILINE`)
 

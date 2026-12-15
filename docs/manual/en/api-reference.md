@@ -43,18 +43,19 @@ typedef enum {
     SLIT_GUI_B_TOGGLE,
     SLIT_GUI_B_PICK,
     SLIT_GUI_B_RANGE,
-    SLIT_GUI_B_EDIT
+    SLIT_GUI_B_EDIT,
+    SLIT_GUI_B_METER
 } slit_gui_behaviour;
 
 enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
 enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_GUI_KEY,
-       SLIT_GUI_BOLD = 0x10 };
+       SLIT_GUI_SUCCESS, SLIT_GUI_WARN, SLIT_GUI_BOLD = 0x10 };
 enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
        SLIT_GUI_ALIGN_RIGHT = 128,
        SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
-       SLIT_GUI_EDIT_DOCKED = 1024 };
+       SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048 };
 ```
 
 ## `slit_gui_box`
@@ -81,13 +82,13 @@ typedef struct slit_gui_box {
 | Field | Notes |
 |---|---|
 | `id`, `index` | Focus/event identity across rebuilds; leave `0` for `SLIT_GUI_B_NONE` |
-| `text`, `len` | Label text; `len = -1` measures up to the terminating `0` |
+| `text`, `len` | Label text (or `MUTED` placeholder for empty `EDIT`, or overlay label for `METER`); `len = -1` measures up to `0` |
 | `behaviour` | One of `slit_gui_behaviour` |
 | `form` | For `SLIT_GUI_B_PICK`: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, or `SLIT_GUI_TAB` |
-| `style` | Text style (`NORMAL`..`KEY`), optionally combined with `SLIT_GUI_BOLD` |
-| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED` |
+| `style` | Text style (`NORMAL`..`WARN`), optionally combined with `SLIT_GUI_BOLD` |
+| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE` |
 | `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
-| `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment) |
+| `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment; `METER`: `value`/`min`..`max`, or `max <= 0` for indeterminate) |
 | `group` | Exclusive radio/tab group identifier |
 | `choices` | Array of label pointers for `SLIT_GUI_CHOICE` covering `min`..`max` |
 | `buf`, `cap` | Caller-owned `wchar_t` buffer and capacity (in UTF-16 units) for `SLIT_GUI_B_EDIT` |
@@ -107,8 +108,8 @@ typedef struct slit_gui_event {
 ```
 
 `kind` matches the box's `slit_gui_behaviour`. For `TOGGLE`, `PICK`, and `RANGE`, `value` holds
-the new integer state. For `EDIT`, `text` points to the caller buffer `buf` immediately after the
-commit.
+the new integer state. For `EDIT`, `value` is `0` on commit (`1` on opt-in live `SLIT_GUI_EDIT_LIVE`
+change) and `text` points to the caller buffer `buf`.
 
 ## `slit_gui_desc` and window flags
 
@@ -185,3 +186,4 @@ typedef struct slit_gui_desc {
 | `slit_gui_choice(w, id, choices, n, value)` | Emit `SLIT_GUI_CHOICE` inline picker over `0`..`n-1` |
 | `slit_gui_range(w, id, value, lo, hi, step)` | Emit `SLIT_GUI_B_RANGE` bar gauge |
 | `slit_gui_edit(w, id, buf, cap, flags)` | Emit `SLIT_GUI_B_EDIT` box bound to `buf` |
+| `slit_gui_meter(w, text, value, max, width_dip)` | Emit read-only `SLIT_GUI_B_METER` progress bar (`max <= 0` for indeterminate) |

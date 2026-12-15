@@ -33,7 +33,11 @@ static bool matches(int i) { return has_sub(items[i].tag, query) || has_sub(item
 static void describe(slit_gui_win *w, void *u) {
     (void)u;
     slit_gui_text(w, L"Filter", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 1, query, 32, 0);
+    slit_gui_put(w, &(slit_gui_box){
+        .id = 1, .text = L"Type to filter...", .len = -1,
+        .behaviour = SLIT_GUI_B_EDIT, .flags = SLIT_GUI_EDIT_LIVE,
+        .buf = query, .cap = 32
+    });
     slit_gui_button(w, 2, L"Clear", query[0] ? 0u : SLIT_GUI_DISABLED);
     slit_gui_button(w, 3, L"All", 0);
     slit_gui_button(w, 4, L"None", 0);
@@ -55,7 +59,11 @@ static void describe(slit_gui_win *w, void *u) {
 
     wchar_t sum[40]; int n = ex_cat(sum, 0, L"Selected: ");
     n = ex_int(sum, n, picked); n = ex_cat(sum, n, L" / "); n = ex_int(sum, n, ITEMS); sum[n] = 0;
-    slit_gui_text(w, sum, SLIT_GUI_MUTED);
+    slit_gui_put(w, &(slit_gui_box){
+        .text = sum, .len = -1, .behaviour = SLIT_GUI_B_METER,
+        .style = !shown ? SLIT_GUI_WARN : picked > 0 ? SLIT_GUI_SUCCESS : SLIT_GUI_NORMAL,
+        .value = picked, .max = ITEMS, .width = 150
+    });
     slit_gui_fill(w);
     slit_gui_button(w, 5, L"Apply", SLIT_GUI_DEFAULT | (picked ? 0u : SLIT_GUI_DISABLED));
     slit_gui_button(w, 6, L"Close", SLIT_GUI_CANCEL);

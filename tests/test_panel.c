@@ -964,4 +964,54 @@ static void arrow_nav_and_multiline_chrome(void) {
           "docked X closes edit");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); return T_END("test_panel"); }
+static void meter_live_edit_and_placeholder(void) {
+    rec_port rpn; slit__port Pn = rec_port_make(&rpn, 8, 20);
+    slit__box bn[10]; slit__item itn[10]; wchar_t lbn[512]; slit__frag frn[24];
+    memset(bn, 0, sizeof bn);
+    wchar_t live_buf[32] = L"", commit_buf[32] = L"stay";
+    bn[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"Type filter...",
+                         .len = 14, .buf = live_buf, .cap = 32, .flags = SLIT__BF_EDIT_LIVE };
+    bn[1] = (slit__box){ .kind = SLIT__BREAK };
+    bn[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_METER, .text = L"50% busy",
+                         .len = 8, .style = SLIT__S_SUCCESS, .value = 50, .max = 100, .width = 160 };
+    bn[3] = (slit__box){ .kind = SLIT__BREAK };
+    bn[4] = (slit__box){ .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_METER, .text = L"Working...",
+                         .len = 10, .style = SLIT__S_WARN, .value = 20, .max = 0, .width = 160 };
+    bn[5] = (slit__box){ .kind = SLIT__BREAK };
+    bn[6] = (slit__box){ .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT,
+                         .buf = commit_buf, .cap = 32 };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bn; q.n = 7; q.items = itn; q.labels = lbn; q.label_cap = 512; q.frags = frn; q.frag_cap = 24;
+    slit__panel_metrics(&q, 16, 8, 96, 1);
+    q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &Pn, (slit__rect){ 0, 0, 320, 240 }) == 0, "meter/live layout ok");
+
+    /* Tab skips both read-only meters (2, 4) and lands directly on second EDIT box (6) */
+    slit__event E;
+    CHECK(slit__panel_key(&q, &Pn, SLIT__K_TAB, 0, &E) == 1 && q.focus == 6,
+          "Tab skips SLIT__B_METER boxes: focus=%d", q.focus);
+
+    /* Paint checks: placeholder renders in MUTED color, meter draws fill + dual-clip + clip restore */
+    rec_port_clear(&rpn);
+    slit__panel_paint(&q, &Pn);
+    CHECK(strstr(rpn.log, "\"Type filter...\"") != 0 && strstr(rpn.log, "#595066") != 0,
+          "empty EDIT renders placeholder text in MUTED: %s", rpn.log);
+    char expected_fill[16];
+    snprintf(expected_fill, sizeof expected_fill, "#%06x", slit__look_light.c[SLIT__C_SUCCESS]);
+    CHECK(strstr(rpn.log, expected_fill) != 0 && strstr(rpn.log, "clip none\nclip ") != 0,
+          "SUCCESS meter draws fill + clipped text + restores content clip: %s", rpn.log);
+    CHECK(strstr(rpn.log, "\"Working...\"") != 0, "indeterminate meter renders label");
+
+    /* Live edit delivers EN_CHANGE event (value == 1) while staying open; non-live edit ignores live call */
+    CHECK(slit__panel_edit_open(&q, &Pn, 0) == 1 && q.editing == 0, "open live edit box");
+    CHECK(slit__panel_edit_live(&q, L"rubra", 5, &E) == 1 && E.kind == SLIT__B_EDIT &&
+          E.id == 1 && E.value == 1 && q.editing == 0 && live_buf[0] == L'r' && live_buf[4] == L'a' && live_buf[5] == 0,
+          "live edit keeps editing open and sets value=1");
+    CHECK(slit__panel_edit_open(&q, &Pn, 6) == 1 && q.editing == 6, "open non-live edit box");
+    CHECK(slit__panel_edit_live(&q, L"nope", 4, &E) == 0 && E.kind == 0 && commit_buf[0] == L's',
+          "non-live edit ignores slit__panel_edit_live");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); return T_END("test_panel"); }

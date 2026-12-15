@@ -28,8 +28,18 @@ slit_gui_edit(w, 6, name, 64, 0);
 ```
 
 `Enter`(또는 `Tab`)로 확정하면 편집한 문자열을 `buf`에 복사한 뒤 편집 줄을 닫고, `on_event`에
-`kind = SLIT_GUI_B_EDIT`, `e->text = buf`를 보냅니다. `Esc`를 누르면 변경 내용을 버리고 이벤트를
-발생시키지 않은 채 닫습니다.
+`kind = SLIT_GUI_B_EDIT`, `e->value = 0`, `e->text = buf`를 보냅니다. `Esc`를 누르면 이벤트 없이
+닫습니다(`SLIT_GUI_EDIT_LIVE`가 없으면 `buf`는 이전 값 그대로 유지됩니다).
+
+### 플레이스홀더와 실시간 변경 알림 (`SLIT_GUI_EDIT_LIVE`)
+
+- **빈 칸 플레이스홀더**: `SLIT_GUI_B_EDIT` 상자에 `buf`와 함께 `box.text`를 지정하면, 버퍼가 비어
+  있는(`buf[0] == 0`) 닫힌 상태에서 `box.text`가 `SLIT_GUI_MUTED` 색으로 표시됩니다. 글자가 들어
+  있으면 `buf`의 첫 줄이 정상 전경색으로 그려집니다.
+- **실시간 `EN_CHANGE` 이벤트**: `box.flags`에 `SLIT_GUI_EDIT_LIVE`를 켜면 입력 도중 `EN_CHANGE`마다
+  `buf`를 갱신하고 `on_event`로 `e->value = 1` 이벤트를 즉시 보냅니다(확정 시에는 `e->value = 0`).
+  열려 있는 네이티브 `EDIT` 컨트롤을 닫거나 재생성하지 않으므로 실시간 `describe` 재빌드 중에도
+  캐럿 위치와 IME 조합이 끊기지 않습니다. (`Esc` 복구가 필요한 필드는 열기 전에 백업하세요.)
 
 ## 여러 줄 편집 (`SLIT_GUI_MULTILINE`)
 

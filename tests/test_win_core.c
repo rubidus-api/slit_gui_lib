@@ -112,8 +112,11 @@ static void box_validate(void) {
     CHECK(slit__box_validate(SLIT__B_RANGE, 0, SLIT__S_NORMAL, 0u, -10, 10, 0, 0, 0, 40) == 0, "RANGE valid");
     CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL, SLIT__BF_MULTILINE, 0, 0, 0, 1, 32, 0) == 0, "EDIT valid");
     CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL,
-                             SLIT__BF_MULTILINE | SLIT__BF_EDIT_INLINE | SLIT__BF_EDIT_NOWRAP | SLIT__BF_EDIT_DOCKED,
-                             0, 0, 0, 1, 32, 0) == 0, "EDIT inline/docked + nowrap valid");
+                             SLIT__BF_MULTILINE | SLIT__BF_EDIT_INLINE | SLIT__BF_EDIT_NOWRAP |
+                             SLIT__BF_EDIT_DOCKED | SLIT__BF_EDIT_LIVE,
+                             0, 0, 0, 1, 32, 0) == 0, "EDIT inline/docked/live + nowrap valid");
+    CHECK(slit__box_validate(SLIT__B_METER, 0, SLIT__S_SUCCESS, 0u, 0, 100, 0, 0, 0, 120) == 0, "METER SUCCESS valid");
+    CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_WARN | SLIT__S_BOLD, 0u, 0, 0, 0, 0, 0, 0) == 0, "WARN|BOLD valid");
     CHECK(slit__box_validate(SLIT__B_PRESS, 0, SLIT__S_NORMAL, SLIT__BF_ALIGN_LEFT, 0, 0, 0, 0, 0, 60) == 0, "ALIGN_LEFT valid");
     CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_NORMAL, SLIT__BF_ALIGN_CENTER, 0, 0, 0, 0, 0, 60) == 0, "ALIGN_CENTER valid");
     CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_NORMAL, SLIT__BF_ALIGN_RIGHT, 0, 0, 0, 0, 0, 60) == 0, "ALIGN_RIGHT valid");
@@ -122,8 +125,8 @@ static void box_validate(void) {
 
     CHECK(slit__box_validate(-1, 0, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "bad behaviour");
     CHECK(slit__box_validate(99, 0, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "out-of-range behaviour");
-    CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_KEY | SLIT__S_MUTED, 0u, 0, 0, 0, 0, 0, 0) < 0, "mixed styles rejected");
-    CHECK(slit__box_validate(SLIT__B_NONE, 0, 0, 0x800u, 0, 0, 0, 0, 0, 0) < 0, "unknown flags rejected");
+    CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_KEY | SLIT__S_ERROR, 0u, 0, 0, 0, 0, 0, 0) < 0, "out-of-range combined style rejected");
+    CHECK(slit__box_validate(SLIT__B_NONE, 0, 0, 0x1000u, 0, 0, 0, 0, 0, 0) < 0, "unknown flags rejected");
     CHECK(slit__box_validate(SLIT__B_PICK, 9, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "bad PICK form rejected");
     CHECK(slit__box_validate(SLIT__B_PICK, SLIT__PICK_CHOICE, 0, 0u, 2, 1, 1, 0, 0, 0) < 0, "CHOICE min>max rejected");
     CHECK(slit__box_validate(SLIT__B_PICK, SLIT__PICK_CHOICE, 0, 0u, 0, 1, 0, 0, 0, 0) < 0, "CHOICE NULL choices rejected");
@@ -209,11 +212,37 @@ static void wheel_and_popup_fit(void) {
     CHECK(cw == 56 && ch == 56, "auto-fit popup adds hbar height: %dx%d", cw, ch);
 }
 
+static void edit_commit_on_rebuild(void) {
+    rec_port rp; slit__port P = rec_port_make(&rp, 8, 20);
+    wchar_t eb1[32] = L"old", eb2[32] = L"other";
+    slit__box bx[2]; memset(bx, 0, sizeof bx);
+    bx[0] = (slit__box){ .id = 10, .index = 0, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = eb1, .cap = 32 };
+    bx[1] = (slit__box){ .id = 10, .index = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = eb2, .cap = 32 };
+    slit__panel p; memset(&p, 0, sizeof p); p.box = bx; p.n = 2;
+
+    slit__box was = bx[0];
+    memcpy(rp.edit, L"unsaved", 8 * sizeof *rp.edit);
+    slit__event e;
+    /* 1. Box still present with matching id+index -> no rebuild commit */
+    CHECK(slit__edit_commit_if_gone(&p, &was, 1, &P, &e) == 0 && e.kind == 0 && eb1[0] == L'o',
+          "surviving EDIT box does not fire gone-commit");
+    /* 2. Box removed or swapped out on rebuild -> commits native edit text */
+    p.n = 1; bx[0] = bx[1]; /* only index 1 remains, index 0 disappeared */
+    CHECK(slit__edit_commit_if_gone(&p, &was, 1, &P, &e) == 1 && e.kind == SLIT__B_EDIT &&
+          e.id == 10 && e.index == 0 && eb1[0] == L'u' && eb1[6] == L'd',
+          "disappeared EDIT box commits native text on rebuild");
+    /* 3. Not open or zero cap -> no commit */
+    CHECK(slit__edit_commit_if_gone(&p, &was, 0, &P, &e) == 0 && e.kind == 0, "closed edit emits nothing");
+    was.cap = 0;
+    CHECK(slit__edit_commit_if_gone(&p, &was, 1, &P, &e) == 0 && e.kind == 0, "zero-cap edit emits nothing");
+}
+
 int main(void) {
     desc_normalize();
     arena_plan_bind();
     box_validate();
     lifetime();
     wheel_and_popup_fit();
+    edit_commit_on_rebuild();
     return T_END("test_win_core");
 }

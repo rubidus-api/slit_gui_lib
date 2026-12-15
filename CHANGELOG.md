@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 This project follows Keep a Changelog.
 
+## [0.0.11] - 2026-12-15
+
+### Added
+
+- `SLIT_GUI_B_METER` behaviour and `slit_gui_meter` helper for read-only proportional progress and
+  indeterminate busy bars (`max <= 0`) with auto-contrasted overlaid text.
+- `SLIT_GUI_EDIT_LIVE` (`2048`) box flag for live `EN_CHANGE` notifications (`e->value = 1`) without
+  recreating the native `EDIT` control or interrupting caret/IME composition.
+- Empty `SLIT_GUI_B_EDIT` placeholder rendering (`box.text` in `SLIT_GUI_MUTED` when `buf[0] == 0`)
+  and `SLIT_GUI_SUCCESS` / `SLIT_GUI_WARN` semantic styles.
+- `tests/lib-check.sh` modular core/module budgets (`1-C`: core `<= 56 KiB` / `<= 4,200` lines, per
+  module `<= 6 KiB`, RubraKey set `<= 68 KiB`) and `slit__edit_commit_if_gone` L3 unit test.
+
+### Changed
+
+- Rebranded `examples/settings.c` from `Jamotong` to `RubraKey` and updated `examples/filter.c` to
+  demonstrate live filtering (`SLIT_GUI_EDIT_LIVE`), placeholder text, and `SLIT_GUI_B_METER`.
+- Modernized `ops/CONTEXT.md`, `ops/BACKLOGS.md`, and `ops/MAP.md` (`sot-check` 0 findings) and
+  refreshed official Windows 11 manual/README screenshots.
+
 ## [0.0.10] - 2026-12-14
 
 ### Added

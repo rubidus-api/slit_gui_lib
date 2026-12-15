@@ -7,16 +7,18 @@
 
 ## 일반 텍스트와 스타일 (`SLIT_GUI_B_NONE`)
 
-동작이 없는 일반 텍스트(`SLIT_GUI_B_NONE`, 기본값 0)는 탭 이동 포커스를 받지 않으며 다섯 가지
+동작이 없는 일반 텍스트(`SLIT_GUI_B_NONE`, 기본값 0)는 탭 이동 포커스를 받지 않으며 일곱 가지
 스타일과 `SLIT_GUI_BOLD` 조합으로 화면 구조를 구분합니다:
 
 | 스타일 상수 | 표시 모양 | 주요 용도 |
 |---|---|---|
 | `SLIT_GUI_NORMAL` | 기본 전경색 | 입력 항목 이름, 본문 |
-| `SLIT_GUI_MUTED` | 흐린 보조색 | 도움말, 개수 요약, 줄바꿈 설명 |
+| `SLIT_GUI_MUTED` | 흐린 보조색 | 도움말, 플레이스홀더, 줄바꿈 설명 |
 | `SLIT_GUI_HEADING` | 강조된 제목 스타일 | 구역 제목 |
-| `SLIT_GUI_ERROR` | 경고/오류 색 | 입력 검증 오류 메시지 |
+| `SLIT_GUI_ERROR` | 경고/오류 색 | 입력 검증 오류, 체크섬 불일치 |
 | `SLIT_GUI_KEY` | 키캡/배지 강조 스타일 | 단축키 표기, 줄 번호, 분류 태그 |
+| `SLIT_GUI_SUCCESS` | 대비가 확보된 녹색 | 최신 상태 배지, 완료 게이지 |
+| `SLIT_GUI_WARN` | 대비가 확보된 주황/호박색 | 업데이트 알림, 주의 배지 |
 | `... \| SLIT_GUI_BOLD` | 굵은 글꼴 조합 | 강조된 상태나 오류 문구 |
 
 ```c
@@ -95,6 +97,21 @@ slit_gui_choice(w, 11, themes, 3, theme_idx);
 ```c
 slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
 slit_gui_range(w, 5, volume, 0, 100, 10);
+```
+
+## 읽기 전용 진행률 미터 (`SLIT_GUI_B_METER`)
+
+`SLIT_GUI_B_METER`(또는 `slit_gui_meter`)는 키보드 포커스를 건너뛰는 읽기 전용 진행률 막대입니다.
+1 px 외곽선 안에 `value`/`max` 비율(또는 `max <= 0`일 때 불확정 작업 막대)을 채우고, 중앙
+오버레이 문구(`box.text`)의 색상을 채움 경계 기준으로 자동 전환해 라이트/다크 테마 모두에서
+가독성을 유지합니다. `SLIT_GUI_SUCCESS`, `SLIT_GUI_WARN`, `SLIT_GUI_ERROR`, `SLIT_GUI_SWATCH`로
+채움 색을 지정할 수 있습니다.
+
+```c
+slit_gui_put(w, &(slit_gui_box){
+    .text = L"42%  2.4 / 5.7 MB", .len = -1, .behaviour = SLIT_GUI_B_METER,
+    .style = SLIT_GUI_SUCCESS, .value = 42, .max = 100, .width = 160
+});
 ```
 
 ## 색상 견본 (`SLIT_GUI_SWATCH`)

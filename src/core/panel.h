@@ -86,6 +86,7 @@ int slit__panel_alt(slit__panel *p, int on);
 /* The edit area (RFC-0002). Open on an EDIT box: L1 shows the native box with its text. While
  * it is open the native box sends Enter, Ctrl+Enter, Esc and Tab here (slit__panel_key does). */
 int slit__panel_edit_open(slit__panel *p, const slit__port *port, int box);
+int slit__panel_edit_live(slit__panel *p, const wchar_t *text, int len, slit__event *e);
 int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, slit__event *e);
 
 /* Scroll so box b's lines and horizontal span are visible. */

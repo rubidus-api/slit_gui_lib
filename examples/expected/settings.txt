@@ -2,6 +2,6 @@ TOGGLE id 1 value 1
 PICK id 3 value 1
 PICK id 4 value 1
 RANGE id 5 value 60
-EDIT id 6 value 0 text "Jamotongx"
+EDIT id 6 value 0 text "RubraKeyx"
 EDIT id 7 value 0 text "First linea|/b"
 PRESS id 9 value 0

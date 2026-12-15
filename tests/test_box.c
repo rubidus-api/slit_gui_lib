@@ -36,6 +36,11 @@ static void labels(void) {
     wchar_t buf[16] = L"one\r\ntwo";
     b = mk(SLIT__B_EDIT, L"ignored"); b.buf = buf; b.cap = 16;
     n = slit__box_label(&b, 0, o, 64); CHECK(n == 3 && eq(o, L"one"), "edit shows the first line: %s", u8(o));
+    buf[0] = 0;
+    b = mk(SLIT__B_EDIT, L"Hint..."); b.buf = buf; b.cap = 16;
+    n = slit__box_label(&b, 0, o, 64); CHECK(n == 7 && eq(o, L"Hint..."), "empty edit shows placeholder: %s", u8(o));
+    b = mk(SLIT__B_METER, L"42%"); b.value = 42; b.max = 100;
+    n = slit__box_label(&b, 0, o, 64); CHECK(n == 3 && eq(o, L"42%") && !slit__box_focusable(&b), "meter label non-focusable: %s", u8(o));
     b = mk(SLIT__B_TOGGLE, L"Mute");
     CHECK(slit__box_label(&b, 0, o, 6) == -1 && slit__box_label(&b, 0, o, 7) == 6, "cap: 6 units need 7");
     b = mk(SLIT__B_TOGGLE, 0);
@@ -72,6 +77,17 @@ static void paints(void) {
     CHECK(p.fill == L->c[SLIT__C_SELECT] && p.font == SLIT__FONT_BOLD, "chosen tab: select, bold");
     b = mk(SLIT__B_EDIT, 0); CHECK(slit__box_paint(&b, 0, L).fill == L->c[SLIT__C_BG2], "edit: bg2 field");
     CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fill == L->c[SLIT__C_BG3], "hover edit: bg3 field");
+    wchar_t eempty[8] = L"", enonempty[8] = L"abc";
+    b = mk(SLIT__B_EDIT, L"Type here"); b.buf = eempty; b.cap = 8;
+    CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_MUTED], "empty edit uses MUTED placeholder fg");
+    b.buf = enonempty;
+    CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_FG], "non-empty edit uses normal FG");
+    b = mk(SLIT__B_METER, L"50%");
+    p = slit__box_paint(&b, 0, L); CHECK(p.has_fill && p.fill == L->c[SLIT__C_BG2] && p.fg == L->c[SLIT__C_FG], "meter: bg2 track");
+    b = mk(SLIT__B_NONE, L"ok"); b.style = SLIT__S_SUCCESS;
+    CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_SUCCESS], "success style color");
+    b.style = SLIT__S_WARN;
+    CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_WARN], "warn style color");
     b = mk(SLIT__B_TOGGLE, L"Mute");
     p = slit__box_paint(&b, SLIT__ST_HOVER, L);
     CHECK(p.has_fill && p.fill == L->c[SLIT__C_BG2] && p.fg == L->c[SLIT__C_FG], "hover toggle: bg2 tint");
@@ -98,6 +114,10 @@ static void contrast(void) {
         CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]) >= 450, "%s key badge on ring: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]));
         CHECK(slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]) >= 300, "%s hover thumb on track: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]));
         CHECK(slit__contrast100(c[SLIT__C_DANGER], c[SLIT__C_BG]) >= 450, "%s danger text", i ? "dark" : "light");
+        CHECK(slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG2]) >= 450,
+              "%s success contrast: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG2]));
+        CHECK(slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG2]) >= 450,
+              "%s warn contrast: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG2]));
         CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]) >= 300, "%s ring cue: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]));
         CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]) >= 300, "%s ring cue on active edit bar: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]));
         CHECK(c[SLIT__C_EDIT_BG] != c[SLIT__C_BG] && c[SLIT__C_EDIT_BG] != c[SLIT__C_BG2], "%s active edit bar differs from bg/bg2", i ? "dark" : "light");
@@ -119,6 +139,15 @@ static void audit_l2_box(void) {
     slit__box c = mk(SLIT__B_PICK, 0);
     c.form = SLIT__PICK_CHOICE; c.choices = ch; c.min = 0x7FFFFFFE; c.max = 0x7FFFFFFF; c.value = 0x7FFFFFFF;
     CHECK(slit__box_label(&c, 0, out, 64) > 0 && eq(out, L"< hi >"), "choice at INT_MAX: %s", u8(out));
+
+    int fl = -1, fr = -1;
+    CHECK(slit__meter_fill_px(0, 0, 100, 160, &fl, &fr) == 0 && fl == 0 && fr == 0, "meter 0%% empty");
+    CHECK(slit__meter_fill_px(50, 0, 100, 160, &fl, &fr) == 1 && fl == 0 && fr == 80, "meter 50%%: %d..%d", fl, fr);
+    CHECK(slit__meter_fill_px(100, 0, 100, 160, &fl, &fr) == 1 && fl == 0 && fr == 160, "meter 100%%: %d..%d", fl, fr);
+    CHECK(slit__meter_fill_px(0, (-0x7FFFFFFF - 1), 0x7FFFFFFF, 160, &fl, &fr) == 1 && fl == 0 && fr == 80,
+          "meter INT_MIN..INT_MAX midpoint: %d..%d", fl, fr);
+    CHECK(slit__meter_fill_px(25, 0, 0, 160, &fl, &fr) == 1 && fl > 0 && (fr - fl) == 40 && fr <= 160,
+          "meter indeterminate segment: %d..%d", fl, fr);
 }
 
 int main(void) { labels(); paints(); contrast(); audit_l2_box(); return T_END("test_box"); }

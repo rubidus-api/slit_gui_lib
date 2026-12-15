@@ -9,15 +9,17 @@ value.
 ## Plain text and visual styles (`SLIT_GUI_B_NONE`)
 
 Plain text has `behaviour = SLIT_GUI_B_NONE` (the zero default). It renders without a focus stop and
-communicates structure through five styles combined optionally with `SLIT_GUI_BOLD`:
+communicates structure through seven styles combined optionally with `SLIT_GUI_BOLD`:
 
 | Style constant | Appearance | Typical use |
 |---|---|---|
 | `SLIT_GUI_NORMAL` | Standard foreground colour | Field labels, body text |
-| `SLIT_GUI_MUTED` | Subdued secondary colour | Hints, counts, wrapping notes |
+| `SLIT_GUI_MUTED` | Subdued secondary colour | Hints, counts, placeholders, wrapping notes |
 | `SLIT_GUI_HEADING` | Emphasized section header | Group titles |
-| `SLIT_GUI_ERROR` | Danger / alert colour | Validation messages |
+| `SLIT_GUI_ERROR` | Danger / alert colour | Validation messages, checksum mismatch |
 | `SLIT_GUI_KEY` | Keycap / badge emphasis | Shortcut hints, line numbers, tags |
+| `SLIT_GUI_SUCCESS` | Accessible green status colour | Up-to-date status, completed meter fill |
+| `SLIT_GUI_WARN` | Accessible amber warning colour | Update notices, caution badges |
 | `... \| SLIT_GUI_BOLD` | Bold font variant | Emphasized status or errors |
 
 ```c
@@ -100,6 +102,21 @@ increments of `step`.
 ```c
 slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
 slit_gui_range(w, 5, volume, 0, 100, 10);
+```
+
+## Read-only progress meter (`SLIT_GUI_B_METER`)
+
+`SLIT_GUI_B_METER` (or `slit_gui_meter`) draws a non-focusable, proportional fill bar inside any
+flow row with a 1 px border and centered overlaid text (`box.text`) whose colour automatically flips
+for crisp contrast across the partial fill boundary. Use `min`..`max` (default `0..max`) for
+determinate progress, pass `max <= 0` for an indeterminate busy segment, and style the fill with
+`SLIT_GUI_SUCCESS`, `SLIT_GUI_WARN`, `SLIT_GUI_ERROR`, or `SLIT_GUI_SWATCH`.
+
+```c
+slit_gui_put(w, &(slit_gui_box){
+    .text = L"42%  2.4 / 5.7 MB", .len = -1, .behaviour = SLIT_GUI_B_METER,
+    .style = SLIT_GUI_SUCCESS, .value = 42, .max = 100, .width = 160
+});
 ```
 
 ## Colour swatches (`SLIT_GUI_SWATCH`)

@@ -43,18 +43,19 @@ typedef enum {
     SLIT_GUI_B_TOGGLE,
     SLIT_GUI_B_PICK,
     SLIT_GUI_B_RANGE,
-    SLIT_GUI_B_EDIT
+    SLIT_GUI_B_EDIT,
+    SLIT_GUI_B_METER
 } slit_gui_behaviour;
 
 enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
 enum { SLIT_GUI_NORMAL, SLIT_GUI_MUTED, SLIT_GUI_HEADING, SLIT_GUI_ERROR, SLIT_GUI_KEY,
-       SLIT_GUI_BOLD = 0x10 };
+       SLIT_GUI_SUCCESS, SLIT_GUI_WARN, SLIT_GUI_BOLD = 0x10 };
 enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
        SLIT_GUI_ALIGN_RIGHT = 128,
        SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
-       SLIT_GUI_EDIT_DOCKED = 1024 };
+       SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048 };
 ```
 
 ## `slit_gui_box`
@@ -81,13 +82,13 @@ typedef struct slit_gui_box {
 | 필드 | 설명 |
 |---|---|
 | `id`, `index` | 재빌드 사이 포커스 및 이벤트 식별자 (`SLIT_GUI_B_NONE`은 `0` 사용) |
-| `text`, `len` | 표시 문자열과 길이 (`len = -1`이면 널 종료 문자까지 계산) |
+| `text`, `len` | 표시 문자열(빈 `EDIT`에서는 `MUTED` 플레이스홀더, `METER`에서는 오버레이 문구)과 길이 (`len = -1`이면 널 종료 문자까지 계산) |
 | `behaviour` | `slit_gui_behaviour` 중 하나 |
 | `form` | `SLIT_GUI_B_PICK`의 형태: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, `SLIT_GUI_TAB` |
-| `style` | 글자 스타일(`NORMAL`~`KEY`), 필요 시 `SLIT_GUI_BOLD` 비트 OR |
-| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED` 비트 마스크 |
+| `style` | 글자 스타일(`NORMAL`~`WARN`), 필요 시 `SLIT_GUI_BOLD` 비트 OR |
+| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE` 비트 마스크 |
 | `swatch` | `SLIT_GUI_SWATCH`가 켜졌을 때 배경을 채울 `COLORREF` 색상 |
-| `value`, `min`, `max`, `step` | 값 상태 (`TOGGLE`/`RADIO`/`TAB`: 0 또는 1, `CHOICE`: `min`~`max`, `RANGE`: 범위와 증감치) |
+| `value`, `min`, `max`, `step` | 값 상태 (`TOGGLE`/`RADIO`/`TAB`: 0 또는 1, `CHOICE`: `min`~`max`, `RANGE`: 범위와 증감치, `METER`: `value`/`min`~`max`, `max <= 0`이면 불확정 상태) |
 | `group` | 상호 배타 라디오·탭 그룹 번호 |
 | `choices` | `SLIT_GUI_CHOICE`의 `min`..`max` 항목 문자열 배열 |
 | `buf`, `cap` | `SLIT_GUI_B_EDIT`용 호출자 버퍼와 UTF-16 단위 최대 용량 |
@@ -107,7 +108,8 @@ typedef struct slit_gui_event {
 ```
 
 `kind`는 해당 상자의 `slit_gui_behaviour`입니다. `TOGGLE`, `PICK`, `RANGE`에서는 `value`가 새
-정수 값을 담고, `EDIT`에서는 확정 직후 `text`가 호출자 버퍼 `buf`를 가리킵니다.
+정수 값을 담습니다. `EDIT`에서는 확정 시 `value = 0`, `SLIT_GUI_EDIT_LIVE` 실시간 변경 시
+`value = 1`이며 `text`가 호출자 버퍼 `buf`를 가리킵니다.
 
 ## `slit_gui_desc` 및 창 플래그
 
@@ -184,3 +186,4 @@ typedef struct slit_gui_desc {
 | `slit_gui_choice(w, id, choices, n, value)` | `0`..`n-1` 범위의 `SLIT_GUI_CHOICE` 고르개 추가 |
 | `slit_gui_range(w, id, value, lo, hi, step)` | `SLIT_GUI_B_RANGE` 범위 게이지 추가 |
 | `slit_gui_edit(w, id, buf, cap, flags)` | `buf`에 연결된 `SLIT_GUI_B_EDIT` 편집 상자 추가 |
+| `slit_gui_meter(w, text, value, max, width_dip)` | 읽기 전용 `SLIT_GUI_B_METER` 진행률 미터 추가(`max <= 0`이면 불확정 상태) |
