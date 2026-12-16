@@ -8,7 +8,8 @@ This project follows Keep a Changelog.
 
 ### Changed
 
-- Simpler icon: two wavefronts per slit (one at 16-32 px), no incoming light or fading.
+- Simpler icon: two wavefronts per slit (one at 16-32 px), no incoming light or fading; the
+  wavefronts stop short of the slit wall with a gap, so the wall reads clearly.
 
 ### Added
 
