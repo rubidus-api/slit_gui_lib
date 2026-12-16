@@ -6,6 +6,14 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+### Changed
+
+- Simpler icon: two wavefronts per slit (one at 16-32 px), no incoming light or fading.
+
+### Added
+
+- Icon SVGs in `resources/`: `slit_gui.svg` and pixel-fitted `slit_gui-16/20/24/32.svg`.
+
 ## [0.0.12] - 2026-12-16
 
 ### Added
