@@ -17,6 +17,7 @@ struct slit_gui_win {
     HDC mdc; HBITMAP back, back_old; int back_w, back_h;
     HFONT font[SLIT__FONT_COUNT];
     int dpi, theme, ime_note, ime_ext, in_key, committing, setting_edit, describing, closing, owned_hwnd;
+    int focus_seen;                         /* the first keyboard focus opens a focused EDIT box */
     slit__life life; int wheel_acc, hwheel_acc, tracking_mouse, alt_used, win_drag;
     POINT drag_pt; RECT drag_win;
     slit__win *dd;
@@ -321,6 +322,9 @@ static slit_gui_status check_win(const slit__win *w) {
 slit__panel *slit__win_panel(slit__win *w) {
     return check_win(w) == SLIT_GUI_OK ? &w->panel : NULL;
 }
+slit__panel *slit__win_idle_panel(slit__win *w) {
+    return check_win(w) == SLIT_GUI_OK && !w->describing ? &w->panel : NULL;
+}
 static slit_gui_status put(slit__win *w, const slit__box *b) {
     slit_gui_status st = check_win(w);
     if (st != SLIT_GUI_OK) return st;
@@ -349,7 +353,8 @@ slit_gui_status slit_gui_put(slit__win *w, const slit_gui_box *g) {
     slit__box b = { .id = g->id, .index = g->index, .text = g->text, .len = g->len, .kind = SLIT__BOX,
                     .behaviour = (unsigned char)g->behaviour, .form = (unsigned char)g->form, .style = (unsigned char)g->style,
                     .flags = g->flags, .rgb = rgbof(g->swatch), .value = g->value, .min = g->min, .max = g->max,
-                    .step = g->step, .group = g->group, .choices = g->choices, .buf = g->buf, .cap = g->cap };
+                    .step = g->step, .group = g->group, .choices = g->choices, .buf = g->buf, .cap = g->cap,
+                    .accept = g->accept };
     if (b.text && b.len < 0) {
         int lim = w->text_cap - w->text_used + 1;
         b.len = 0;
@@ -449,6 +454,13 @@ static void after(slit__win *w, int consumed, const slit__event *e) {
     if (!slit__life_alive(&w->life)) return;
     if (e->kind && deliver(w, e)) { if (slit__life_alive(&w->life)) rebuild(w); }
     else if (consumed && slit__life_alive(&w->life) && w->hwnd) InvalidateRect(w->hwnd, NULL, FALSE);
+}
+
+void slit__win_after(slit__win *w, const slit__event *e) {   /* modules: deliver, then repaint */
+    if (check_win(w) != SLIT_GUI_OK) return;
+    slit__life_retain(&w->life);
+    after(w, 1, e);
+    win_release(w);
 }
 
 static void dd_describe(slit_gui_win *ddw, void *u) {
@@ -561,7 +573,7 @@ static int dd_open(slit__win *w, int b) {
     return 1;
 }
 
-/* The native box's keys (D6, D6a): Enter, Esc and Tab go to the router; an Esc that ends a
+/* The native box's keys (D6, D6a): Enter, Esc, Tab (and Up, Down in one line) go to the router; an Esc that ends a
  * composition (WM_IME_ENDCOMPOSITION, or an external commit such as Jamotong's EM_REPLACESEL /
  * EN_CHANGE) only ends it. */
 static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
@@ -594,7 +606,13 @@ static LRESULT CALLBACK edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
             SendMessageW(h, EM_SETSEL, 0, -1);
             goto done;
         }
-        if (wp == VK_RETURN || wp == VK_ESCAPE || wp == VK_TAB) {
+        if (wp == VK_TAB && multi && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0) {
+            w->in_key++;                         /* Ctrl+Tab: a tab character in a multi-line box */
+            SendMessageW(h, EM_REPLACESEL, TRUE, (LPARAM)L"\t");
+            w->in_key--;
+            goto done;
+        }
+        if (wp == VK_RETURN || wp == VK_ESCAPE || wp == VK_TAB || (!multi && (wp == VK_UP || wp == VK_DOWN))) {
             slit__event e;
             if (slit__panel_key(&w->panel, &w->port, (unsigned)wp, mods(), &e)) { after(w, 1, &e); goto done; }
         }
@@ -712,7 +730,11 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         break;
     case WM_SETFOCUS:
         if (w->edit && !w->committing) { SetFocus(w->edit); handled = true; }
-        else handled = w->owned_hwnd != 0;
+        else if (!w->focus_seen && !w->describing && !w->committing &&
+                 slit__panel_focus_open(&w->panel, &w->port)) {
+            InvalidateRect(h, NULL, FALSE); handled = true;
+        } else handled = w->owned_hwnd != 0;
+        w->focus_seen = 1;
         break;
     case WM_COMMAND:
         if ((HWND)lp == w->edit && HIWORD(wp) == EN_CHANGE) {

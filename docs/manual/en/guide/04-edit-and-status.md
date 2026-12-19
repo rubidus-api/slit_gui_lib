@@ -16,8 +16,12 @@ set.
 
 Define a caller-owned `wchar_t` buffer (`buf`, capacity `cap` in UTF-16 code units) and pass it to
 `slit_gui_edit`. While closed, the box renders the current contents of `buf` on a soft shaded
-surface and the idle bottom status bar carries a subtle top rule. Pressing `Enter`, `F2`, or
-clicking the box activates edit mode: the bottom bar switches to a distinct highlighted
+surface and the idle bottom status bar carries a subtle top rule. Keyboard focus reaching the box
+(`Tab`, the arrows, `Alt+<key>`, or the window's first focus) opens it at once, so typing goes
+straight in; `Enter`, `F2`, or a click reopen it after a commit or `Esc`, and while a closed box
+has the focus the right end of the status line says `Enter: edit`. A multi-line box docked at the
+bottom is the exception: focus alone does not open it (its area would grow and shrink as focus
+passes), only `Enter`, `F2`, or a click. Edit mode: the bottom bar switches to a distinct highlighted
 background with the focus ring around its frame and the field's label in full foreground contrast,
 returning to the muted idle status bar on commit or `Esc`:
 
@@ -32,8 +36,10 @@ slit_gui_edit(w, 6, name, 64, 0);
 
 When the user commits a single-line edit with `Enter` (or `Tab`), SlitGUI copies the trimmed text back
 into `buf`, closes the bottom edit bar, and fires `on_event` with `kind = SLIT_GUI_B_EDIT`,
-`e->value = 0`, and `e->text = buf`. Pressing `Esc` closes the editor and fires no event (when
-`SLIT_GUI_EDIT_LIVE` is not set, `buf` keeps its previous value).
+`e->value = 0`, and `e->text = buf`. `Enter` always fires the event; leaving the box by `Tab`, the
+arrows, or a click elsewhere fires it only if the text changed since the box opened. Pressing
+`Esc` closes the editor and fires no event (when `SLIT_GUI_EDIT_LIVE` is not set, `buf` keeps its
+previous value).
 
 ### Placeholders and live change events (`SLIT_GUI_EDIT_LIVE`)
 
@@ -57,7 +63,8 @@ idle and open heights via two fields in `slit_gui_desc`:
 ![Active eight-line native EDIT control at the bottom of the notepad example](../../../../screenshots/comp-edit-multiline.png)
 
 Inside a multi-line edit session, `Enter` inserts a newline as expected, while **`Ctrl+Enter`**
-commits the buffer and sends `SLIT_GUI_B_EDIT` to `on_event`. `Esc` cancels without modifying `buf`.
+commits the buffer and sends `SLIT_GUI_B_EDIT` to `on_event`. `Tab` still moves on, so
+**`Ctrl+Tab`** types a tab character. `Esc` cancels without modifying `buf`.
 Multi-line editors also display a top header bar with **`[✓]`** (commit) and **`[×]`** (cancel)
 buttons: drag the docked header bar to resize height vertically, or drag an in-place multi-line
 editor's header bar to move it and its right/bottom edge or corner grip to resize it. Resizing the

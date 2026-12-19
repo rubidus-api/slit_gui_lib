@@ -1,12 +1,14 @@
 /* rk_ime_popups: RubraKey IME non-activating surfaces in one shell (horizontal/vertical
- * candidate POPUP, composition chip OVERLAY, code-point POPUP, and UNOWNED display-helper toggle).
- * "rk_ime_popups.exe auto <log>" runs it as a test. */
+ * candidate POPUP, composition chip OVERLAY, code-point POPUP with a KEYS box fed as an IME's key
+ * sink would feed it, and UNOWNED display-helper toggle). "rk_ime_popups.exe auto <log>" runs it as a test. */
 #include "drive.h"
 
-enum { CAND_BTN = 1, LAYOUT_CH = 2, PAGE_RG = 3, CHIP_BTN = 4, CHIP_CH = 5, CODE_BTN = 6, CODE_CH = 7, UNOWN_TG = 8 };
+enum { CAND_BTN = 1, LAYOUT_CH = 2, PAGE_RG = 3, CHIP_BTN = 4, CHIP_CH = 5, CODE_BTN = 6, CODE_CH = 7, UNOWN_TG = 8, CODE_KEYS = 9 };
 static slit_gui_win *cand, *chip, *code_pop;
+static RECT code_at;                                    /* the code popup's anchor, to re-fit it */
 static int layout_mode, page_no = 1, chip_idx, code_idx;
 static bool unowned_mode;
+static wchar_t code_hex[6] = L"D55C";                   /* the KEYS box's buffer: up to 5 hex digits */
 
 static const wchar_t *const layouts[] = { L"가로", L"세로" };
 static const wchar_t *const chips[] = { L"한", L"글", L"키" };
@@ -45,25 +47,35 @@ static void describe_chip(slit_gui_win *w, void *u) {
 
 static void describe_code(slit_gui_win *w, void *u) {
     (void)u;
-    static const wchar_t *const glyphs[] = { L"한", L"韓", L"★" };
     static const wchar_t *const names[] = { L"HANGUL SYLLABLE HAN", L"CJK UNIFIED IDEOGRAPH-97D3", L"BLACK STAR" };
-    slit_gui_text(w, codes[code_idx], SLIT_GUI_KEY | SLIT_GUI_BOLD);
-    slit_gui_text(w, glyphs[code_idx], SLIT_GUI_HEADING);
+    unsigned v = 0;
+    for (int i = 0; code_hex[i]; i++) v = v * 16u + (unsigned)(code_hex[i] <= L'9' ? code_hex[i] - L'0' : code_hex[i] - L'A' + 10);
+    wchar_t glyph[2] = { (v >= 0x20u && v <= 0xFFFFu && (v < 0xD800u || v > 0xDFFFu)) ? (wchar_t)v : 0, 0 };
+    slit_gui_text(w, L"U+", SLIT_GUI_KEY | SLIT_GUI_BOLD);
+    slit_gui_put(w, &(slit_gui_box){ .id = CODE_KEYS, .text = L"____", .len = -1, .behaviour = SLIT_GUI_B_KEYS,
+                                     .buf = code_hex, .cap = 6, .accept = L"0123456789ABCDEF",
+                                     .flags = SLIT_GUI_KEYS_UPPER });
+    slit_gui_text(w, glyph[0] ? glyph : L" ", SLIT_GUI_HEADING);
     slit_gui_break(w);
-    slit_gui_text(w, names[code_idx], SLIT_GUI_MUTED);
+    const wchar_t *name = L"";
+    for (int i = 0; i < 3; i++) if (ex_find(codes[i] + 2, code_hex) == 0 && ex_len(codes[i] + 2) == ex_len(code_hex)) name = names[i];
+    slit_gui_text(w, name[0] ? name : L"-", SLIT_GUI_MUTED);
 }
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u);
 
 static void show_win(slit_gui_win *owner_w, slit_gui_win **target, slit_gui_kind kind,
                      void (*desc_fn)(slit_gui_win *, void *), unsigned extra_flags, int dx, int dy) {
     if (!*target) {
         HWND own = (extra_flags & SLIT_GUI_UNOWNED) ? NULL : slit_gui_hwnd(owner_w);
-        slit_gui_desc d = { .kind = kind, .describe = desc_fn, .owner = own,
+        slit_gui_desc d = { .kind = kind, .describe = desc_fn, .on_event = on_event, .owner = own,
                             .flags = SLIT_GUI_UNICODE_GLYPHS | extra_flags };
         if (slit_gui_create(&d, target) != SLIT_GUI_OK) { ex_say(L"ABORT: popup create"); ExitProcess(4); }
     }
     RECT r; GetWindowRect(slit_gui_hwnd(owner_w), &r);
     RECT a = { r.left + dx, r.top + dy, r.left + dx + 80, r.top + dy + 24 };
     slit_gui_show_at(*target, a);
+    if (target == &code_pop) code_at = a;
     if (!slit_gui_visible(*target)) { ex_say(L"ABORT: popup not visible"); ExitProcess(4); }
     if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: popup stole focus"); ExitProcess(4); }
 }
@@ -117,7 +129,12 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
         break;
     case CODE_CH:
         code_idx = e->value;
-        if (slit_gui_visible(code_pop)) slit_gui_invalidate(code_pop);
+        { int n = 0; for (const wchar_t *s = codes[code_idx] + 2; *s; s++) code_hex[n++] = *s; code_hex[n] = 0; }
+        if (slit_gui_visible(code_pop)) slit_gui_show_at(code_pop, code_at);   /* re-fit the new name */
+        break;
+    case CODE_KEYS:                                     /* Esc: the IME closes its popup */
+        if (e->value == 2) slit_gui_hide(code_pop);
+        else if (e->value == 0) slit_gui_show_at(code_pop, code_at);
         break;
     case UNOWN_TG:
         unowned_mode = e->value;
@@ -137,7 +154,17 @@ static void script(void) {
     ex_step(L"Tab, Right: vertical candidates"); ex_tap(VK_TAB); ex_tap(VK_RIGHT);
     ex_step(L"Tab x2, Space: show composition chip overlay"); ex_taps(VK_TAB, 2); ex_tap(VK_SPACE);
     ex_step(L"Tab x2, Space: show code-point popup"); ex_taps(VK_TAB, 2); ex_tap(VK_SPACE);
+    ex_step(L"feed: Backspace x4, 9 7 d 3, G refused, Ctrl+V passes, Enter");
+    for (int i = 0; i < 4; i++) slit_gui_feed_key(code_pop, VK_BACK, 0);
+    for (const wchar_t *s = L"97d3G"; *s; s++) slit_gui_feed_char(code_pop, *s);
+    if (slit_gui_feed_key(code_pop, 'V', SLIT_GUI_MOD_CTRL) != SLIT_GUI_PASS) ex_say(L"ABORT: Ctrl+V consumed");
+    if (slit_gui_feed_key(code_pop, VK_LEFT, 0) != SLIT_GUI_PASS) ex_say(L"ABORT: Left consumed");
+    slit_gui_feed_key(code_pop, VK_RETURN, 0);
+    ex_pump(300);
+    if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: feed stole focus"); ExitProcess(4); }
     ex_shot(6000);
+    ex_step(L"feed: Esc hides the code-point popup"); slit_gui_feed_key(code_pop, VK_ESCAPE, 0); ex_pump(300);
+    if (slit_gui_visible(code_pop)) ex_say(L"ABORT: code-point popup still visible");
     ex_step(L"Esc: close"); ex_tap(VK_ESCAPE);
 }
 

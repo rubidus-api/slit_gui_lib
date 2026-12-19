@@ -53,8 +53,8 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 
 static void script(void) {
     ex_step(L"Space on Edit: open 8-line multiline edit area"); ex_tap(VK_SPACE); ex_pump(400);
-    ex_step(L"Ctrl+End, Enter, type ok, Ctrl+Enter to commit");
-    ex_chord(VK_CONTROL, VK_END); ex_tap(VK_RETURN); ex_tap('O'); ex_tap('K');
+    ex_step(L"Ctrl+End, Enter, Ctrl+Tab (a tab character), type ok, Ctrl+Enter to commit");
+    ex_chord(VK_CONTROL, VK_END); ex_tap(VK_RETURN); ex_chord(VK_CONTROL, VK_TAB); ex_tap('O'); ex_tap('K');
     ex_chord(VK_CONTROL, VK_RETURN);
     ex_shot(6000);
     ex_step(L"Esc: close"); ex_tap(VK_ESCAPE);

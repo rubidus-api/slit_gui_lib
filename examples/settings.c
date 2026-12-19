@@ -44,8 +44,8 @@ static void script(void) {
     ex_step(L"Tab, Right: Right hand"); ex_tap(VK_TAB); ex_tap(VK_RIGHT);
     ex_step(L"Down, Right: the layout choice"); ex_tap(VK_DOWN); ex_tap(VK_RIGHT);
     ex_step(L"Down, Right: volume"); ex_tap(VK_DOWN); ex_tap(VK_RIGHT);
-    ex_step(L"Down, Enter: edit Name, End, type X, Enter"); ex_tap(VK_DOWN); ex_tap(VK_RETURN); ex_tap(VK_END); ex_tap('X'); ex_tap(VK_RETURN);
-    ex_step(L"Down, Enter: notes, type A, Enter, B, Ctrl+Enter"); ex_tap(VK_DOWN); ex_tap(VK_RETURN); ex_pump(400);
+    ex_step(L"Down: Name opens; End, type X, Enter"); ex_tap(VK_DOWN); ex_tap(VK_END); ex_tap('X'); ex_tap(VK_RETURN);
+    ex_step(L"Down: notes open; type A, Enter, B, Ctrl+Enter"); ex_tap(VK_DOWN); ex_pump(400);
     ex_tap(VK_END); ex_tap('A'); ex_tap(VK_RETURN); ex_tap('B'); ex_chord(VK_CONTROL, VK_RETURN);
     ex_step(L"F2 on notes, Z, Esc: cancelled, no event"); ex_tap(VK_F2); ex_tap('Z'); ex_tap(VK_ESCAPE);
     ex_step(L"wheel down"); ex_wheel(-1);

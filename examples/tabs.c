@@ -73,8 +73,8 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 
 static void script(void) {
     ex_step(L"Right: switch to Network tab"); ex_tap(VK_RIGHT);
-    ex_step(L"Tab x3 to Port, Enter, type 99999, Enter: validation error");
-    ex_taps(VK_TAB, 3); ex_tap(VK_RETURN); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
+    ex_step(L"Tab x3 to Port (opens on arrival), type 99999, Enter: validation error");
+    ex_taps(VK_TAB, 3); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
     ex_tap('9'); ex_tap('9'); ex_tap('9'); ex_tap('9'); ex_tap('9'); ex_tap(VK_RETURN);
     ex_shot(6000);
     ex_step(L"F2 on Port, type 443, Enter: valid again; Tab, Space on Apply");

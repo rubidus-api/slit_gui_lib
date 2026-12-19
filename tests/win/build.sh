@@ -2,7 +2,7 @@
 # Builds the library as a static archive (one object per source, H6 flags) and every example in
 # examples/ against it without a C runtime, for x64 (T007). For each example: the imports must be
 # kernel32, user32, gdi32 and advapi32 only, and the module isolation check holds: the link map
-# has no member of src/mod/ (a probe module in the archive must stay out).
+# holds exactly the src/mod/ modules the example calls (a probe module in the archive must stay out).
 # usage: sh tests/win/build.sh   -> build/win/libslit.a, build/win/<example>.exe
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd); out=${BUILD_DIR:-$root/build}/win; mkdir -p "$out/obj"
@@ -25,11 +25,13 @@ for e in "$root"/examples/*.c; do
   bad=""; for d in $imports; do case $(echo "$d" | tr A-Z a-z) in kernel32.dll|user32.dll|gdi32.dll|advapi32.dll) ;; *) bad="$bad $d" ;; esac; done
   iso=PASS
   grep -q 'src_mod_probe' "$out/$n.map" && iso=FAIL
-  if grep -qE 'slit_gui_capture|slit_gui_key_name' "$e"; then
-    grep -q 'src_mod_capture' "$out/$n.map" || iso=FAIL
-  else
-    grep -q 'src_mod_' "$out/$n.map" && iso=FAIL
-  fi
+  want=""                                    # the modules this example calls, and only those
+  grep -qE 'slit_gui_capture|slit_gui_key_name' "$e" && want="$want capture"
+  grep -qE 'slit_gui_feed_char|slit_gui_feed_key' "$e" && want="$want keys"
+  for m in $want; do grep -q "src_mod_$m" "$out/$n.map" || iso=FAIL; done
+  for m in $(grep -o 'src_mod_[a-z0-9]*' "$out/$n.map" | sort -u | sed 's/src_mod_//'); do
+    case " $want " in *" $m "*) ;; *) iso=FAIL ;; esac
+  done
   echo "example $n: $(wc -c < "$out/$n.exe") bytes; imports: $imports; isolation: $iso${bad:+; bad imports:$bad}"
   [ "$iso" = PASS ] && [ -z "$bad" ] || fail=1
 done

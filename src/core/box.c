@@ -106,7 +106,7 @@ int slit__box_label(const slit__box *b, int unicode, wchar_t *o, int cap) {
         add(&w, L" ", 1); add_int(&w, b->value);
         goto done;
     }
-    case SLIT__B_EDIT: {                         /* the buffer's first line, or placeholder text when empty */
+    case SLIT__B_EDIT: case SLIT__B_KEYS: {     /* the buffer's first line, or placeholder text when empty */
         if (b->buf && b->cap > 0 && b->buf[0]) {
             int n = 0;
             while (n < b->cap && b->buf[n] && b->buf[n] != L'\r' && b->buf[n] != L'\n') n++;
@@ -126,7 +126,7 @@ done:
 
 int slit__box_focusable(const slit__box *b) {
     return b->kind == SLIT__BOX && b->behaviour != SLIT__B_NONE && b->behaviour != SLIT__B_METER &&
-           !(b->flags & SLIT__BF_DISABLED);
+           b->behaviour != SLIT__B_KEYS && !(b->flags & SLIT__BF_DISABLED);
 }
 
 slit__paint slit__box_paint(const slit__box *b, unsigned state, const slit__look *k) {
@@ -142,7 +142,7 @@ slit__paint slit__box_paint(const slit__box *b, unsigned state, const slit__look
         p.has_fill = 1; p.fill = k->c[SLIT__C_BG3];
         if (b->flags & SLIT__BF_DEFAULT) { p.fill = k->c[SLIT__C_ACCENT]; p.fg = k->c[SLIT__C_ON_ACCENT]; }
     }
-    if (b->behaviour == SLIT__B_EDIT) {
+    if (b->behaviour == SLIT__B_EDIT || b->behaviour == SLIT__B_KEYS) {
         p.has_fill = 1; p.fill = k->c[SLIT__C_BG2];
         if (!(b->buf && b->cap > 0 && b->buf[0]) && b->text && b->len != 0 && !(b->flags & SLIT__BF_DISABLED))
             p.fg = k->c[SLIT__C_MUTED];

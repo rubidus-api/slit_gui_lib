@@ -126,7 +126,10 @@ static void box_validate(void) {
     CHECK(slit__box_validate(-1, 0, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "bad behaviour");
     CHECK(slit__box_validate(99, 0, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "out-of-range behaviour");
     CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_KEY | SLIT__S_ERROR, 0u, 0, 0, 0, 0, 0, 0) < 0, "out-of-range combined style rejected");
-    CHECK(slit__box_validate(SLIT__B_NONE, 0, 0, 0x1000u, 0, 0, 0, 0, 0, 0) < 0, "unknown flags rejected");
+    CHECK(slit__box_validate(SLIT__B_NONE, 0, 0, 0x2000u, 0, 0, 0, 0, 0, 0) < 0, "unknown flags rejected");
+    CHECK(slit__box_validate(SLIT__B_KEYS, 0, 0, SLIT__BF_KEYS_UPPER, 0, 0, 0, 1, 5, 0) == 0, "KEYS with buf valid");
+    CHECK(slit__box_validate(SLIT__B_KEYS, 0, 0, 0u, 0, 0, 0, 0, 5, 0) < 0, "KEYS NULL buf rejected");
+    CHECK(slit__box_validate(SLIT__B_KEYS, 0, 0, 0u, 0, 0, 0, 1, 0, 0) < 0, "KEYS cap 0 rejected");
     CHECK(slit__box_validate(SLIT__B_PICK, 9, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "bad PICK form rejected");
     CHECK(slit__box_validate(SLIT__B_PICK, SLIT__PICK_CHOICE, 0, 0u, 2, 1, 1, 0, 0, 0) < 0, "CHOICE min>max rejected");
     CHECK(slit__box_validate(SLIT__B_PICK, SLIT__PICK_CHOICE, 0, 0u, 0, 1, 0, 0, 0, 0) < 0, "CHOICE NULL choices rejected");

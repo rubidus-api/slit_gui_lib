@@ -154,13 +154,13 @@ Summary of keyboard interaction when no edit session is active:
 
 | Key | Action |
 |---|---|
-| `Tab` / `Shift+Tab` | Move focus to the next / previous enabled control (wrapping, scrolling into view in 2D) |
+| `Tab` / `Shift+Tab` | Move focus to the next / previous enabled control (wrapping, scrolling into view in 2D); landing on an `EDIT` box opens it for typing (not a docked multi-line one) |
 | `Alt` (hold) | Show access-key badges (`1..9`, `0`, `A..Z`, `&X`) and underline explicit `&` mnemonics |
 | `Alt+<0..9 / A..Z>` | Jump focus directly to the matching control and scroll it into view |
-| `Up` / `Down` | Move focus to the previous / next control |
+| `Up` / `Down` | Move focus to the previous / next control (in an open one-line `EDIT`: commit, then move) |
 | `Left` / `Right` | Adjust `RANGE`, cycle `CHOICE`, or switch `RADIO` / `TAB` |
 | `Space` | Activate `PRESS`, flip `TOGGLE`, cycle `CHOICE`, or select `RADIO`/`TAB` |
-| `Enter` | Open focused `EDIT`, activate focused control, or trigger `DEFAULT` |
+| `Enter` | Reopen a focused, closed `EDIT`, activate focused control, or trigger `DEFAULT` |
 | `F2` | Open the focused `EDIT` box for typing |
 | `PgUp` / `PgDn` / `Ctrl+Home` / `Ctrl+End` | Scroll vertically by page or jump to top/bottom |
 | `Esc` | Trigger `CANCEL` button if present, otherwise close the window |

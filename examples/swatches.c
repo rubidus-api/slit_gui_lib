@@ -53,8 +53,8 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 
 static void script(void) {
     ex_step(L"Tab three times, Space: the fourth swatch (white)"); ex_taps(VK_TAB, 3); ex_tap(VK_SPACE);
-    ex_step(L"Tab past the other twelve swatches to the hex box, Enter, select all, type FF8800, Enter");
-    ex_taps(VK_TAB, 13); ex_tap(VK_RETURN); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
+    ex_step(L"Tab past the other twelve swatches to the hex box (it opens), select all, type FF8800, Enter");
+    ex_taps(VK_TAB, 13); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
     ex_tap('F'); ex_tap('F'); ex_tap('8'); ex_tap('8'); ex_tap('0'); ex_tap('0'); ex_tap(VK_RETURN);
     ex_shot(6000);
     ex_step(L"Esc: the Close box"); ex_tap(VK_ESCAPE);

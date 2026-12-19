@@ -82,8 +82,8 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 }
 
 static void script(void) {
-    ex_step(L"Enter on Filter, type ui, Enter");
-    ex_tap(VK_RETURN); ex_tap('U'); ex_tap('I'); ex_tap(VK_RETURN);
+    ex_step(L"Filter has the first focus and is open: type ui, Enter");
+    ex_tap('U'); ex_tap('I'); ex_tap(VK_RETURN);
     ex_step(L"Tab x4 past Clear/All/None to first [UI] item, Space");
     ex_taps(VK_TAB, 4); ex_tap(VK_SPACE);
     ex_step(L"Down to next [UI] item, Space");

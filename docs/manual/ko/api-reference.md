@@ -45,7 +45,8 @@ typedef enum {
     SLIT_GUI_B_RANGE,
     SLIT_GUI_B_EDIT,
     SLIT_GUI_B_METER,
-    SLIT_GUI_B_CAPTURE
+    SLIT_GUI_B_CAPTURE,
+    SLIT_GUI_B_KEYS
 } slit_gui_behaviour;
 
 enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
@@ -56,7 +57,8 @@ enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
        SLIT_GUI_ALIGN_RIGHT = 128,
        SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
-       SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048 };
+       SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048,
+       SLIT_GUI_KEYS_UPPER = 4096 };
 ```
 
 ## `slit_gui_box`
@@ -77,6 +79,7 @@ typedef struct slit_gui_box {
     const wchar_t *const *choices;
     wchar_t *buf; int cap;
     int width;
+    const wchar_t *accept;
 } slit_gui_box;
 ```
 
@@ -87,13 +90,14 @@ typedef struct slit_gui_box {
 | `behaviour` | `slit_gui_behaviour` 중 하나 |
 | `form` | `SLIT_GUI_B_PICK`의 형태: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, `SLIT_GUI_TAB` |
 | `style` | 글자 스타일(`NORMAL`~`WARN`), 필요 시 `SLIT_GUI_BOLD` 비트 OR |
-| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE` 비트 마스크 |
+| `flags` | `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE`, `KEYS_UPPER`(`KEYS`: `accept` 검사 전에 a-z를 A-Z로 바꿈) 비트 마스크 |
 | `swatch` | `SLIT_GUI_SWATCH`가 켜졌을 때 배경을 채울 `COLORREF` 색상 |
 | `value`, `min`, `max`, `step` | 값 상태 (`TOGGLE`/`RADIO`/`TAB`: 0 또는 1, `CHOICE`: `min`~`max`, `RANGE`: 범위와 증감치, `METER`: `value`/`min`~`max`, `max <= 0`이면 불확정 상태) |
 | `group` | 상호 배타 라디오·탭 그룹 번호 |
 | `choices` | `SLIT_GUI_CHOICE`의 `min`..`max` 항목 문자열 배열 |
-| `buf`, `cap` | `SLIT_GUI_B_EDIT`용 호출자 버퍼와 UTF-16 단위 최대 용량 |
+| `buf`, `cap` | `SLIT_GUI_B_EDIT`와 `SLIT_GUI_B_KEYS`용 호출자 버퍼와 UTF-16 단위 최대 용량 (`KEYS`는 `cap >= 1` 필요) |
 | `width` | 고정 너비(DIP). `0`이면 글자 폭을 재고 `4U` 격자에 맞춰 커서 이동 |
+| `accept` | `KEYS`: 상자가 받는 문자들. 복사하지 않고 포인터로 보관하므로 창이 쓰는 동안 살아 있어야 함. `NULL`이면 인쇄 가능한 모든 문자 |
 
 ## `slit_gui_event`
 
@@ -112,6 +116,8 @@ typedef struct slit_gui_event {
 정수 값을 담습니다. `EDIT`에서는 확정 시 `value = 0`, `SLIT_GUI_EDIT_LIVE` 실시간 변경 시
 `value = 1`이며 `text`가 호출자 버퍼 `buf`를 가리킵니다. `CAPTURE`(`src/mod/capture.c`)에서는
 `value`가 `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)`이고 `text`가 사람이 읽을 수 있는 키 이름입니다.
+`KEYS`(`src/mod/keys.c`)에서는 글자가 바뀌면 `value = 0`, Enter(확정)는 `1`, Esc(취소)는 `2`이며
+`text`가 `buf`를 가리킵니다. Esc에서도 글자는 그대로 두고, 지울지 팝업을 숨길지는 프로그램이 정합니다.
 
 ## `slit_gui_desc` 및 창 플래그
 
@@ -191,3 +197,6 @@ typedef struct slit_gui_desc {
 | `slit_gui_meter(w, text, value, max, width_dip)` | 읽기 전용 `SLIT_GUI_B_METER` 진행률 미터 추가(`max <= 0`이면 불확정 상태) |
 | `slit_gui_capture(w, id, vk_mods, flags)` | *(선택 M2 `capture` 모듈)* `vk_mods` 키 조합을 입력받는 `SLIT_GUI_B_CAPTURE` 상자 추가(호출할 때만 링크) |
 | `slit_gui_key_name(vk_mods, out, cap)` | *(선택 M2 `capture` 모듈)* `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)` 값을 `Ctrl+`, `Shift+`, `Alt+`, `Win+` 및 키 이름으로 서식화 |
+| `slit_gui_keys(w, id, buf, cap, accept, flags)` | `buf`에 연결된 `SLIT_GUI_B_KEYS` 상자 추가: 포커스를 받지 않는 창(`POPUP`)에서 프로그램이 글자를 넣어 주는 칸. `buf`를 보여 주고, 비었으면 `text`를 흐린 자리표시로 보여 줌(`slit_gui_put`으로 지정). 창의 첫 번째 활성 `KEYS` 상자가 입력 중으로 그려짐. Tab 이동·마우스 없음 |
+| `slit_gui_feed_char(w, ch)` | *(선택 M2 `keys` 모듈)* 프로그램의 키 수신부에서 받은 글자 하나를 `w`의 첫 번째 활성 `KEYS` 상자에 넣음. 허용 문자면 덧붙이고(`KEYS_UPPER`면 a-z를 먼저 대문자로) 변경을 알림. 거부된 글자나 가득 찬 버퍼도 `SLIT_GUI_CONSUMED`라 팝업 뒤의 앱으로 새지 않음. 제어 문자와 `KEYS` 상자가 없는 창은 `SLIT_GUI_PASS`. 호출할 때만 링크 |
+| `slit_gui_feed_key(w, vk, mods)` | *(선택 M2 `keys` 모듈)* 키 하나를 넣음: `VK_BACK`은 마지막 글자 삭제, `VK_RETURN`은 확정, `VK_ESCAPE`는 취소(`SLIT_GUI_CONSUMED`). `SLIT_GUI_MOD_CTRL`·`_ALT`·`_WIN`과 함께 누른 키와 그 밖의 키는 `SLIT_GUI_PASS` |

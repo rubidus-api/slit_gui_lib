@@ -6,13 +6,28 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.13] - 2026-12-19
+
 ### Changed
+
+- A text box opens for typing as soon as keyboard focus reaches it (`Tab`, arrows, `Alt+<key>`,
+  or the window's first focus); `Enter`, `F2` or a click are needed only to reopen it after a
+  commit or `Esc`. In an open one-line box `Up` / `Down` commit and move focus, like `Tab`.
+  A multi-line box docked at the bottom opens only by `Enter`, `F2` or a click. Leaving a box by
+  `Tab`, the arrows or a click elsewhere reports `SLIT_GUI_B_EDIT` only if the text changed
+  (`Enter` always does). While a closed box has focus, the status line shows `Enter: edit`.
+  `Ctrl+Tab` types a tab character in a multi-line box.
 
 - Simpler icon: two wavefronts per slit (one at 16-32 px), no incoming light or fading; the
   wavefronts stop short of the slit wall with a gap, so the wall reads clearly.
 
 ### Added
 
+- Optional M2 `keys` module (`src/mod/keys.c`, `656 B` `.text` at x64 `-Os`): `SLIT_GUI_B_KEYS`
+  box (`slit_gui_keys`, `slit_gui_box.accept`, `SLIT_GUI_KEYS_UPPER`) for windows that never take
+  focus, fed by the program's key sink through `slit_gui_feed_char` / `slit_gui_feed_key`
+  (`SLIT_GUI_CONSUMED` / `SLIT_GUI_PASS`); events report change (`0`), Enter (`1`) and Esc (`2`).
+- `examples/rk_ime_popups.c`: the code-point popup is a live `U+` `KEYS` box fed as an IME would.
 - Icon SVGs in `resources/`: `slit_gui.svg` and pixel-fitted `slit_gui-16/20/24/32.svg`.
 
 ## [0.0.12] - 2026-12-16

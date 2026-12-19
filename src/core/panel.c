@@ -15,7 +15,7 @@ void slit__panel_init(slit__panel *p) {
     p->edit_drag_start = (slit__rect){ 0, 0, 0, 0 };
     p->focus = -1; p->fid = p->findex = 0;
     p->editing = -1; p->eid = p->eindex = 0;
-    p->capturing = -1; p->cid = p->cindex = 0; p->cap_pending_mod = 0; p->cap_text[0] = 0;
+    p->capturing = -1; p->keys_live = -1; p->cid = p->cindex = 0; p->cap_pending_mod = 0; p->cap_text[0] = 0;
     p->edit_custom = 0; p->edit_dock_h = 0;
     p->edit_drag_mode = p->edit_drag_x = p->edit_drag_y = 0;
     clear_edit_chrome(p);
@@ -306,6 +306,7 @@ static int box_presize(const slit__panel *p, const slit__port *port, const slit_
         return 10 * cg + sw + nw + 2 * p->m.pad;
     }
     case SLIT__B_EDIT:
+    case SLIT__B_KEYS:
     case SLIT__B_METER:
     case SLIT__B_CAPTURE:
         if (p->m.cell > 0) {
@@ -427,9 +428,12 @@ int slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view) 
             p->capturing = c;
     }
     int used = 0;
+    p->keys_live = -1;
     for (int i = 0; i < p->n; i++) {
         const slit__box *b = &p->box[i];
         slit__item *it = &p->items[i];
+        if (p->keys_live < 0 && b->kind == SLIT__BOX && b->behaviour == SLIT__B_KEYS && !(b->flags & SLIT__BF_DISABLED))
+            p->keys_live = i;                    /* the KEYS box that takes fed keys */
         *it = (slit__item){ 0, 0, b->width, b->kind, 0, 0, 0 };
         if (b->kind != SLIT__BOX) continue;
         int k = (b->behaviour == SLIT__B_CAPTURE && p->cap_ops && p->cap_ops->label)
@@ -571,7 +575,7 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
         int is_key = (b->behaviour == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_KEY);
         int is_choice = (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_CHOICE);
         int is_tab = (b->behaviour == SLIT__B_PICK && b->form == SLIT__PICK_TAB);
-        int styled = b->behaviour == SLIT__B_PRESS || b->behaviour == SLIT__B_EDIT ||
+        int styled = b->behaviour == SLIT__B_PRESS || b->behaviour == SLIT__B_EDIT || b->behaviour == SLIT__B_KEYS ||
                      b->behaviour == SLIT__B_METER || b->behaviour == SLIT__B_CAPTURE ||
                      is_choice || is_tab || (b->flags & SLIT__BF_RGB) || is_key;
         int is_menu_row = (p->framed && b->behaviour == SLIT__B_PRESS);
@@ -580,8 +584,10 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
         unsigned st = (f->item == p->focus ? SLIT__ST_FOCUS : 0) |
                       (is_press ? SLIT__ST_PRESSED : is_hover ? SLIT__ST_HOVER : 0);
         slit__paint s = slit__box_paint(b, st, k);
-        if (b->behaviour == SLIT__B_CAPTURE && f->item == p->capturing) {
-            s.has_fill = 1; s.fill = k->c[SLIT__C_EDIT_BG]; s.fg = k->c[SLIT__C_FG];
+        int live = (b->behaviour == SLIT__B_CAPTURE && f->item == p->capturing) || f->item == p->keys_live;
+        if (live) {                              /* KEYS keeps its muted placeholder */
+            s.has_fill = 1; s.fill = k->c[SLIT__C_EDIT_BG];
+            if (b->behaviour == SLIT__B_CAPTURE) s.fg = k->c[SLIT__C_FG];
         }
         if (is_menu_row && !is_press && !is_hover &&
             !(b->flags & (SLIT__BF_DEFAULT | SLIT__BF_RGB | SLIT__BF_DISABLED))) {
@@ -697,7 +703,7 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
             }
         }
         if (is_press) ring(port, br, p->ring, k->c[SLIT__C_ACCENT]);
-        else if ((st & SLIT__ST_FOCUS) || (b->behaviour == SLIT__B_CAPTURE && f->item == p->capturing))
+        else if ((st & SLIT__ST_FOCUS) || live)
             ring(port, br, p->ring, k->c[SLIT__C_RING]);
         else if (is_hover) {
             if (!is_menu_row) ring(port, br, 1, k->c[SLIT__C_LINE]);
@@ -814,7 +820,18 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
                              p->edit_area.r - p->m.pad, p->edit_area.t + p->m.line_h - vp };
             if (t.b > p->edit_area.b - vp) t.b = p->edit_area.b - vp;
             if (t.b < t.t) t.b = t.t;
-            if (p->status)
+            int f = p->focus;                    /* a focused, closed EDIT box: say how to open it */
+            if (f >= 0 && f < p->n && p->capturing < 0 && p->box[f].behaviour == SLIT__B_EDIT &&
+                slit__box_focusable(&p->box[f])) {
+                static const wchar_t hint[] = L"Enter: edit";
+                int hw = port->measure(port->ctx, hint, 11, SLIT__FONT_NORMAL, 0);
+                if (hw > 0 && t.r - hw > t.l) {
+                    port->text(port->ctx, (slit__rect){ t.r - hw, t.t, t.r, t.b }, hint, 11, SLIT__FONT_NORMAL,
+                               k->c[SLIT__C_MUTED], 0);
+                    t.r -= hw + p->m.gap;
+                }
+            }
+            if (p->status && t.r > t.l)
                 port->text(port->ctx, t, p->status, p->status_len, SLIT__FONT_NORMAL, k->c[SLIT__C_MUTED], SLIT__TEXT_ELLIPSIS);
         }
     }
@@ -877,6 +894,11 @@ int slit__panel_find_box_rect(const slit__panel *p, int id, int index, slit__rec
     return 0;
 }
 
+static unsigned buf_sum(const slit__box *x) {            /* FNV-1a of the text */
+    unsigned h = 2166136261u;
+    for (int i = 0; x->buf && i < x->cap && x->buf[i]; i++) h = (h ^ (unsigned)x->buf[i]) * 16777619u;
+    return h;
+}
 int slit__panel_edit_open(slit__panel *p, const slit__port *port, int b) {
     if (b < 0 || b >= p->n || p->box[b].behaviour != SLIT__B_EDIT || (p->box[b].flags & SLIT__BF_DISABLED)) return 0;
     if (!port->edit_open) return 0;
@@ -884,6 +906,7 @@ int slit__panel_edit_open(slit__panel *p, const slit__port *port, int b) {
     if (!inl && p->edit_lines <= 0) return 0;
     int old_h = p->edit_area.b - p->edit_area.t;
     p->editing = b; p->eid = p->box[b].id; p->eindex = p->box[b].index;
+    p->edit_sum = buf_sum(&p->box[b]);
     p->edit_custom = 0; p->edit_dock_h = 0; p->edit_drag_mode = 0;
     p->edit_user = (slit__rect){ 0, 0, 0, 0 };
     clear_edit_chrome(p);
@@ -939,9 +962,9 @@ int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, sli
     int b = p->editing;
     if (b < 0) return 0;
     slit__box *x = &p->box[b];
-    if (commit && x->buf && x->cap > 0) {
+    if (commit && x->buf && x->cap > 0) {         /* 2: only if changed since it opened */
         port->edit_text(port->ctx, x->buf, x->cap);
-        *e = (slit__event){ SLIT__B_EDIT, x->id, x->index, 0, x->buf };
+        if (commit != 2 || buf_sum(x) != p->edit_sum) *e = (slit__event){ SLIT__B_EDIT, x->id, x->index, 0, x->buf };
     }
     port->edit_close(port->ctx);
     int old_h = p->edit_area.b - p->edit_area.t;
@@ -1025,6 +1048,18 @@ static int move_focus(slit__panel *p, int d) {
     set_focus(p, f); slit__panel_reveal(p, f);
     return 1;
 }
+/* Keyboard focus that lands on an EDIT box opens it, so typing goes straight in. */
+int slit__panel_focus_open(slit__panel *p, const slit__port *port) {
+    int f = p->focus;
+    if (f < 0 || f >= p->n || p->editing >= 0 || p->box[f].behaviour != SLIT__B_EDIT) return 0;
+    if ((p->box[f].flags & SLIT__BF_MULTILINE) && !is_inline_edit(p, f)) return 0;   /* Enter, F2, a click */
+    return slit__panel_edit_open(p, port, f);
+}
+static int arrive(slit__panel *p, const slit__port *port, int d) {
+    if (!move_focus(p, d)) return 0;
+    slit__panel_focus_open(p, port);
+    return 1;
+}
 static int scroll(slit__panel *p, int to) { p->top = to; bar(p); return 1; }
 static int hscroll(slit__panel *p, int to) { p->scroll_x = to; bar(p); return 1; }
 static int hstep_px(const slit__panel *p) { return p->m.cell > 0 ? 2 * p->m.cell : (p->m.line_h > 0 ? p->m.line_h : 16); }
@@ -1044,7 +1079,10 @@ int slit__panel_key(slit__panel *p, const slit__port *port, unsigned vk, unsigne
         int multi = p->box[p->editing].flags & SLIT__BF_MULTILINE;
         if (vk == SLIT__K_ENTER && (ctrl || !multi)) return slit__panel_edit_end(p, port, 1, e);
         if (vk == SLIT__K_ESC) return slit__panel_edit_end(p, port, 0, e);
-        if (vk == SLIT__K_TAB && !ctrl) { slit__panel_edit_end(p, port, 1, e); move_focus(p, (mods & SLIT__M_SHIFT) ? -1 : 1); return 1; }
+        if (vk == SLIT__K_TAB && !ctrl) { slit__panel_edit_end(p, port, 2, e); arrive(p, port, (mods & SLIT__M_SHIFT) ? -1 : 1); return 1; }
+        if ((vk == SLIT__K_UP || vk == SLIT__K_DOWN) && !multi && !ctrl) {
+            slit__panel_edit_end(p, port, 2, e); arrive(p, port, vk == SLIT__K_DOWN ? 1 : -1); return 1;
+        }
         return 0;
     }
     if (mods & SLIT__M_ALT) {
@@ -1056,6 +1094,7 @@ int slit__panel_key(slit__panel *p, const slit__port *port, unsigned vk, unsigne
                         set_focus(p, i);
                         slit__panel_reveal(p, i);
                         p->show_keys = 0;
+                        slit__panel_focus_open(p, port);
                         return 1;
                     }
                 }
@@ -1067,13 +1106,13 @@ int slit__panel_key(slit__panel *p, const slit__port *port, unsigned vk, unsigne
     int range = x && x->behaviour == SLIT__B_RANGE, page = x && x->step > 0 ? x->step : 1;
     int consumed = 0;
     switch (vk) {
-    case SLIT__K_TAB: consumed = ctrl ? 0 : move_focus(p, (mods & SLIT__M_SHIFT) ? -1 : 1); break;
-    case SLIT__K_UP: consumed = move_focus(p, -1); break;
-    case SLIT__K_DOWN: consumed = move_focus(p, 1); break;
+    case SLIT__K_TAB: consumed = ctrl ? 0 : arrive(p, port, (mods & SLIT__M_SHIFT) ? -1 : 1); break;
+    case SLIT__K_UP: consumed = arrive(p, port, -1); break;
+    case SLIT__K_DOWN: consumed = arrive(p, port, 1); break;
     case SLIT__K_LEFT: case SLIT__K_RIGHT: {
         int d = vk == SLIT__K_RIGHT ? 1 : -1;
         consumed = (!ctrl && x) ? step(p, f, d, (unsigned)page, 0, e) : 0;
-        if (!consumed && !ctrl) consumed = move_focus(p, d);
+        if (!consumed && !ctrl) consumed = arrive(p, port, d);
         break;
     }
     case SLIT__K_HOME: case SLIT__K_END:
@@ -1255,7 +1294,7 @@ int slit__panel_down(slit__panel *p, const slit__port *port, int x, int y, slit_
         }
         slit__rect er = inl ? p->edit_box : p->edit_area;
         if (slit__rect_has(er, x, y)) return chg;
-        return slit__panel_edit_end(p, port, 1, e) | chg;
+        return slit__panel_edit_end(p, port, 2, e) | chg;
     }
     if (p->has_bar && slit__rect_has(p->sb.bar, x, y)) {
         switch (slit__scrollbar_hit(&p->sb, x, y)) {
@@ -1389,7 +1428,7 @@ int slit__panel_click(slit__panel *p, const slit__port *port, int x, int y, slit
         if (btn) return slit__panel_edit_end(p, port, btn == 1, e);
         slit__rect er = is_inline_edit(p, p->editing) ? p->edit_box : p->edit_area;
         if (slit__rect_has(er, x, y)) return 0;
-        return slit__panel_edit_end(p, port, 1, e);
+        return slit__panel_edit_end(p, port, 2, e);
     }
     if (p->has_bar && slit__rect_has(p->sb.bar, x, y)) {
         switch (slit__scrollbar_hit(&p->sb, x, y)) {

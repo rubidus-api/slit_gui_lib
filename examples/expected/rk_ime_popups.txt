@@ -2,3 +2,13 @@ PRESS id 1 value 0
 PICK id 2 value 1
 PRESS id 4 value 0
 PRESS id 6 value 0
+KEYS id 9 value 0 text "D55"
+KEYS id 9 value 0 text "D5"
+KEYS id 9 value 0 text "D"
+KEYS id 9 value 0 text ""
+KEYS id 9 value 0 text "9"
+KEYS id 9 value 0 text "97"
+KEYS id 9 value 0 text "97D"
+KEYS id 9 value 0 text "97D3"
+KEYS id 9 value 1 text "97D3"
+KEYS id 9 value 2 text "97D3"

@@ -5,10 +5,10 @@
 #define SLIT_GUI_BOX_H
 #include "port.h"
 
-/* Behaviours in the core. EDIT opens the edit area (RFC-0002); KEYS, CAPTURE and MENU belong to
- * their modules and join this list there. */
+/* Behaviours in the core. EDIT opens the edit area (RFC-0002); CAPTURE and KEYS are painted here
+ * and driven by their modules (src/mod/capture.c, src/mod/keys.c). */
 enum { SLIT__B_NONE, SLIT__B_PRESS, SLIT__B_TOGGLE, SLIT__B_PICK, SLIT__B_RANGE, SLIT__B_EDIT,
-       SLIT__B_METER, SLIT__B_CAPTURE };
+       SLIT__B_METER, SLIT__B_CAPTURE, SLIT__B_KEYS };
 enum { SLIT__PICK_RADIO, SLIT__PICK_CHOICE, SLIT__PICK_TAB };                  /* PICK's form */
 enum { SLIT__S_NORMAL, SLIT__S_MUTED, SLIT__S_HEADING, SLIT__S_ERROR, SLIT__S_KEY,
        SLIT__S_SUCCESS, SLIT__S_WARN, SLIT__S_BOLD = 0x10 };                   /* style */
@@ -16,7 +16,7 @@ enum { SLIT__BF_DISABLED = 1, SLIT__BF_DEFAULT = 2, SLIT__BF_CANCEL = 4, SLIT__B
        SLIT__BF_RGB = 16 /* fill with rgb: a swatch */,
        SLIT__BF_ALIGN_LEFT = 32, SLIT__BF_ALIGN_CENTER = 64, SLIT__BF_ALIGN_RIGHT = 128,
        SLIT__BF_EDIT_INLINE = 256, SLIT__BF_EDIT_NOWRAP = 512, SLIT__BF_EDIT_DOCKED = 1024,
-       SLIT__BF_EDIT_LIVE = 2048 };
+       SLIT__BF_EDIT_LIVE = 2048, SLIT__BF_KEYS_UPPER = 4096 };
 
 /* Look roles (D10): plan theme-inanis' values, as gates_gui_lib's theme carries them. */
 enum { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_FG, SLIT__C_MUTED,
@@ -34,7 +34,8 @@ typedef struct {
     int value, min, max, step, group;       /* TOGGLE, PICK radio and tab: 0/1 (one box per tab);
                                                PICK choice: min..max; RANGE */
     const wchar_t *const *choices;          /* PICK choice: value indexes these (min..max) */
-    wchar_t *buf; int cap;                  /* EDIT: the program's buffer */
+    wchar_t *buf; int cap;                  /* EDIT, KEYS: the program's buffer */
+    const wchar_t *accept;                  /* KEYS: the characters it takes; 0: any printable */
     int width;                              /* px; 0: content */
 } slit__box;
 

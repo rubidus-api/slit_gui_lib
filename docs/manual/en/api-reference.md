@@ -45,7 +45,8 @@ typedef enum {
     SLIT_GUI_B_RANGE,
     SLIT_GUI_B_EDIT,
     SLIT_GUI_B_METER,
-    SLIT_GUI_B_CAPTURE
+    SLIT_GUI_B_CAPTURE,
+    SLIT_GUI_B_KEYS
 } slit_gui_behaviour;
 
 enum { SLIT_GUI_RADIO, SLIT_GUI_CHOICE, SLIT_GUI_TAB };
@@ -56,7 +57,8 @@ enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64,
        SLIT_GUI_ALIGN_RIGHT = 128,
        SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
-       SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048 };
+       SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048,
+       SLIT_GUI_KEYS_UPPER = 4096 };
 ```
 
 ## `slit_gui_box`
@@ -77,6 +79,7 @@ typedef struct slit_gui_box {
     const wchar_t *const *choices;
     wchar_t *buf; int cap;
     int width;
+    const wchar_t *accept;
 } slit_gui_box;
 ```
 
@@ -87,13 +90,14 @@ typedef struct slit_gui_box {
 | `behaviour` | One of `slit_gui_behaviour` |
 | `form` | For `SLIT_GUI_B_PICK`: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, or `SLIT_GUI_TAB` |
 | `style` | Text style (`NORMAL`..`WARN`), optionally combined with `SLIT_GUI_BOLD` |
-| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE` |
+| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE`, `KEYS_UPPER` (`KEYS`: fold a-z to A-Z before the `accept` check) |
 | `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
 | `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment; `METER`: `value`/`min`..`max`, or `max <= 0` for indeterminate) |
 | `group` | Exclusive radio/tab group identifier |
 | `choices` | Array of label pointers for `SLIT_GUI_CHOICE` covering `min`..`max` |
-| `buf`, `cap` | Caller-owned `wchar_t` buffer and capacity (in UTF-16 units) for `SLIT_GUI_B_EDIT` |
+| `buf`, `cap` | Caller-owned `wchar_t` buffer and capacity (in UTF-16 units) for `SLIT_GUI_B_EDIT` and `SLIT_GUI_B_KEYS` (`KEYS` needs `cap >= 1`) |
 | `width` | Fixed box width in DIPs; `0` measures label content and advances to a `4U` stop |
+| `accept` | `KEYS`: the characters the box takes, kept by pointer (not copied), so it must outlive the window's use; `NULL` takes any printable character |
 
 ## `slit_gui_event`
 
@@ -112,7 +116,9 @@ typedef struct slit_gui_event {
 the new integer state. For `EDIT`, `value` is `0` on commit (`1` on opt-in live `SLIT_GUI_EDIT_LIVE`
 change) and `text` points to the caller buffer `buf`. For `CAPTURE` (`src/mod/capture.c`), `value`
 holds `(unsigned)vk_mods` (`SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)`) and `text` is the formatted
-key name.
+key name. For `KEYS` (`src/mod/keys.c`), `value` is `0` when the text changed, `1` on Enter (commit)
+and `2` on Esc (cancel; the text is kept, the program decides whether to clear it or hide the
+popup); `text` points to `buf`.
 
 ## `slit_gui_desc` and window flags
 
@@ -192,3 +198,6 @@ typedef struct slit_gui_desc {
 | `slit_gui_meter(w, text, value, max, width_dip)` | Emit read-only `SLIT_GUI_B_METER` progress bar (`max <= 0` for indeterminate) |
 | `slit_gui_capture(w, id, vk_mods, flags)` | *(Optional M2 `capture` module)* Emit `SLIT_GUI_B_CAPTURE` key-binding box displaying `vk_mods`; linked only when called |
 | `slit_gui_key_name(vk_mods, out, cap)` | *(Optional M2 `capture` module)* Format `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)` into `out` (`Ctrl+`, `Shift+`, `Alt+`, `Win+`, named keys, `Hangul`, `Right Ctrl`, etc.) |
+| `slit_gui_keys(w, id, buf, cap, accept, flags)` | Emit a `SLIT_GUI_B_KEYS` box bound to `buf`: a field in a window that never takes focus (a `POPUP`), fed by the program. Shows `buf`, or `text` as a muted placeholder when empty (use `slit_gui_put` to set one); the window's first enabled `KEYS` box is drawn as live. Not a Tab stop, no mouse |
+| `slit_gui_feed_char(w, ch)` | *(Optional M2 `keys` module)* Feed one character from the program's key sink to `w`'s first enabled `KEYS` box. Appends an accepted character (with `KEYS_UPPER`, a-z folded first) and reports a change; a refused character or a full buffer is still `SLIT_GUI_CONSUMED`, so nothing leaks to the app behind the popup. Control characters, and a window with no `KEYS` box, give `SLIT_GUI_PASS`. Linked only when called |
+| `slit_gui_feed_key(w, vk, mods)` | *(Optional M2 `keys` module)* Feed one key: `VK_BACK` deletes the last character, `VK_RETURN` commits, `VK_ESCAPE` cancels (`SLIT_GUI_CONSUMED`). Any key held with `SLIT_GUI_MOD_CTRL`, `_ALT` or `_WIN`, and every other key, gives `SLIT_GUI_PASS` |

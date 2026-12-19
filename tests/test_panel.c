@@ -165,9 +165,38 @@ static void editing(void) {
     CHECK(key(SLIT__K_ESC, 0) && E.kind == 0 && name[0] == L'x' && p.editing < 0, "Esc cancels: the buffer keeps xyz");
     key(SLIT__K_ENTER, 0); memcpy(rp.edit, L"tab", 4 * sizeof *rp.edit);
     CHECK(key(SLIT__K_TAB, 0) && E.kind == SLIT__B_EDIT && name[0] == L't' && p.focus == 15, "Tab commits and moves on: focus %d", p.focus);
-    key(SLIT__K_TAB, SLIT__M_SHIFT); key(SLIT__K_ENTER, 0);
-    CHECK(p.editing == 12, "Enter on the edit box opens it");
-    CHECK(click_box(2, -1) && E.kind == SLIT__B_EDIT && bx[2].value == 0, "a click elsewhere commits and does nothing more");
+    CHECK(key(SLIT__K_TAB, SLIT__M_SHIFT) && p.focus == 12 && p.editing == 12 && rp.edit_open,
+          "Shift+Tab back onto the edit box opens it: typing goes straight in");
+    CHECK(key(SLIT__K_UP, 0) && E.kind == 0 && p.editing < 0 && p.focus == 9,
+          "Up in a one-line box leaves it to the range; unchanged, so no event: focus %d", p.focus);
+    CHECK(key(SLIT__K_DOWN, 0) && p.focus == 12 && p.editing == 12, "Down onto it opens it again");
+    memcpy(rp.edit, L"dn", 3 * sizeof *rp.edit);
+    CHECK(key(SLIT__K_DOWN, 0) && E.kind == SLIT__B_EDIT && name[0] == L'd' && p.editing < 0 && p.focus == 15,
+          "Down leaves it changed: an event; focus %d", p.focus);
+    CHECK(key(SLIT__K_LEFT, 0) && p.focus == 12 && p.editing == 12, "Left from OK onto it opens it");
+    CHECK(key(SLIT__K_ESC, 0) && p.editing < 0 && p.focus == 12, "Esc closes; focus stays");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "\"Enter: edit\"") != 0, "a focused, closed box: the status line says how to open it");
+    CHECK(key(SLIT__K_ENTER, 0) && p.editing == 12, "Enter on the edit box opens it");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "Enter: edit") == 0, "no hint while it is open");
+    CHECK(key(SLIT__K_ENTER, 0) && E.kind == SLIT__B_EDIT && name[0] == L'd', "Enter commits even unchanged: " SHOWE);
+    key(SLIT__K_ENTER, 0);
+    CHECK(click_box(2, -1) && E.kind == 0 && p.editing < 0 && bx[2].value == 0, "a click elsewhere, unchanged: closes silently");
+    slit__panel_edit_open(&p, &P, 12); memcpy(rp.edit, L"clk", 4 * sizeof *rp.edit);
+    CHECK(click_box(2, -1) && E.kind == SLIT__B_EDIT && name[0] == L'c' && bx[2].value == 0, "changed: it commits and does nothing more");
+    /* a docked multi-line box is not opened by focus alone */
+    bx[12].flags |= SLIT__BF_MULTILINE;
+    p.focus = 9;
+    CHECK(key(SLIT__K_DOWN, 0) && p.focus == 12 && p.editing < 0 && p.edit_area.t == 120,
+          "Down onto a docked multi-line box: focus only, the area keeps its size");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "Enter: edit") != 0, "and the hint shows");
+    CHECK(key(SLIT__K_ENTER, 0) && p.editing == 12, "Enter opens it");
+    CHECK(!key(SLIT__K_TAB, SLIT__M_CTRL) && p.editing == 12, "Ctrl+Tab stays in the box (a tab character)");
+    key(SLIT__K_ESC, 0);
+    bx[12].flags &= ~SLIT__BF_MULTILINE;
+    p.focus = 12; memcpy(name, L"tab", 4 * sizeof *name);
     /* multi-line: the area grows to 4 lines; Enter is a new line, Ctrl+Enter commits */
     bx[12].flags |= SLIT__BF_MULTILINE;
     rec_port_clear(&rp);
@@ -823,6 +852,7 @@ static void inline_edit_and_clipping(void) {
     /* Click outside inline edit_box commits and closes; click inside keeps open */
     CHECK(slit__panel_click(&q, &Pi, (q.edit_box.l + q.edit_box.r) / 2, (q.edit_box.t + q.edit_box.b) / 2, &E) == 0 &&
           q.editing == 3, "click inside inline edit stays open");
+    memcpy(rpi.edit, L"changed", 8 * sizeof *rpi.edit);
     CHECK(slit__panel_click(&q, &Pi, 10, 10, &E) == 1 && E.kind == SLIT__B_EDIT && q.editing < 0,
           "click outside inline edit commits");
 
