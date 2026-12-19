@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 380" width="740" height="380">
+  <rect x="1" y="1" width="738" height="378" rx="12" fill="#faf9fc" stroke="#d8d3e0" stroke-width="1.5"/>
+
+  <text x="370" y="34" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="16" font-weight="700" fill="#2c2438">slit_gui_handle_msg 내부: 이벤트, 서술, 그리기 순환</text>
+
+  <!-- 1. Input message -->
+  <rect x="28" y="62" width="208" height="74" rx="8" fill="#ffffff" stroke="#584576" stroke-width="1.5"/>
+  <text x="132" y="88" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="13.5" font-weight="700" fill="#3e2d59">1. 입력 메시지</text>
+  <text x="132" y="108" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" fill="#5b5268">WM_KEYDOWN, WM_LBUTTONDOWN,</text>
+  <text x="132" y="124" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" fill="#5b5268">WM_MOUSEWHEEL, EDIT 확정</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="236" y1="99" x2="262" y2="99" stroke="#584576" stroke-width="2"/>
+  <polygon points="269,99 260,94 260,104" fill="#584576"/>
+
+  <!-- 2. Router -> on_event -->
+  <rect x="270" y="62" width="208" height="74" rx="8" fill="#f5eff9" stroke="#584576" stroke-width="1.5"/>
+  <text x="374" y="88" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="13.5" font-weight="700" fill="#3e2d59">2. 패널 라우터</text>
+  <text x="374" y="108" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="12" fill="#4f455e">클릭·키를 상자 (id, index)로 매핑</text>
+  <text x="374" y="126" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="12" font-weight="700" fill="#584576">-&gt; on_event(w, &amp;e, user)</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="478" y1="99" x2="504" y2="99" stroke="#584576" stroke-width="2"/>
+  <polygon points="511,99 502,94 502,104" fill="#584576"/>
+
+  <!-- 3. External or return true -> describe -->
+  <rect x="512" y="54" width="200" height="90" rx="8" fill="#ffffff" stroke="#1d6e37" stroke-width="1.5"/>
+  <text x="612" y="78" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="13.5" font-weight="700" fill="#1d6e37">3. 재서술 및 배치</text>
+  <text x="612" y="98" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" fill="#2c3e32">on_event() == true 또는</text>
+  <text x="612" y="114" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" fill="#2c3e32">외부 slit_gui_invalidate()</text>
+  <text x="612" y="132" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#5b5268">-&gt; describe() -&gt; 4U 흐름 배치</text>
+
+  <!-- Arrow down from 3 to InvalidateRect -->
+  <line x1="612" y1="144" x2="612" y2="176" stroke="#1d6e37" stroke-width="2"/>
+  <polygon points="612,183 607,174 617,174" fill="#1d6e37"/>
+
+  <!-- Side note: return false path -->
+  <path d="M 374 136 L 374 206 L 472 206" fill="none" stroke="#96530f" stroke-width="1.6" stroke-dasharray="4,3"/>
+  <polygon points="479,206 470,201 470,211" fill="#96530f"/>
+  <text x="362" y="178" text-anchor="end" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#96530f">false (포커스·스크롤 변경 시)</text>
+
+  <!-- 4. InvalidateRect -->
+  <rect x="480" y="184" width="232" height="46" rx="8" fill="#fff4e5" stroke="#96530f" stroke-width="1.4"/>
+  <text x="596" y="212" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="13" font-weight="700" fill="#96530f">InvalidateRect(hwnd, ...)</text>
+
+  <!-- Arrow 4 -> 5 -->
+  <line x1="596" y1="230" x2="596" y2="256" stroke="#584576" stroke-width="2"/>
+  <line x1="596" y1="256" x2="370" y2="256" stroke="#584576" stroke-width="2"/>
+  <line x1="370" y1="256" x2="370" y2="270" stroke="#584576" stroke-width="2"/>
+  <polygon points="370,277 365,268 375,268" fill="#584576"/>
+
+  <!-- 5. WM_PAINT back-buffer -->
+  <rect x="84" y="278" width="572" height="78" rx="8" fill="#584576" stroke="#42325c" stroke-width="1.5"/>
+  <text x="370" y="304" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="14" font-weight="700" fill="#ffffff">4. WM_PAINT -&gt; GDI 백버퍼 -&gt; BitBlt</text>
+  <text x="370" y="325" text-anchor="middle" font-family="Noto Sans Mono, D2Coding, monospace" font-size="12" fill="#efe9f7">BeginPaint -&gt; slit__panel_paint (텍스트·채움·박스) -&gt; BitBlt -&gt; EndPaint</text>
+  <text x="370" y="344" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#d9cee8">그리기 중 힙 할당 0회 · 모든 상자는 창 생성 시 잡힌 정적 아레나에 보관</text>
+</svg>
