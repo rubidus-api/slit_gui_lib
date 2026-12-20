@@ -13,6 +13,8 @@ for t in "$root"/tests/test_*.c; do
         -o "$out/$n" "$t" "$@" -lm; then echo "$n: BUILD FAILED"; fail=1; continue; fi
   "$out/$n" || fail=1
 done
+# The palettes against their source table, where both are here (the generator is internal).
+[ -f "$root/ops/scripts/gen-palettes.py" ] && { python3 "$root/ops/scripts/gen-palettes.py" --check || fail=1; }
 sh "$root/tests/lib-check.sh" || fail=1
 sh "$root/tests/win/build.sh" || fail=1
 [ $fail = 0 ] && echo "tests: PASS" || { echo "tests: FAIL"; exit 1; }

@@ -27,7 +27,8 @@ enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,      /*
        SLIT_GUI_MULTILINE = 8, SLIT_GUI_SWATCH = 16,
        SLIT_GUI_ALIGN_LEFT = 32, SLIT_GUI_ALIGN_CENTER = 64, SLIT_GUI_ALIGN_RIGHT = 128,
        SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512, SLIT_GUI_EDIT_DOCKED = 1024,
-       SLIT_GUI_EDIT_LIVE = 2048, SLIT_GUI_KEYS_UPPER = 4096 };
+       SLIT_GUI_EDIT_LIVE = 2048, SLIT_GUI_KEYS_UPPER = 4096,
+       SLIT_GUI_EDIT_MASKED = 8192 };
 
 typedef struct slit_gui_box {
     int id, index;                  /* identity across rebuilds; plain text may leave both 0 */
@@ -58,6 +59,8 @@ enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, 
        SLIT_GUI_TIGHT = 128, SLIT_GUI_HIDDEN = 256, SLIT_GUI_INLINE_EDIT = 512,
        SLIT_GUI_DOCKED_EDIT = 1024 };
 typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
+/* Built-in palettes, each with a light and a dark theme; new ones are appended. */
+typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT } slit_gui_palette;
 /* Key-code modifier masks for SLIT_GUI_B_CAPTURE / slit_gui_key_name (low 16 bits hold Win32 VK). */
 enum { SLIT_GUI_MOD_SHIFT = 0x00010000u, SLIT_GUI_MOD_CTRL = 0x00020000u,
        SLIT_GUI_MOD_ALT   = 0x00040000u, SLIT_GUI_MOD_WIN  = 0x00080000u };
@@ -75,6 +78,7 @@ typedef struct slit_gui_desc {
     int width_dip, height_dip;      /* client area; 0: 360x240 for PANEL, fit for POPUP/OVERLAY, parent-sized for CHILD */
     int max_boxes, text_units;      /* the arena; 0: 128 boxes, 4096 UTF-16 units of text */
     int edit_lines, multi_lines;    /* the edit area; 0, 0: 1/6 for PANEL, 0/0 (none) for CHILD/POPUP/OVERLAY */
+    slit_gui_palette palette;       /* 0: inanis */
 } slit_gui_desc;
 
 /* ---- windows ---- */
@@ -145,6 +149,7 @@ slit_gui_status slit_gui_close(slit_gui_win *w);       /* on_close runs; w is go
 slit_gui_status slit_gui_invalidate(slit_gui_win *w);  /* state changed elsewhere: describe again */
 slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text);   /* the idle edit line */
 slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme);   /* system, light or dark */
+slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette);   /* inanis, plain, document */
 slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index);      /* as a click on it */
 HWND slit_gui_hwnd(const slit_gui_win *w);
 int  slit_gui_px(const slit_gui_win *w, int dip);      /* the one DIP conversion (D11) */

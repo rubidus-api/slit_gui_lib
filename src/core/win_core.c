@@ -96,6 +96,7 @@ int slit__box_validate(int behaviour, int form, int style, unsigned flags,
     }
     if (behaviour == SLIT__B_RANGE && min_v > max_v) return -1;
     if (behaviour == SLIT__B_EDIT && (cap < 0 || (cap > 0 && !has_buf))) return -1;
+    if ((flags & (SLIT__BF_MULTILINE | SLIT__BF_EDIT_MASKED)) == (SLIT__BF_MULTILINE | SLIT__BF_EDIT_MASKED)) return -1;
     if (behaviour == SLIT__B_KEYS && (cap < 1 || !has_buf)) return -1;
     if (width < 0) return -1;
     return 0;

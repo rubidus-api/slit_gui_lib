@@ -111,6 +111,12 @@ static void box_validate(void) {
     CHECK(slit__box_validate(SLIT__B_PICK, SLIT__PICK_CHOICE, SLIT__S_NORMAL, 0u, 0, 1, 1, 0, 0, 0) == 0, "CHOICE valid");
     CHECK(slit__box_validate(SLIT__B_RANGE, 0, SLIT__S_NORMAL, 0u, -10, 10, 0, 0, 0, 40) == 0, "RANGE valid");
     CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL, SLIT__BF_MULTILINE, 0, 0, 0, 1, 32, 0) == 0, "EDIT valid");
+    CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL, SLIT__BF_EDIT_MASKED, 0, 0, 0, 1, 32, 0) == 0, "EDIT masked valid");
+    CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL,
+                             SLIT__BF_EDIT_MASKED | SLIT__BF_EDIT_LIVE | SLIT__BF_EDIT_INLINE | SLIT__BF_EDIT_DOCKED,
+                             0, 0, 0, 1, 32, 0) == 0, "EDIT masked + live/inline/docked valid");
+    CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL, SLIT__BF_EDIT_MASKED | SLIT__BF_MULTILINE, 0, 0, 0, 1, 32, 0) < 0,
+          "EDIT masked + multiline rejected");
     CHECK(slit__box_validate(SLIT__B_EDIT, 0, SLIT__S_NORMAL,
                              SLIT__BF_MULTILINE | SLIT__BF_EDIT_INLINE | SLIT__BF_EDIT_NOWRAP |
                              SLIT__BF_EDIT_DOCKED | SLIT__BF_EDIT_LIVE,
@@ -126,7 +132,7 @@ static void box_validate(void) {
     CHECK(slit__box_validate(-1, 0, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "bad behaviour");
     CHECK(slit__box_validate(99, 0, 0, 0u, 0, 0, 0, 0, 0, 0) < 0, "out-of-range behaviour");
     CHECK(slit__box_validate(SLIT__B_NONE, 0, SLIT__S_KEY | SLIT__S_ERROR, 0u, 0, 0, 0, 0, 0, 0) < 0, "out-of-range combined style rejected");
-    CHECK(slit__box_validate(SLIT__B_NONE, 0, 0, 0x2000u, 0, 0, 0, 0, 0, 0) < 0, "unknown flags rejected");
+    CHECK(slit__box_validate(SLIT__B_NONE, 0, 0, 0x4000u, 0, 0, 0, 0, 0, 0) < 0, "unknown flags rejected");
     CHECK(slit__box_validate(SLIT__B_KEYS, 0, 0, SLIT__BF_KEYS_UPPER, 0, 0, 0, 1, 5, 0) == 0, "KEYS with buf valid");
     CHECK(slit__box_validate(SLIT__B_KEYS, 0, 0, 0u, 0, 0, 0, 0, 5, 0) < 0, "KEYS NULL buf rejected");
     CHECK(slit__box_validate(SLIT__B_KEYS, 0, 0, 0u, 0, 0, 0, 1, 0, 0) < 0, "KEYS cap 0 rejected");

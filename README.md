@@ -1,14 +1,8 @@
-[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.13** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.13/slit_gui-0.0.13-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.13/slit-gui-manual-0.0.13-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.13/slit-gui-manual-0.0.13-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.14** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit_gui-0.0.14-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit-gui-manual-0.0.14-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit-gui-manual-0.0.14-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # Slit GUI Library
 
-A minimal, very simple GUI library for Windows, in C23, built on one primitive: the text span.
-Version **0.0.13**.
-
-![Slit GUI Library core controls](screenshots/comp-controls.png)
-
-SlitGUI is for programs close to the system that talk to the user in a few words: input methods
-(IMEs), the user-mode side of drivers, and very small tools, WinPE included.
+<img src="docs/assets/icon.svg" alt="Slit GUI Library icon" width="128" height="128" align="right"> **A minimal GUI library for Windows, in C23, for programs close to the system that talk to the user in a few words: input methods (IMEs), the user-mode side of drivers and very small tools, WinPE included.** Everything on screen is built from one primitive, the text span; it needs no C runtime and four system DLLs.
 
 ## Background
 
@@ -33,7 +27,62 @@ very small, straightforward tools even easier to build. Its uniform rows, predic
 consistent text-first controls are also designed to feel the same everywhere — letting you operate a
 PC quickly and effortlessly even over Remote Desktop on a cramped smartphone touchscreen.
 
-## What it is
+## Download and install
+
+The [release ZIP](https://github.com/rubidus-api/slit_gui_lib/releases/latest) for Windows x64 holds
+`include/slit_gui.h`, `lib/libslit.a` (for mingw-w64 gcc or clang) and the examples, built and ready
+to run. Or build from source: the library is the files in `src/core/`, compiled with your program.
+
+## Quick start
+
+A window with a heading, a check box and a Close button (`quick.c`, in the project root):
+
+```c
+#include "src/slit_gui.h"
+
+static bool mute = false;
+
+static void describe(slit_gui_win *w, void *u) {
+    (void)u;
+    slit_gui_text(w, L"Audio", SLIT_GUI_HEADING);
+    slit_gui_break(w);
+    slit_gui_check(w, 1, L"Mute output", mute);
+    slit_gui_break(w);
+    slit_gui_fill(w);
+    slit_gui_button(w, 2, L"Close", SLIT_GUI_CANCEL);
+}
+
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
+    (void)u;
+    if (e->id == 1) {
+        mute = e->value != 0;
+        return true;
+    }
+    if (e->id == 2) {
+        slit_gui_close(w);
+    }
+    return false;
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    slit_gui_win *win = NULL;
+    if (slit_gui_create_panel(L"SlitGUI Quick", describe, on_event, NULL,
+                              320, 160, &win) != SLIT_GUI_OK) {
+        return 1;
+    }
+    return slit_gui_run();
+}
+```
+
+```sh
+x86_64-w64-mingw32-gcc -std=c2x -Os -Wall -Wextra -Werror -mwindows -municode \
+  -o quick.exe quick.c src/core/*.c -lkernel32 -luser32 -lgdi32 -ladvapi32
+```
+
+![The quick start window: Audio, Mute output, Close](screenshots/quick-start.png)
+
+## Features
 
 - **Everything is text.** A run of text with a behaviour is a button, a check box, a choice, a
   slider, a tab or a menu item. Its state is in the text as well as the colour: `[x]`, `< Dark >`,
@@ -47,32 +96,49 @@ PC quickly and effortlessly even over Remote Desktop on a cramped smartphone tou
   process-wide, needs no C runtime and allocates nothing after a window is created.
 - **Small.** Four system DLLs (kernel32, user32, gdi32, advapi32); everything else is optional.
 
-## What it is not
+![Slit GUI Library core controls](screenshots/comp-controls.png)
+
+## Stack
+
+C23, Win32 (GDI), built with gcc or clang (mingw-w64, llvm-mingw).
+
+## Non-goals
 
 Not a layout engine, a rich-text or chart widget set, a cross-platform toolkit, or a kernel-mode
 library. It does not decode image files.
 
 ## Status
 
-Preview of milestone M1: both symmetric standalone/child wrappers (`slit_gui_create_panel`,
-`slit_gui_create_child`, `slit_gui_create_popup`, `slit_gui_create_overlay`, `slit_gui_create`,
-and `slit_gui_run` with opt-in `SLIT_GUI_QUIT_ON_CLOSE`) and explicit Win32 window binding
-(`slit_gui_attach` / `slit_gui_handle_msg` / `slit_gui_detach`), together with core boxes
-(wrapping equal-height boxes, 4U tab-stop grid alignment, the bottom edit line, whole-line scrolling,
-`PANEL` / `CHILD` / `POPUP` / `OVERLAY`, `SLIT_GUI_TOUCH`) behind [`src/slit_gui.h`](src/slit_gui.h), with 14
-CRT-free examples in [`examples/`](examples/) that double as tests. Full component guide, complete
-`WndProc` + `wWinMain` / CRT-free `start` examples, and API documentation live in [`docs/manual/`](docs/manual/en/README.md), online at
-[rubidus-api.github.io/slit_gui_lib/en/manual/](https://rubidus-api.github.io/slit_gui_lib/en/manual/),
-and as a [PDF manual](https://rubidus-api.github.io/slit_gui_lib/download/slit-gui-manual-0.0.13-en.pdf).
-Lists, menus, values, dialogs, choosers and pictures come as modules later.
+A preview of milestone M1, the core: windows (`PANEL`, `CHILD`, `POPUP`, `OVERLAY`, or attached to
+your own `WndProc`), the boxes (text, check, radio, choice, range, press, edit, tabs), the edit line,
+whole-line scrolling, touch, light and dark palettes (`inanis`, `plain`, `document`),
+`SLIT_GUI_EDIT_MASKED`, and the `capture` and `keys` modules. Lists, menus, values,
+dialogs, choosers and pictures come later as modules. The API may still change before 1.0.
 
-## Build and test
+Tested: host unit tests under ASan/UBSan; Windows x64 builds (mingw-w64 gcc) with import and size
+checks; every example in [`examples/`](examples/) runs as a test on Windows 11 x64, pressing keys on
+itself and comparing its events. Not tested: x86 and arm64 builds, Windows 10 and older, real touch
+screens.
+
+## Documentation
+
+- Manual: [web (en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/) ·
+  [PDF (en)](https://github.com/rubidus-api/slit_gui_lib/releases/latest) · source in
+  [`docs/manual/`](docs/manual/en/README.md): components, layout, windows, patterns, build, API
+  reference.
+- [`examples/`](examples/README.md): what each example shows.
+- [CHANGELOG](CHANGELOG.md)
+
+## Build
 
 - `sh tests/run.sh` runs the host C tests (under ASan/UBSan), library size/budget checks, and the
   Windows x64 cross-compile + DLL import/isolation checks.
 - `sh scripts/dist.sh` packages a Windows x64 build into `dist/`.
 
-## Stack
+Needs `x86_64-w64-mingw32-gcc` and a host C compiler; Python 3 for some checks.
 
-C23, Win32 (GDI), built with gcc or clang (mingw-w64, llvm-mingw) for x64, x86 and arm64.
-[MIT](LICENSE) license.
+## Copyright and license
+
+Copyright (c) 2026 rubidus <rubidus [at] gmail.com>
+
+MIT: use, copy, change and share it freely, keeping the notice. See [LICENSE](LICENSE).

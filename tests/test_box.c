@@ -103,25 +103,34 @@ static void paints(void) {
 }
 
 static void contrast(void) {
-    const slit__look *ls[2] = { &slit__look_light, &slit__look_dark };
-    for (int i = 0; i < 2; i++) {
-        const unsigned *c = ls[i]->c;
+    static const char *const pn[SLIT__P_COUNT] = { "inanis", "plain", "document" };
+    for (int q = 0; q < 2 * SLIT__P_COUNT; q++) {
+        int i = q % 2;
+        const unsigned *c = slit__looks[q / 2][i].c;
+        char nm[32]; snprintf(nm, sizeof nm, "%s %s", pn[q / 2], i ? "dark" : "light");
+        /* N-C3: body and muted text 7:1 on bg, accent and state colours 4.5:1, accent button text 7:1 */
+        CHECK(slit__contrast100(c[SLIT__C_FG], c[SLIT__C_BG]) >= 700 && slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]) >= 700,
+              "%s N-C3 fg %d muted %d", nm, slit__contrast100(c[SLIT__C_FG], c[SLIT__C_BG]), slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]));
+        CHECK(slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 700,
+              "%s N-C3 accent %d, on accent %d", nm, slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG]), slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]));
+        CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG]) >= 300, "%s N-C3 line-strong %d", nm, slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG]));
         const int text_on[] = { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_SELECT };
         for (int k = 0; k < 5; k++)
-            CHECK(slit__contrast100(c[SLIT__C_FG], c[text_on[k]]) >= 450, "%s fg on role %d: %d", i ? "dark" : "light", text_on[k], slit__contrast100(c[SLIT__C_FG], c[text_on[k]]));
-        CHECK(slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG2]) >= 450, "%s muted text", i ? "dark" : "light");
-        CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 450, "%s accent pair", i ? "dark" : "light");
-        CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]) >= 450, "%s key badge on ring: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]));
-        CHECK(slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]) >= 300, "%s hover thumb on track: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]));
-        CHECK(slit__contrast100(c[SLIT__C_DANGER], c[SLIT__C_BG]) >= 450, "%s danger text", i ? "dark" : "light");
+            CHECK(slit__contrast100(c[SLIT__C_FG], c[text_on[k]]) >= 450, "%s fg on role %d: %d", nm, text_on[k], slit__contrast100(c[SLIT__C_FG], c[text_on[k]]));
+        CHECK(slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_MUTED], c[SLIT__C_BG2]) >= 450, "%s muted text", nm);
+        CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 450, "%s accent pair", nm);
+        CHECK(slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]) >= 450, "%s key badge on ring: %d", nm, slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_RING]));
+        CHECK(slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]) >= 300, "%s hover thumb on track: %d", nm, slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG2]));
+        CHECK(slit__contrast100(c[SLIT__C_DANGER], c[SLIT__C_BG]) >= 450, "%s danger text", nm);
         CHECK(slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG2]) >= 450,
-              "%s success contrast: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG2]));
+              "%s success contrast: %d", nm, slit__contrast100(c[SLIT__C_SUCCESS], c[SLIT__C_BG2]));
         CHECK(slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG2]) >= 450,
-              "%s warn contrast: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG2]));
-        CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]) >= 300, "%s ring cue: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]));
-        CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]) >= 300, "%s ring cue on active edit bar: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]));
-        CHECK(c[SLIT__C_EDIT_BG] != c[SLIT__C_BG] && c[SLIT__C_EDIT_BG] != c[SLIT__C_BG2], "%s active edit bar differs from bg/bg2", i ? "dark" : "light");
-        CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]) >= 300, "%s thumb cue on the track: %d", i ? "dark" : "light", slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]));
+              "%s warn contrast: %d", nm, slit__contrast100(c[SLIT__C_WARN], c[SLIT__C_BG2]));
+        CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]) >= 300, "%s ring cue: %d", nm, slit__contrast100(c[SLIT__C_RING], c[SLIT__C_BG]));
+        CHECK(slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]) >= 300, "%s ring cue on active edit bar: %d", nm, slit__contrast100(c[SLIT__C_RING], c[SLIT__C_EDIT_BG]));
+        CHECK(c[SLIT__C_EDIT_BG] == c[SLIT__C_BG] && c[SLIT__C_EDIT_BG] != c[SLIT__C_BG2],
+              "%s active edit field uses bg and differs from bg2 (N-C3)", nm);
+        CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]) >= 300, "%s thumb cue on the track: %d", nm, slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG2]));
     }
 }
 
@@ -148,6 +157,20 @@ static void audit_l2_box(void) {
           "meter INT_MIN..INT_MAX midpoint: %d..%d", fl, fr);
     CHECK(slit__meter_fill_px(25, 0, 0, 160, &fl, &fr) == 1 && fl > 0 && (fr - fl) == 40 && fr <= 160,
           "meter indeterminate segment: %d..%d", fl, fr);
+
+    /* Masked EDIT box shows bullets (U+2022) in both ASCII and Unicode modes while keeping buf plain;
+     * when empty it shows its placeholder unmasked in MUTED style. */
+    wchar_t secret[16] = L"s3cr3t", empty[16] = L"";
+    slit__box m = mk(SLIT__B_EDIT, 0);
+    m.flags = SLIT__BF_EDIT_MASKED; m.buf = secret; m.cap = 16; m.text = L"Password"; m.len = 8;
+    CHECK(slit__box_label(&m, 0, out, 64) == 6 && eq(out, L"\x2022\x2022\x2022\x2022\x2022\x2022") && eq(secret, L"s3cr3t"),
+          "masked EDIT ASCII mode: %s", u8(out));
+    CHECK(slit__box_label(&m, 1, out, 64) == 6 && eq(out, L"\x2022\x2022\x2022\x2022\x2022\x2022") && eq(secret, L"s3cr3t"),
+          "masked EDIT Unicode mode: %s", u8(out));
+    m.buf = empty;
+    CHECK(slit__box_label(&m, 0, out, 64) == 8 && eq(out, L"Password"), "empty masked EDIT shows placeholder: %s", u8(out));
+    CHECK(slit__box_paint(&m, 0, &slit__look_light).fg == slit__look_light.c[SLIT__C_MUTED],
+          "empty masked EDIT placeholder uses MUTED");
 }
 
 int main(void) { labels(); paints(); contrast(); audit_l2_box(); return T_END("test_box"); }

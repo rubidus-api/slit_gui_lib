@@ -16,14 +16,18 @@ enum { SLIT__BF_DISABLED = 1, SLIT__BF_DEFAULT = 2, SLIT__BF_CANCEL = 4, SLIT__B
        SLIT__BF_RGB = 16 /* fill with rgb: a swatch */,
        SLIT__BF_ALIGN_LEFT = 32, SLIT__BF_ALIGN_CENTER = 64, SLIT__BF_ALIGN_RIGHT = 128,
        SLIT__BF_EDIT_INLINE = 256, SLIT__BF_EDIT_NOWRAP = 512, SLIT__BF_EDIT_DOCKED = 1024,
-       SLIT__BF_EDIT_LIVE = 2048, SLIT__BF_KEYS_UPPER = 4096 };
+       SLIT__BF_EDIT_LIVE = 2048, SLIT__BF_KEYS_UPPER = 4096, SLIT__BF_EDIT_MASKED = 8192 };
 
-/* Look roles (D10): plan theme-inanis' values, as gates_gui_lib's theme carries them. */
+/* Look roles (D10). Values come from palettes.inc (generated). */
 enum { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_FG, SLIT__C_MUTED,
        SLIT__C_LINE, SLIT__C_ACCENT, SLIT__C_ON_ACCENT, SLIT__C_SELECT, SLIT__C_DANGER,
        SLIT__C_RING, SLIT__C_SUCCESS, SLIT__C_WARN, SLIT__C_COUNT };
 typedef struct { unsigned c[SLIT__C_COUNT]; } slit__look;
-extern const slit__look slit__look_light, slit__look_dark;
+/* Palettes in slit_gui_palette order, each [0] light and [1] dark. */
+enum { SLIT__P_INANIS, SLIT__P_PLAIN, SLIT__P_DOCUMENT, SLIT__P_COUNT };
+extern const slit__look slit__looks[SLIT__P_COUNT][2];
+#define slit__look_light (slit__looks[SLIT__P_INANIS][0])
+#define slit__look_dark (slit__looks[SLIT__P_INANIS][1])
 
 typedef struct {
     int id, index;

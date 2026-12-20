@@ -21,8 +21,8 @@ surface and the idle bottom status bar carries a subtle top rule. Keyboard focus
 straight in; `Enter`, `F2`, or a click reopen it after a commit or `Esc`, and while a closed box
 has the focus the right end of the status line says `Enter: edit`. A multi-line box docked at the
 bottom is the exception: focus alone does not open it (its area would grow and shrink as focus
-passes), only `Enter`, `F2`, or a click. Edit mode: the bottom bar switches to a distinct highlighted
-background with the focus ring around its frame and the field's label in full foreground contrast,
+passes), only `Enter`, `F2`, or a click. Edit mode: the open input field uses the page background
+(`bg`) with the focus ring around its frame and the field's label in full foreground contrast,
 returning to the muted idle status bar on commit or `Esc`:
 
 ![Active single-line edit bar docked at the bottom of the window](../../../../screenshots/comp-edit-single.png)
@@ -37,7 +37,8 @@ slit_gui_edit(w, 6, name, 64, 0);
 When the user commits a single-line edit with `Enter` (or `Tab`), SlitGUI copies the trimmed text back
 into `buf`, closes the bottom edit bar, and fires `on_event` with `kind = SLIT_GUI_B_EDIT`,
 `e->value = 0`, and `e->text = buf`. `Enter` always fires the event; leaving the box by `Tab`, the
-arrows, or a click elsewhere fires it only if the text changed since the box opened. Pressing
+arrows, or a click elsewhere fires it only if the text changed since the box opened. A click on
+another control commits the box and acts on that control in the same click. Pressing
 `Esc` closes the editor and fires no event (when `SLIT_GUI_EDIT_LIVE` is not set, `buf` keeps its
 previous value).
 
@@ -51,6 +52,18 @@ previous value).
   `e->value = 1` without destroying the native `EDIT` control or interrupting caret placement and
   IME composition (`e->value = 0` still fires when committed). Note that because live changes write
   directly into `buf`, copy a backup before opening if you need `Esc` to revert live edits.
+
+### Masked password input (`SLIT_GUI_EDIT_MASKED`)
+
+Add `SLIT_GUI_EDIT_MASKED` to a single-line `SLIT_GUI_B_EDIT` box to hide passwords, tokens, or
+keys behind bullet glyphs (`•`, `U+2022`) while `buf` keeps the plain UTF-16 text:
+
+- Empty boxes still render their `box.text` placeholder unmasked in `SLIT_GUI_MUTED`.
+- While open, the native `EDIT` uses `ES_PASSWORD` with `U+2022` and suppresses clipboard copy/cut
+  (`Ctrl+C`, `Ctrl+X`, `WM_COPY`, `WM_CUT`), with zero extra threads or post-create heap
+  allocations. Temporary copies created on flag changes are scrubbed before returning/freeing.
+- Combining `SLIT_GUI_EDIT_MASKED` with `SLIT_GUI_MULTILINE` returns `SLIT_GUI_E_ARG`. It can be
+  combined with `SLIT_GUI_EDIT_LIVE`, `SLIT_GUI_EDIT_INLINE`, and `SLIT_GUI_EDIT_DOCKED`.
 
 ## Multi-line edit (`SLIT_GUI_MULTILINE`)
 
@@ -87,6 +100,13 @@ Call `slit_gui_set_theme(w, theme)` with `SLIT_GUI_THEME_SYSTEM`, `SLIT_GUI_THEM
 `SLIT_GUI_THEME_DARK` to switch between following the Windows app theme and forcing a light or dark
 palette (updating top-level Win32 titlebars via `DwmSetWindowAttribute` when supported). OS High
 Contrast colors still take precedence automatically.
+
+`slit_gui_set_palette(w, palette)` (or `slit_gui_desc.palette` at creation) picks which palette
+the light and dark themes come from: `SLIT_GUI_PALETTE_INANIS` (the default: purple surfaces,
+orange focus), `SLIT_GUI_PALETTE_PLAIN` (black on white and its inverse, for monochrome screens
+and print; meaning is carried by text and symbols, not colour) or `SLIT_GUI_PALETTE_DOCUMENT`
+(neutral surfaces with a blue accent, for reading). The values are the workspace design guide's;
+`examples/palettes.c` shows all six looks.
 
 ## Opening edit mode programmatically
 

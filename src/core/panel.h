@@ -53,6 +53,7 @@ struct slit__panel {
     int focus, fid, findex;                 /* the focused box (-1: none) and its identity */
     int editing, eid, eindex;               /* the box in the edit area (-1: none) */
     unsigned edit_sum;                      /* the buffer's sum when opened: leaving unchanged is silent */
+    int click_again;                        /* a click that committed with an event: send it again after */
     int edit_custom, edit_dock_h;           /* inline custom rect active; docked multiline height override */
     int edit_drag_mode, edit_drag_x, edit_drag_y;
     int edit_btn_hover, edit_btn_press;     /* 1: commit ok, 2: cancel */

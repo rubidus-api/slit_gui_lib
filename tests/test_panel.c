@@ -182,9 +182,17 @@ static void editing(void) {
     CHECK(strstr(rp.log, "Enter: edit") == 0, "no hint while it is open");
     CHECK(key(SLIT__K_ENTER, 0) && E.kind == SLIT__B_EDIT && name[0] == L'd', "Enter commits even unchanged: " SHOWE);
     key(SLIT__K_ENTER, 0);
-    CHECK(click_box(2, -1) && E.kind == 0 && p.editing < 0 && bx[2].value == 0, "a click elsewhere, unchanged: closes silently");
+    CHECK(click_box(2, -1) && E.kind == SLIT__B_TOGGLE && p.editing < 0 && bx[2].value == 1 && !p.click_again,
+          "a click elsewhere, unchanged: closes silently and the click acts at once: " SHOWE);
     slit__panel_edit_open(&p, &P, 12); memcpy(rp.edit, L"clk", 4 * sizeof *rp.edit);
-    CHECK(click_box(2, -1) && E.kind == SLIT__B_EDIT && name[0] == L'c' && bx[2].value == 0, "changed: it commits and does nothing more");
+    CHECK(click_box(2, -1) && E.kind == SLIT__B_EDIT && name[0] == L'c' && bx[2].value == 1 && p.click_again,
+          "changed: the commit's event first, and the click is asked for again");
+    p.click_again = 0;
+    CHECK(click_box(2, -1) && E.kind == SLIT__B_TOGGLE && bx[2].value == 0, "sent again, the click acts: " SHOWE);
+    slit__panel_edit_open(&p, &P, 12);
+    CHECK(click_box(12, -1) == 1 && E.kind == 0 && p.editing < 0 && !p.click_again, "a click on the edited box's own place only closes it");
+    CHECK(key(SLIT__K_ENTER, 0) && p.editing == 12, "Enter reopens it");
+    key(SLIT__K_ESC, 0);
     /* a docked multi-line box is not opened by focus alone */
     bx[12].flags |= SLIT__BF_MULTILINE;
     p.focus = 9;
@@ -257,8 +265,8 @@ static void paint(void) {
     CHECK(slit__panel_edit_open(&p, &P, 12) == 1, "open edit mode for paint check");
     rec_port_clear(&rp); slit__panel_paint(&p, &P);
     CHECK(strstr(rp.log, "fill 0 120 200 140 #eeeaf4\n") != 0 &&
-          strstr(rp.log, "fill 44 120 200 140 #fffae8\n") != 0 &&
-          strstr(rp.log, "fill 0 120 200 140 #fffae8\n") == 0,
+          strstr(rp.log, "fill 44 120 200 140 #f8f6fb\n") != 0 &&
+          strstr(rp.log, "fill 0 120 200 140 #f8f6fb\n") == 0,
           "active edit bar highlights only the framed right input box");
     CHECK(strstr(rp.log, "fill 44 120 200 122 #96530f\nfill 44 138 200 140 #96530f\nfill 44 122 46 138 #96530f\nfill 198 122 200 138 #96530f\n") != 0,
           "active edit bar draws focus ring around input box only");
@@ -1044,4 +1052,53 @@ static void meter_live_edit_and_placeholder(void) {
           "non-live edit ignores slit__panel_edit_live");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); return T_END("test_panel"); }
+static void masked_edit(void) {
+    rec_port rpm; slit__port Pm = rec_port_make(&rpm, 8, 20);
+    wchar_t pw[32] = L"hunter2";
+    slit__box bm[2] = {
+        { .id = 50, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"Password", .len = 8,
+          .flags = SLIT__BF_EDIT_MASKED | SLIT__BF_EDIT_LIVE, .buf = pw, .cap = 32 },
+        { .id = 51, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"OK", .len = 2 },
+    };
+    slit__item itm[2]; wchar_t lbm[256]; slit__frag frm[8];
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bm; q.n = 2; q.items = itm; q.labels = lbm; q.label_cap = 256; q.frags = frm; q.frag_cap = 8;
+    q.edit_lines = 1; q.inline_edit = 1;
+    slit__panel_metrics(&q, 16, 8, 96, 1);
+    q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &Pm, (slit__rect){ 0, 0, 320, 160 }) == 0, "masked edit layout ok");
+
+    rec_port_clear(&rpm);
+    slit__panel_paint(&q, &Pm);
+    CHECK(strstr(rpm.log, "hunter2") == 0 && strstr(rpm.log, "\"\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\"") != 0,
+          "closed masked EDIT paints bullets and leaks no plaintext: %s", rpm.log);
+    CHECK(strstr(rpm.log, "\"Enter: edit\"") != 0, "closed focused EDIT shows Enter: edit hint");
+
+    rec_port_clear(&rpm);
+    CHECK(slit__panel_edit_open(&q, &Pm, 0) == 1 && q.editing == 0, "open masked EDIT");
+    char want_flag[32];
+    snprintf(want_flag, sizeof want_flag, " %u \"hunter2\"", (unsigned)SLIT__EDIT_MASKED);
+    CHECK(strstr(rpm.log, want_flag) != 0, "edit_open receives SLIT__EDIT_MASKED flag: %s", rpm.log);
+    rec_port_clear(&rpm);
+    slit__panel_paint(&q, &Pm);
+    CHECK(strstr(rpm.log, "\"Enter: edit\"") == 0, "open inline EDIT hides Enter: edit hint");
+
+    slit__event E;
+    CHECK(slit__panel_edit_live(&q, L"newpass!", 8, &E) == 1 && E.kind == SLIT__B_EDIT && E.value == 1,
+          "live update on masked EDIT emits event");
+    CHECK(pw[0] == L'n' && pw[7] == L'!' && pw[8] == 0, "live update preserves plain UTF-16 in buf");
+
+    memcpy(rpm.edit, L"finalpw", 8 * sizeof *rpm.edit);
+    CHECK(slit__panel_edit_end(&q, &Pm, 1, &E) == 1 && E.kind == SLIT__B_EDIT && E.value == 0 &&
+          pw[0] == L'f' && pw[6] == L'w' && pw[7] == 0, "commit preserves plain UTF-16 in buf");
+
+    CHECK(slit__panel_layout(&q, &Pm, (slit__rect){ 0, 0, 320, 160 }) == 0, "masked relayout after commit");
+    rec_port_clear(&rpm);
+    slit__panel_paint(&q, &Pm);
+    CHECK(strstr(rpm.log, "finalpw") == 0 && strstr(rpm.log, "\"\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\xe2\x80\xa2\"") != 0,
+          "repainted masked EDIT after commit stays masked: %s", rpm.log);
+    CHECK(strstr(rpm.log, "\"Enter: edit\"") != 0, "Enter: edit hint returns after closing inline EDIT");
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); return T_END("test_panel"); }

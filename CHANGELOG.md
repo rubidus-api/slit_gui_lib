@@ -6,6 +6,35 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.14] - 2026-12-20
+
+### Added
+
+- `SLIT_GUI_EDIT_MASKED` (`8192`) box flag for single-line `SLIT_GUI_B_EDIT` password inputs: renders
+  `•` (`U+2022`) bullets while keeping plain UTF-16 in `buf`, shows empty placeholders unmasked,
+  uses native `ES_PASSWORD`, suppresses clipboard copy/cut (`Ctrl+C`, `Ctrl+X`, `WM_COPY`,
+  `WM_CUT`), scrubs temporary copies, and returns `SLIT_GUI_E_ARG` with `SLIT_GUI_MULTILINE`.
+- Palettes: `slit_gui_set_palette` and `slit_gui_desc.palette` choose `SLIT_GUI_PALETTE_INANIS`
+  (default), `PLAIN` (black and white, high contrast) or `DOCUMENT` (neutral, for reading), each
+  with a light and a dark theme; `slit_gui_set_theme` and Windows high contrast work on top.
+  The values are generated from the workspace design guide. `examples/palettes.c` shows all six.
+
+### Changed
+
+- The READMEs follow the workspace's common outline: download, a quick start with its window,
+  features, status (what is and is not tested), documentation, build, copyright and license.
+- The large icon moved from `resources/slit_gui.svg` to `docs/assets/icon.svg`, the one file the
+  READMEs and the web pages use.
+- A click on another control while a text box is open commits the box and acts on that control in
+  the same click (before, the first click only closed the box).
+
+### Fixed
+
+- A PANEL made by `slit_gui_create` shows its `.title` (the caption and taskbar name were empty).
+- inanis success and warning colours now match the design guide (they had drifted), and an open
+  edit box's background uses `bg` per the design guide (N-C3).
+- The status line hides `Enter: edit` while an inline edit box is open.
+
 ## [0.0.13] - 2026-12-19
 
 ### Changed

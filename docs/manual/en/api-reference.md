@@ -58,7 +58,7 @@ enum { SLIT_GUI_DISABLED = 1, SLIT_GUI_DEFAULT = 2, SLIT_GUI_CANCEL = 4,
        SLIT_GUI_ALIGN_RIGHT = 128,
        SLIT_GUI_EDIT_INLINE = 256, SLIT_GUI_EDIT_NOWRAP = 512,
        SLIT_GUI_EDIT_DOCKED = 1024, SLIT_GUI_EDIT_LIVE = 2048,
-       SLIT_GUI_KEYS_UPPER = 4096 };
+       SLIT_GUI_KEYS_UPPER = 4096, SLIT_GUI_EDIT_MASKED = 8192 };
 ```
 
 ## `slit_gui_box`
@@ -90,7 +90,7 @@ typedef struct slit_gui_box {
 | `behaviour` | One of `slit_gui_behaviour` |
 | `form` | For `SLIT_GUI_B_PICK`: `SLIT_GUI_RADIO`, `SLIT_GUI_CHOICE`, or `SLIT_GUI_TAB` |
 | `style` | Text style (`NORMAL`..`WARN`), optionally combined with `SLIT_GUI_BOLD` |
-| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE`, `KEYS_UPPER` (`KEYS`: fold a-z to A-Z before the `accept` check) |
+| `flags` | Bitmask of `DISABLED`, `DEFAULT`, `CANCEL`, `MULTILINE`, `SWATCH`, `ALIGN_*`, `EDIT_INLINE`, `EDIT_NOWRAP`, `EDIT_DOCKED`, `EDIT_LIVE`, `KEYS_UPPER` (`KEYS`: fold a-z to A-Z before the `accept` check), `EDIT_MASKED` (single-line `EDIT`: render `•` bullets, keep plain UTF-16 in `buf`, block copy/cut; rejected with `SLIT_GUI_E_ARG` if combined with `MULTILINE`) |
 | `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
 | `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment; `METER`: `value`/`min`..`max`, or `max <= 0` for indeterminate) |
 | `group` | Exclusive radio/tab group identifier |
@@ -137,6 +137,7 @@ enum {
     SLIT_GUI_DOCKED_EDIT    = 1024
 };
 typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
+typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT } slit_gui_palette;
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -151,6 +152,7 @@ typedef struct slit_gui_desc {
     int width_dip, height_dip;
     int max_boxes, text_units;
     int edit_lines, multi_lines;
+    slit_gui_palette palette;
 } slit_gui_desc;
 ```
 
@@ -175,6 +177,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | Request a fresh `describe` pass and repaint |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | Set or clear the bottom idle status text |
 | `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | Override window palette (`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, or `DARK`, including Win32 dark titlebar) |
+| `slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette)` | Choose the window's palette: `INANIS` (default), `PLAIN` (black and white, high contrast) or `DOCUMENT` (neutral, for reading); each has a light and a dark theme. `SLIT_GUI_E_ARG` for an unknown value |
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | Open the bottom `EDIT` bar for box `(id, index)` |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | Return underlying Win32 `HWND` |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | Convert DIPs (1/96 in) to pixels for `w`'s current DPI |
