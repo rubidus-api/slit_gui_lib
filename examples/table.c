@@ -60,7 +60,7 @@ static void script(void) {
     ex_step(L"Tab to row 0 Load, Right: 60 -> 80"); ex_tap(VK_TAB); ex_tap(VK_RIGHT);
     ex_step(L"Tab to row 0 Stop, Space"); ex_tap(VK_TAB); ex_tap(VK_SPACE);
     ex_step(L"Tab x6 to row 3 UIA Bridge Start, Space"); ex_taps(VK_TAB, 6); ex_tap(VK_SPACE);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Esc: close"); ex_tap(VK_ESCAPE);
 }
 

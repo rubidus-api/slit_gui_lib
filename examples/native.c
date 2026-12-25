@@ -45,14 +45,17 @@ static void set_theme(slit_gui_theme t) {
 
 static void script(void) {
     set_theme(SLIT_GUI_THEME_DARK); ex_pump(300);
-    must(seen.dark, L"the callback says dark");
+    int hc = !seen.dark;                         /* high contrast: Windows draws the controls */
+    HIGHCONTRASTW hcw = { sizeof hcw, 0, 0 }; SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hcw, &hcw, 0);
+    must(hc == ((hcw.dwFlags & HCF_HIGHCONTRASTON) != 0), L"the callback says dark, unless in high contrast");
+    if (hc) { ex_shot(); SetFocus(GetDlgItem(ex_h, ID_OK)); ex_tap(VK_SPACE); PostMessageW(ex_h, WM_CLOSE, 0, 0); return; }
     must(asked(ex_h, WM_CTLCOLOREDIT, ID_EDIT) == seen.field, L"an edit gets the field colour");
     must(asked(ex_h, WM_CTLCOLORSTATIC, ID_LOG) == seen.field, L"a read-only edit gets the field colour");
     must(asked(ex_h, WM_CTLCOLORSTATIC, ID_NOTE) == seen.back, L"a label gets the window colour");
     must(slit_gui_native_attach(ex_h, &(slit_gui_native_desc){ .flags = 8 }) == SLIT_GUI_E_ARG, L"an unknown flag is refused");
-    ex_shot(4000);
+    ex_shot();
     SendMessageW(GetDlgItem(ex_h, ID_COMBO), CB_SHOWDROPDOWN, TRUE, 0); ex_pump(300);
-    ex_shot(4000);
+    ex_shot();
     SendMessageW(GetDlgItem(ex_h, ID_COMBO), CB_SHOWDROPDOWN, FALSE, 0);
 
     HWND t = CreateWindowExW(0, L"SlitExNative", L"title only", WS_OVERLAPPEDWINDOW, 0, 0, 200, 100, NULL, NULL, GetModuleHandleW(NULL), NULL);
@@ -74,23 +77,14 @@ static void script(void) {
 
     set_theme(SLIT_GUI_THEME_LIGHT); ex_pump(300);
     must(!seen.dark && asked(ex_h, WM_CTLCOLORSTATIC, ID_NOTE) != seen.back, L"light leaves Windows' colours");
-    ex_shot(4000);
+    ex_shot();
     ex_step(L"Space presses the button");
     SetFocus(GetDlgItem(ex_h, ID_OK)); ex_tap(VK_SPACE);
     PostMessageW(ex_h, WM_CLOSE, 0, 0);
 }
 
 void start(void) {
-    const wchar_t *cl = GetCommandLineW();
-    int a = ex_find(cl, L" auto ");
-    if (a >= 0) {
-        const wchar_t *p = cl + a + 6; while (*p == L' ' || *p == L'"') p++;
-        wchar_t path[MAX_PATH]; int n = 0;
-        while (*p && *p != L'"' && n < MAX_PATH - 1) path[n++] = *p++;
-        path[n] = 0;
-        ex_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
-        if (ex_log == INVALID_HANDLE_VALUE) ex_log = NULL;
-    }
+    ex_open_log();
     WNDCLASSW wc = { .lpfnWndProc = proc, .hInstance = GetModuleHandleW(NULL), .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW),
                      .hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1), .lpszClassName = L"SlitExNative" };
     RegisterClassW(&wc);

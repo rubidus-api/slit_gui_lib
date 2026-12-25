@@ -88,7 +88,7 @@ static void script(void) {
     ex_taps(VK_TAB, 4); ex_tap(VK_SPACE);
     ex_step(L"Down to next [UI] item, Space");
     ex_tap(VK_DOWN); ex_tap(VK_SPACE);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Enter: Apply default button"); ex_tap(VK_RETURN);
     ex_step(L"Esc: Close button"); ex_tap(VK_ESCAPE);
 }

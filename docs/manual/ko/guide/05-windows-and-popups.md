@@ -518,3 +518,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     return slit_gui_run();
 }
 ```
+
+## 모달 질문 창 (`slit_gui_confirm`, `slit_gui_ask`)
+
+선택 모듈 `dialogs`는 `MessageBoxW` 대신 SlitGUI 모양의 창을 띄웁니다. 밝은 색과 어두운 색을 모두 쓸 수 있고,
+버튼 글자도 직접 정합니다.
+
+```c
+if (e->id == ID_DELETE &&
+    slit_gui_confirm(slit_gui_hwnd(w), L"파일", L"파일 3개를 지울까요?\n되돌릴 수 없습니다.",
+                     L"삭제", L"취소"))
+    delete_files();
+```
+
+- 함수가 돌아올 때까지 소유자 창은 비활성 상태입니다. 자체 메시지 루프가 돌기 때문에 다른 창의 타이머와 그리기는
+  계속되고, 그동안 여러분의 콜백이 불릴 수 있습니다.
+- `on_event`나 여러분의 코드에서 부르세요. `describe` 안에서는 안 됩니다.
+- 왼쪽·오른쪽 화살표와 Tab으로 버튼을 옮기고 Enter나 Space로 누릅니다. `&`로 표시한 영문자나 숫자는 Alt 없이도
+  그 버튼을 누릅니다. Ctrl+C는 내용을 복사합니다.
+- 버튼이 서너 개이거나 기본 버튼을 바꾸거나 어두운 창이 필요하면 `slit_gui_dialog`를 채워 `slit_gui_ask`를 부릅니다.
+  글 한 줄이나 암호를 받을 때는 `slit_gui_ask_text`를 씁니다.
+- 지원하지 않는 것: 아이콘, 도움말 버튼, 화면 읽기 프로그램(이 창에는 아직 `uia` 모듈이 켜지지 않습니다. 꼭 필요한
+  곳에는 `MessageBoxW`를 쓰세요).

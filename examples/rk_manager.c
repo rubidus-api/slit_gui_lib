@@ -155,7 +155,7 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 static void script(void) {
     ex_step(L"Space: open File drop-down"); ex_tap(VK_SPACE);
     ex_step(L"Tab x2, Space: switch to View drop-down"); ex_taps(VK_TAB, 2); ex_tap(VK_SPACE);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Space: hide View drop-down"); ex_tap(VK_SPACE);
     ex_step(L"Tab x3, Space: open .jmt multiline editor, append x, Ctrl+Enter");
     ex_taps(VK_TAB, 3); ex_tap(VK_SPACE); ex_pump(400);

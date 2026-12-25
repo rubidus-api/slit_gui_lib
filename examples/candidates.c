@@ -54,7 +54,7 @@ static bool on_msg(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *out) {
 static void script(void) {
     ex_step(L"Right twice, Enter: the third candidate"); ex_taps(VK_RIGHT, 2); ex_tap(VK_RETURN);
     ex_step(L"PgDn: page 2"); ex_tap(VK_NEXT);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Key '2': second candidate on page 2"); ex_tap('2');
     ex_step(L"PgUp, Left, Space: second candidate on page 1"); ex_tap(VK_PRIOR); ex_tap(VK_LEFT); ex_tap(VK_SPACE);
     ex_step(L"Esc: no cancel box, the window closes"); ex_tap(VK_ESCAPE);

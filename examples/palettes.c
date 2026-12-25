@@ -47,12 +47,12 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 }
 
 static void script(void) {
-    ex_step(L"inanis light"); slit_gui_set_theme(ex_w, SLIT_GUI_THEME_LIGHT); ex_shot(6000);
-    ex_step(L"Tab to Theme, Right: inanis dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot(6000);
-    ex_step(L"Shift+Tab, Right: plain dark"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot(6000);
-    ex_step(L"Tab, Right: plain light"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot(6000);
-    ex_step(L"Shift+Tab, Right: document light"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot(6000);
-    ex_step(L"Tab, Right: document dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot(6000);
+    ex_step(L"inanis light"); slit_gui_set_theme(ex_w, SLIT_GUI_THEME_LIGHT); ex_shot();
+    ex_step(L"Tab to Theme, Right: inanis dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Shift+Tab, Right: plain dark"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Tab, Right: plain light"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Shift+Tab, Right: document light"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Tab, Right: document dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
     ex_step(L"Esc: the cancel box"); ex_tap(VK_ESCAPE);
 }
 

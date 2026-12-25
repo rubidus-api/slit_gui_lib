@@ -1,0 +1,17 @@
+ASK message 0
+ASK confirm 0
+ASK confirm 1
+ASK three 1
+ASK three 2
+ASK three 2
+ASK two 1
+ASK text 1 "ab"
+ASK text 0 "ab"
+ASK text 1 "d"
+ASK masked 1 "pw"
+ASK masked 0 "pw"
+ASK masked 0 "pw"
+ASK masked 0 "pw"
+ASK masked 0 "pw"
+ASK masked 0 "pw"
+ASK masked 0 "pw"

@@ -524,3 +524,25 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
     return slit_gui_run();
 }
 ```
+
+## Modal questions (`slit_gui_confirm`, `slit_gui_ask`)
+
+The optional `dialogs` module replaces `MessageBoxW` with windows in SlitGUI's look, light or dark,
+whose buttons carry your own words:
+
+```c
+if (e->id == ID_DELETE &&
+    slit_gui_confirm(slit_gui_hwnd(w), L"Files", L"Delete 3 files?\nThis cannot be undone.",
+                     L"&Delete", L"&Cancel"))
+    delete_files();
+```
+
+- The owner is disabled until the call returns, and the call runs its own message loop: timers and
+  paints of your other windows go on, so your callbacks can run in the meantime.
+- Call it from `on_event` or your own code, never from `describe`.
+- Left, Right and Tab move between the buttons; Enter and Space press. A letter marked with `&`
+  presses its button, with or without Alt. Ctrl+C copies the text.
+- For three or four buttons, another default or a dark dialog, fill a `slit_gui_dialog` and call
+  `slit_gui_ask`. For one line of text or a password, call `slit_gui_ask_text`.
+- Not covered: icons, help buttons, and screen readers (the `uia` module is not switched on in these
+  windows yet; use `MessageBoxW` where that matters).

@@ -164,7 +164,7 @@ static void script(void) {
     slit_gui_feed_key(code_pop, VK_RETURN, 0);
     ex_pump(300);
     if (GetForegroundWindow() != ex_h) { ex_say(L"ABORT: feed stole focus"); ExitProcess(4); }
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"feed: Esc hides the code-point popup"); slit_gui_feed_key(code_pop, VK_ESCAPE, 0); ex_pump(300);
     if (slit_gui_visible(code_pop)) ex_say(L"ABORT: code-point popup still visible");
     ex_step(L"Esc: close"); ex_tap(VK_ESCAPE);

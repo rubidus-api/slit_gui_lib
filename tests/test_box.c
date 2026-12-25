@@ -54,6 +54,21 @@ static void labels(void) {
     slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25CF"), "empty radio on: %s", u8(o));
 }
 
+/* High contrast has one highlight colour for accent and select (win.c, slit__system_look). */
+static void high_contrast(void) {
+    slit__look h; for (int i = 0; i < SLIT__C_COUNT; i++) h.c[i] = 0xFFFFFF;
+    h.c[SLIT__C_BG] = h.c[SLIT__C_BG2] = h.c[SLIT__C_BG3] = h.c[SLIT__C_EDIT_BG] = 0x202020;
+    h.c[SLIT__C_ACCENT] = h.c[SLIT__C_SELECT] = h.c[SLIT__C_RING] = 0x8EE3F0; h.c[SLIT__C_ON_ACCENT] = 0x263B50;
+    slit__box b = mk(SLIT__B_PICK, L"Tab"); b.form = SLIT__PICK_TAB; b.value = 1;
+    CHECK(slit__box_paint(&b, 0, &h).fg == 0x263B50, "high contrast: the chosen tab is readable");
+    b = mk(SLIT__B_PRESS, L"OK");
+    CHECK(slit__box_paint(&b, 0, &h).fg == 0xFFFFFF, "high contrast: a button at rest");
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, &h).fg == 0x263B50 && slit__box_paint(&b, SLIT__ST_PRESSED, &h).fg == 0x263B50,
+          "high contrast: a hovered and a pressed button are readable");
+    b = mk(SLIT__B_RANGE, L"5"); b.max = 9;
+    CHECK(slit__box_paint(&b, SLIT__ST_PRESSED, &h).fill == 0x202020, "high contrast: a dragged slider still shows its value");
+}
+
 static void paints(void) {
     const slit__look *L = &slit__look_light;
     slit__box b = mk(SLIT__B_PRESS, L"OK");
@@ -190,4 +205,4 @@ static void audit_l2_box(void) {
           "empty masked EDIT placeholder uses MUTED");
 }
 
-int main(void) { labels(); paints(); contrast(); audit_l2_box(); return T_END("test_box"); }
+int main(void) { labels(); paints(); high_contrast(); contrast(); audit_l2_box(); return T_END("test_box"); }

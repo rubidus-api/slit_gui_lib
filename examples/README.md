@@ -1,9 +1,10 @@
 # Examples
 
 Each example is a small program on the public header (`src/slit_gui.h`) and also a test: run as
-`example.exe auto <log>`, it presses real keys on itself (SendInput), logs every event, and
-closes. `tests/win/vmrun.sh` runs them on Windows and compares the event lines with
-`expected/<name>.txt` (T008). `drive.h` holds the entry point (no C runtime) and the auto mode.
+`example.exe auto <log>`, it presses real keys on itself (SendInput), logs every event, saves its
+own shots beside the log, and closes. `tests/win/vmrun.sh` runs them on Windows and compares the
+event lines with `expected/<name>.txt` (T008). `drive.h` holds the entry point (no C runtime) and
+the auto mode.
 
 | Example | Shows |
 |---|---|
@@ -23,5 +24,6 @@ closes. `tests/win/vmrun.sh` runs them on Windows and compares the event lines w
 | `rk_cleanup.c` | RubraKey cleanup tool shell: checklist, backup toggle, and Refresh/Clean/Close actions |
 | `winapi_mix.c` | explicit host `WNDCLASSW` / `WndProc` with `GWLP_USERDATA`, `WM_TIMER`, `WM_APP+1`, `slit_gui_attach`, `slit_gui_handle_msg`, and `slit_gui_detach` |
 | `native.c` | ordinary Win32 controls made dark with `slit_gui_native_attach` (`native.rc` and `native.manifest` ask for common controls 6) |
+| `dialogs.c` | modal questions with `slit_gui_message`, `slit_gui_confirm`, `slit_gui_ask` and `slit_gui_ask_text`, in light and dark |
 
 Build: `sh tests/win/build.sh` (into `build/win/`). Package: `sh scripts/dist.sh` (into `dist/`).

@@ -9,6 +9,7 @@
 #define EX_ __attribute__((unused)) static
 
 static HANDLE ex_log;
+static wchar_t ex_path[MAX_PATH];         /* the log's path; shots go beside it */
 static HWND ex_h;
 static slit_gui_win *ex_w;
 static int ex_code;
@@ -16,6 +17,10 @@ static void (*ex_on_close_cb)(slit_gui_win *w, void *user);
 static void *ex_on_close_user;
 static bool (*ex_on_msg)(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *out);
 
+EX_ int ex_find(const wchar_t *s, const wchar_t *t) {
+    for (int i = 0; s[i]; i++) { int k = 0; while (t[k] && s[i + k] == t[k]) k++; if (!t[k]) return i; }
+    return -1;
+}
 EX_ int ex_len(const wchar_t *s) { int n = 0; while (s[n]) n++; return n; }
 EX_ int ex_cat(wchar_t *o, int n, const wchar_t *s) { while (*s) o[n++] = *s++; return n; }
 EX_ int ex_int(wchar_t *o, int n, int v) {
@@ -86,28 +91,78 @@ EX_ void ex_key(WORD vk, int up) {
 EX_ void ex_tap(WORD vk) { ex_guard(); ex_key(vk, 0); ex_pump(30); ex_key(vk, 1); ex_pump(250); }
 EX_ void ex_taps(WORD vk, int n) { while (n-- > 0) ex_tap(vk); }
 EX_ void ex_chord(WORD mod, WORD vk) { ex_guard(); ex_key(mod, 0); ex_pump(30); ex_tap(vk); ex_key(mod, 1); ex_pump(250); }
-EX_ void ex_wheel(int notches) {
-    ex_guard();
+/* Windows gives the wheel to the window under the pointer, so the pointer goes there first. box: one
+ * that must move, or the script stops. */
+EX_ void ex_wheel(int notches, int box) {
+    RECT r, a = { 0, 0, 0, 0 }, b = a; ex_guard();
+    slit_gui_box_rect(ex_w, box, 0, &a);
+    GetWindowRect(ex_h, &r); SetCursorPos((r.left + r.right) / 2, (r.top + r.bottom) / 2); ex_pump(50);
     INPUT in = { .type = INPUT_MOUSE }; in.mi.dwFlags = MOUSEEVENTF_WHEEL; in.mi.mouseData = (DWORD)(notches * WHEEL_DELTA);
     SendInput(1, &in, sizeof in); ex_pump(300);
+    slit_gui_box_rect(ex_w, box, 0, &b);
+    if (EqualRect(&a, &b)) ex_say(L"ABORT: the wheel moved nothing");
+    SetCursorPos(0, 0); ex_pump(50);
 }
 EX_ void ex_step(const wchar_t *what) { wchar_t s[120]; int n = ex_cat(s, 0, L"step: "); while (*what && n < 118) s[n++] = *what++; ex_logs(s, n); }
-/* A pause for the runner's screenshot ("shot" in the log), which may take the foreground for a
- * moment; then take it back. An Alt tap is sent only if needed: on our own window it would open
- * the system menu. */
-EX_ void ex_shot(DWORD ms) {
-    ex_say(L"shot"); ex_pump(ms);
+/* This program's windows as they are on the screen, to <log>-<n>.bmp (24-bit). Taken from inside:
+ * a screenshot tool would take the foreground, and the next key would go elsewhere. */
+static BOOL CALLBACK ex_union(HWND h, LPARAM lp) {
+    RECT r, *u = (RECT *)lp;
+    if (IsWindowVisible(h) && GetWindowRect(h, &r)) UnionRect(u, u, &r);
+    return TRUE;
+}
+EX_ void ex_save(void) {
+    static int count;
+    if (!ex_log) return;
+    RECT r = { 0, 0, 0, 0 }, scr = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+    EnumThreadWindows(GetWindowThreadProcessId(ex_h, NULL), ex_union, (LPARAM)&r);
+    if (!IntersectRect(&r, &r, &scr)) return;
+    int w = (r.right - r.left) & ~3, h = r.bottom - r.top;     /* whole 4-byte rows */
+    BITMAPINFO bi = { .bmiHeader = { .biSize = sizeof(BITMAPINFOHEADER), .biWidth = w, .biHeight = h, .biPlanes = 1, .biBitCount = 24 } };
+    void *px = NULL; HDC dc = GetDC(NULL), mem = CreateCompatibleDC(dc);
+    HBITMAP b = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &px, NULL, 0);
+    if (b && px) {
+        HGDIOBJ old = SelectObject(mem, b);
+        BitBlt(mem, 0, 0, w, h, dc, r.left, r.top, SRCCOPY); GdiFlush();
+        BITMAPFILEHEADER fh = { .bfType = 0x4D42, .bfOffBits = sizeof fh + sizeof bi.bmiHeader };
+        DWORD size = (DWORD)w * 3u * (DWORD)h, wr;
+        fh.bfSize = fh.bfOffBits + size;
+        wchar_t p[MAX_PATH + 16]; int n = ex_cat(p, 0, ex_path);
+        p[n++] = L'-'; n = ex_int(p, n, ++count); n = ex_cat(p, n, L".bmp"); p[n] = 0;
+        HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+        if (f != INVALID_HANDLE_VALUE) {
+            WriteFile(f, &fh, sizeof fh, &wr, NULL); WriteFile(f, &bi.bmiHeader, sizeof bi.bmiHeader, &wr, NULL);
+            WriteFile(f, px, size, &wr, NULL); CloseHandle(f);
+        }
+        SelectObject(mem, old);
+    }
+    if (b) DeleteObject(b);
+    DeleteDC(mem); ReleaseDC(NULL, dc);
+}
+/* Lets the window settle, comes to the front if it is not there, and saves a shot. An Alt tap is
+ * sent only if needed: on our own window it would open the system menu. */
+EX_ void ex_shot(void) {
+    ex_pump(700);
     if (GetForegroundWindow() != ex_h) {
         keybd_event(VK_MENU, 0, 0, 0); keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
-        SetForegroundWindow(ex_h);
+        SetForegroundWindow(ex_h); ex_pump(500);
     }
-    ex_pump(500);
+    ex_say(L"shot"); ex_save();
+}
+/* "... auto <log>" on the command line: opens the log. */
+EX_ void ex_open_log(void) {
+    const wchar_t *cl = GetCommandLineW();
+    int a = ex_find(cl, L" auto "), n = 0;
+    if (a < 0) return;
+    const wchar_t *p = cl + a + 6; while (*p == L' ') p++;
+    int q = *p == L'"'; if (q) p++;
+    while (*p && n < MAX_PATH - 1 && (q ? *p != L'"' : *p != L' ')) ex_path[n++] = *p++;
+    ex_path[n] = 0;
+    ex_log = CreateFileW(ex_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
+    if (ex_log == INVALID_HANDLE_VALUE) ex_log = NULL;
+    else SetCursorPos(0, 0);                     /* no box is under the pointer in the shots */
 }
 
-EX_ int ex_find(const wchar_t *s, const wchar_t *t) {
-    for (int i = 0; s[i]; i++) { int k = 0; while (t[k] && s[i + k] == t[k]) k++; if (!t[k]) return i; }
-    return -1;
-}
 static LRESULT CALLBACK ex_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     LRESULT res = 0;
     if (ex_on_msg && ex_on_msg(h, m, wp, lp, &res)) return res;
@@ -126,16 +181,7 @@ static LRESULT CALLBACK ex_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
 EX_ int ex_run(slit_gui_desc *d, void (*script)(void)) {
     BOOL (WINAPI *aware)(HANDLE) = (BOOL (WINAPI *)(HANDLE))(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext");
     if (aware) aware((HANDLE)-4);                /* the program's choice (per monitor v2), not the library's */
-    const wchar_t *cl = GetCommandLineW();
-    int a = ex_find(cl, L" auto ");
-    if (a >= 0) {
-        const wchar_t *p = cl + a + 6; while (*p == L' ') p++;
-        wchar_t path[MAX_PATH]; int n = 0, q = *p == L'"'; if (q) p++;
-        while (*p && n < MAX_PATH - 1 && (q ? *p != L'"' : *p != L' ')) path[n++] = *p++;
-        path[n] = 0;
-        ex_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
-        if (ex_log == INVALID_HANDLE_VALUE) ex_log = NULL;
-    }
+    ex_open_log();
     HINSTANCE inst = GetModuleHandleW(NULL);
     WNDCLASSW wc = { .lpfnWndProc = ex_wndproc, .hInstance = inst,
                      .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitExPanel" };
@@ -163,7 +209,7 @@ EX_ int ex_run(slit_gui_desc *d, void (*script)(void)) {
     ShowWindow(ex_h, SW_SHOW);
     if (ex_log && script) {
         wchar_t s[40]; int n = ex_cat(s, 0, L"dpi "); n = ex_int(s, n, slit_gui_px(ex_w, 96)); ex_logs(s, n);
-        ex_shot(6000);                           /* the first screenshot; the window settles */
+        ex_shot();                               /* the first shot; the window settles */
         script();
     }
     MSG m;

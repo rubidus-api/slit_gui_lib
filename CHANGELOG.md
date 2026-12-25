@@ -6,6 +6,20 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.16] - 2026-12-25
+
+### Added
+
+- Optional `dialogs` module (`src/mod/dialogs.c`): `slit_gui_message`, `slit_gui_confirm`,
+  `slit_gui_ask` (1 to 4 buttons with your own words) and `slit_gui_ask_text` (one line or a
+  password), modal windows in SlitGUI's look in place of `MessageBoxW` (`examples/dialogs.c`).
+
+### Fixed
+
+- High contrast: the text of the chosen tab, of a hovered or pressed button and of a hovered scroll
+  arrow was in the window's text colour on the highlight and hard to read; a slider being dragged
+  hid its value.
+
 ## [0.0.15] - 2026-12-25
 
 ### Added

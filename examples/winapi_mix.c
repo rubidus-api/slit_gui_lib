@@ -97,7 +97,7 @@ static void script(void) {
     ex_tap(VK_TAB); ex_tap(VK_SPACE);
     ex_step(L"Space: resume WM_TIMER and capture");
     ex_tap(VK_SPACE); ex_pump(500);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Esc: Detach & Close button");
     ex_tap(VK_ESCAPE);
 }
@@ -107,16 +107,7 @@ void start(void) {
         GetModuleHandleW(L"user32.dll"), "SetProcessDpiAwarenessContext");
     if (aware) aware((HANDLE)-4);
 
-    const wchar_t *cl = GetCommandLineW();
-    int idx = ex_find(cl, L" auto ");
-    if (idx >= 0) {
-        const wchar_t *p = cl + idx + 6; while (*p == L' ') p++;
-        wchar_t path[MAX_PATH]; int n = 0, q = *p == L'"'; if (q) p++;
-        while (*p && n < MAX_PATH - 1 && (q ? *p != L'"' : *p != L' ')) path[n++] = *p++;
-        path[n] = 0;
-        ex_log = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, 0, NULL);
-        if (ex_log == INVALID_HANDLE_VALUE) ex_log = NULL;
-    }
+    ex_open_log();
 
     mix_app app = { .timer_on = true };
     HINSTANCE inst = GetModuleHandleW(NULL);
@@ -152,7 +143,7 @@ void start(void) {
 
     if (ex_log) {
         wchar_t s[40]; int n = ex_cat(s, 0, L"dpi "); n = ex_int(s, n, slit_gui_px(app.ui, 96)); ex_logs(s, n);
-        ex_shot(6000);
+        ex_shot();
         script();
     }
 

@@ -59,7 +59,7 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 
 static void script(void) {
     ex_step(L"Down x4 to item 4, Space: select log cache"); ex_taps(VK_DOWN, 4); ex_tap(VK_SPACE);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Enter: run Clean default button"); ex_tap(VK_RETURN);
     ex_step(L"Esc: Close button"); ex_tap(VK_ESCAPE);
 }

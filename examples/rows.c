@@ -28,9 +28,9 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 static void script(void) {
     ex_step(L"Space: row 1"); ex_tap(VK_SPACE);
     ex_step(L"Shift+Tab: wraps to row 60, scrolled into view; Space"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_SPACE);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"PgUp twice, Ctrl+Home, wheel down 2, Ctrl+End: scrolling, no events");
-    ex_taps(VK_PRIOR, 2); ex_chord(VK_CONTROL, VK_HOME); ex_wheel(-2); ex_chord(VK_CONTROL, VK_END);
+    ex_taps(VK_PRIOR, 2); ex_chord(VK_CONTROL, VK_HOME); ex_wheel(-2, SWITCH); ex_chord(VK_CONTROL, VK_END);
     ex_step(L"Tab: wraps to row 1; Down three times: row 4; Space"); ex_tap(VK_TAB); ex_taps(VK_DOWN, 3); ex_tap(VK_SPACE);
     ex_step(L"Esc: no cancel box, the window closes"); ex_tap(VK_ESCAPE);
 }

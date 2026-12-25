@@ -127,7 +127,7 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
 static void script(void) {
     ex_step(L"Space: open popup"); ex_tap(VK_SPACE);
     ex_step(L"Tab, Space: open overlay"); ex_tap(VK_TAB); ex_tap(VK_SPACE);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Shift+Tab, Space: hide and close popup (overlay stays for owner-close)");
     ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_SPACE);
     ex_step(L"Esc: close owner panel (overlay dies with owner)"); ex_tap(VK_ESCAPE);

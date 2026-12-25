@@ -76,7 +76,7 @@ static void script(void) {
     ex_step(L"Tab x3 to Port (opens on arrival), type 99999, Enter: validation error");
     ex_taps(VK_TAB, 3); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
     ex_tap('9'); ex_tap('9'); ex_tap('9'); ex_tap('9'); ex_tap('9'); ex_tap(VK_RETURN);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"F2 on Port, type 443, Enter: valid again; Tab, Space on Apply");
     ex_tap(VK_F2); ex_tap(VK_HOME); ex_chord(VK_SHIFT, VK_END);
     ex_tap('4'); ex_tap('4'); ex_tap('3'); ex_tap(VK_RETURN);

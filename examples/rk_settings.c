@@ -107,7 +107,7 @@ static void script(void) {
     ex_step(L"Right x2: switch to Hotkeys tab"); ex_taps(VK_RIGHT, 2);
     ex_step(L"Tab x2 to Hangul hotkey capture, Enter, tap F9");
     ex_taps(VK_TAB, 2); ex_tap(VK_RETURN); ex_tap(VK_F9);
-    ex_shot(6000);
+    ex_shot();
     ex_step(L"Tab, Space: reset hotkey"); ex_tap(VK_TAB); ex_tap(VK_SPACE);
     ex_step(L"Esc: Cancel button"); ex_tap(VK_ESCAPE);
 }

@@ -1,4 +1,4 @@
-[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.15** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit_gui-0.0.15-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit-gui-manual-0.0.15-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit-gui-manual-0.0.15-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.16** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.16/slit_gui-0.0.16-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.16/slit-gui-manual-0.0.16-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.16/slit-gui-manual-0.0.16-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # Slit GUI Library
 
@@ -113,13 +113,14 @@ A preview of milestone M1, the core: windows (`PANEL`, `CHILD`, `POPUP`, `OVERLA
 your own `WndProc`), the boxes (text, check, radio, choice, range, press, edit, tabs), the edit line,
 whole-line scrolling, touch, light and dark palettes (`inanis`, `plain`, `document`),
 `SLIT_GUI_EDIT_MASKED`, and the modules `capture`, `keys`, `hook` (navigation keys without the
-focus), `uia` (screen readers) and `native` (dark mode for ordinary Win32 windows). Lists, menus,
-values, dialogs, choosers and pictures come later as modules. The API may still change before 1.0.
+focus), `uia` (screen readers), `native` (dark mode for ordinary Win32 windows) and `dialogs`
+(message, question and text-input windows). Values, choosers and pictures come later as modules. The API may still change before 1.0.
 
 Tested: host unit tests under ASan/UBSan; Windows x64 builds (mingw-w64 gcc) with import and size
-checks; every example in [`examples/`](examples/) runs as a test on Windows 11 x64, pressing keys on
-itself and comparing its events. Not tested: x86 and arm64 builds, Windows 10 and older, real touch
-screens.
+checks; every example in [`examples/`](examples/) runs as a test on Windows 11, pressing keys on
+itself and comparing its events, as x64 and as x86 builds; the core's mouse input and DPI changes;
+a display at 150 % and high contrast.
+Not tested: arm64 builds, Windows 10 and older, real touch screens.
 
 ## Documentation
 

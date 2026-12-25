@@ -49,8 +49,8 @@ static void script(void) {
     ex_step(L"Down: notes open; type A, Enter, B, Ctrl+Enter"); ex_tap(VK_DOWN); ex_pump(400);
     ex_tap(VK_END); ex_tap('A'); ex_tap(VK_RETURN); ex_tap('B'); ex_chord(VK_CONTROL, VK_RETURN);
     ex_step(L"F2 on notes, Z, Esc: cancelled, no event"); ex_tap(VK_F2); ex_tap('Z'); ex_tap(VK_ESCAPE);
-    ex_step(L"wheel down"); ex_wheel(-1);
-    ex_shot(6000);
+    ex_step(L"wheel down"); ex_wheel(-1, 7);
+    ex_shot();
     ex_step(L"Esc: the cancel box"); ex_tap(VK_ESCAPE);
 }
 
