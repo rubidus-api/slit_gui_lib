@@ -19,7 +19,14 @@ static void text(void *ctx, slit__rect q, const wchar_t *s, int n, int font, uns
     char u[512]; int k = slit__utf8_from16(u, sizeof u, s, n);
     put(ctx, "text %d %d %d %d f%d #%06x %u \"%s\"\n", q.l, q.t, q.r, q.b, font, rgb, flags, k < 0 ? "?" : u);
 }
-static void image(void *ctx, slit__rect q, const void *p) { (void)p; put(ctx, "image %d %d %d %d\n", q.l, q.t, q.r, q.b); }
+/* content: 20 px before the text; the content "whole" paints its text too. */
+static int content(void *ctx, const void *c, slit__rect *q, const wchar_t *s, int n, unsigned rgb, unsigned flags) {
+    int whole = *(const char *)c == 'w'; (void)s;
+    if (!q) return whole ? 0 : 20;
+    put(ctx, "content %d %d %d %d #%06x %u %d\n", q->l, q->t, q->r, q->b, rgb, flags, n);
+    if (!whole) q->l += 20;
+    return whole;
+}
 static void clip(void *ctx, const slit__rect *q) { if (q) put(ctx, "clip %d %d %d %d\n", q->l, q->t, q->r, q->b); else put(ctx, "clip none\n"); }
 static int measure(void *ctx, const wchar_t *s, int n, int font, int *lh) {
     rec_port *r = ctx; if (lh) *lh = r->line;
@@ -56,6 +63,6 @@ static void edit_close(void *ctx) { ((rec_port *)ctx)->edit_open = 0; put(ctx, "
 
 slit__port rec_port_make(rec_port *r, int unit, int line) {
     memset(r, 0, sizeof *r); r->unit = unit; r->line = line;
-    return (slit__port){ r, fill, text, image, clip, measure, fit, clock_ms, timer, edit_open, edit_text, edit_close };
+    return (slit__port){ r, fill, text, content, clip, measure, fit, clock_ms, timer, edit_open, edit_text, edit_close };
 }
 void rec_port_clear(rec_port *r) { r->len = 0; r->log[0] = 0; }

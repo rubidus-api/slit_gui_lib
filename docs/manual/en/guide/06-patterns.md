@@ -28,6 +28,72 @@ emit only the current page's controls. A bottom footer row keeps `Revert`, `fill
 
 ![Multi-tab IME settings panel with bottom action bar](../../../../screenshots/app-settings.png)
 
+## Settings from one table (`slit_gui_values_*`)
+
+The optional `values` module makes a settings window, its file and typed commands from one table. The
+program keeps the data and gives each value a `get` and a `set`:
+
+```c
+#include "src/slit_gui.h"
+
+static int volume = 30, sound = 1;
+static wchar_t name[40] = L"guest", name_box[40];
+
+static bool get(const slit_gui_value *v, int *iv, wchar_t *tv, int cap, void *user);
+static bool set(const slit_gui_value *v, int iv, const wchar_t *tv, void *user);
+static const slit_gui_value table[] = {
+    { .name = L"sound", .label = L"Key sound", .kind = SLIT_GUI_V_BOOL, .get = get, .set = set },
+    { .name = L"volume", .label = L"Volume", .unit = L"%", .kind = SLIT_GUI_V_INT, .max = 100, .step = 5, .get = get, .set = set },
+    { .name = L"name", .label = L"Name", .kind = SLIT_GUI_V_TEXT, .buf = name_box, .cap = 40, .get = get, .set = set },
+};
+enum { ROWS = 1, N = sizeof table / sizeof *table };
+
+static bool get(const slit_gui_value *v, int *iv, wchar_t *tv, int cap, void *user) {
+    (void)user;
+    if (v == &table[0]) *iv = sound;
+    else if (v == &table[1]) *iv = volume;
+    else lstrcpynW(tv, name, cap);
+    return true;
+}
+static bool set(const slit_gui_value *v, int iv, const wchar_t *tv, void *user) {
+    (void)user;
+    if (v == &table[0]) sound = iv;
+    else if (v == &table[1]) volume = iv;
+    else if (lstrlenW(tv) < 40) lstrcpyW(name, tv);
+    else return false;                          /* refused: the old value stays */
+    return true;
+}
+
+static void describe(slit_gui_win *w, void *user) {
+    (void)user;
+    slit_gui_values_put(w, ROWS, table, N, 80, NULL);
+}
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *user) {
+    (void)w; (void)user;
+    return slit_gui_values_event(e, ROWS, table, N, NULL);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    slit_gui_win *w;
+    slit_gui_values_load(table, N, L"settings.txt", NULL);     /* no file at the first start: the defaults stay */
+    if (slit_gui_create_panel(L"Settings", describe, on_event, NULL, 340, 160, &w) != SLIT_GUI_OK) return 1;
+    int code = slit_gui_run();
+    slit_gui_values_save(table, N, L"settings.txt", NULL);
+    return code;
+}
+```
+
+- The file holds lines such as `volume = 30`, which a person can edit. Colours are `#rrggbb` and fonts
+  `Segoe UI, 12 pt`. Saving writes a new file (`settings.txt.slit-new`) and then puts it in place of the
+  old one. Lines with unknown names are not kept when the file is saved again.
+- A `CHOICE` is saved by its text. If the texts are translated, a file from another language does not
+  match; keep the texts the same or save an `INT`. A choice's number is accepted too.
+- A row with a `buf` is typed; without one a number is a slider, and a colour or a font is a button that
+  your `on_event` answers, for example with `slit_gui_ask_color`.
+- `slit_gui_values_command` runs one line, such as `vol 50`, on the same table.
+- For Apply and Cancel, let `get` and `set` work on a copy.
+
 ## Menu bar with drop-down popup and file editor
 
 A horizontal row of `PRESS` buttons paired with an owned `SLIT_GUI_POPUP` creates a crisp menu bar

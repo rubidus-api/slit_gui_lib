@@ -1,5 +1,5 @@
 /* L1 interface (RFC-0001 section 6): what the platform-free model needs from a platform.
- * Four draw calls (fill, text, image, clip; no lines, D0), text measuring, a clock and a one-shot
+ * Four draw calls (fill, text, content, clip; no lines, D0), text measuring, a clock and a one-shot
  * timer. Coordinates here are device pixels: L2 converts DIPs once (L0) before calling.
  * The edit area's three calls show, read and remove the one native box (RFC-0002). */
 #ifndef SLIT_GUI_PORT_H
@@ -16,7 +16,9 @@ struct slit__port {
     void *ctx;
     void (*fill)(void *ctx, slit__rect r, unsigned rgb);
     void (*text)(void *ctx, slit__rect r, const wchar_t *s, int n, int font, unsigned rgb, unsigned flags);
-    void (*image)(void *ctx, slit__rect r, const void *picture);   /* a module's; NULL in the core */
+    /* A module's part of a box (slit__box.content). r 0: the pixels it takes before the text s. Else it
+     * paints in *r and moves r->l past what it took, or paints the text too and returns 1. */
+    int (*content)(void *ctx, const void *content, slit__rect *r, const wchar_t *s, int n, unsigned rgb, unsigned flags);
     void (*clip)(void *ctx, const slit__rect *r);                   /* NULL: no clip */
     /* Width in pixels of s[0..n) and the line height of the font. */
     int (*measure)(void *ctx, const wchar_t *s, int n, int font, int *line_height);

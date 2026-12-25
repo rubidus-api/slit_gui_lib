@@ -5,7 +5,7 @@
 #   memset/memcpy/memmove;
 # - .text budgets (1-C, x64 -Os): core <= 56 KiB (57344 B), each module <= 6 KiB (6144 B),
 #   RubraKey set (core + capture/keys/hook/uia) <= 68 KiB (69632 B); whole .text reported;
-# - core source lines (src/slit_gui.h + src/core/*.[ch]) <= 4200 (whole lines reported);
+# - core source lines (src/slit_gui.h up to its first module + src/core/*.[ch]) <= 4200 (whole lines reported);
 # - layers: the core never includes a module; L0 (base.c) includes nothing but base.h.
 # The module isolation check (a hello linking the core holds no module symbol) joins with the hello.
 set -eu
@@ -54,7 +54,7 @@ for o in "$out"/x64-src_mod_*.o; do
   [ "$mt" -le 6144 ] || { echo "lib-check: module $mn over the 6 KiB budget"; fail=1; }
 done
 
-core_lines=$(cd "$root" && cat src/slit_gui.h src/core/*.[ch] | wc -l)
+core_lines=$(cd "$root" && { sed '/^\/\* ---- [a-z]* module (/,$d' src/slit_gui.h; cat src/core/*.[ch]; } | wc -l)
 lines=$(cd "$root" && find src -name '*.[ch]' -exec cat {} + | wc -l)
 echo "lib-check: $core_lines core lines (budget 4200), $lines total lines"
 [ "$core_lines" -le 4200 ] || { echo "lib-check: core over 4,200 lines"; fail=1; }

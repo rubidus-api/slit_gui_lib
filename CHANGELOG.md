@@ -6,6 +6,25 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.17] - 2026-12-25
+
+### Added
+
+- Optional `values` module (`src/mod/values.c`): one table of settings as rows in a window
+  (`slit_gui_values_put`, `slit_gui_values_event`), as a UTF-8 text file (`slit_gui_values_save`,
+  `slit_gui_values_load`) and as typed commands (`slit_gui_values_command`) (`examples/values.c`).
+- Optional `color` and `font` modules (`slit_gui_ask_color`, `slit_gui_ask_font`): modal choosers in
+  SlitGUI's look, in place of `ChooseColorW` and `ChooseFontW` (`examples/choosers.c`).
+- Optional `picture` module (`slit_gui_put_picture`): a small picture before the text of a plain box, a
+  button or a tab, from an icon or from pixels, also in the text's colour (`examples/pictures.c`).
+
+### Changed
+
+- `slit_gui_invalidate` no longer runs `describe` before it returns: many calls describe once, just
+  before the next paint, or earlier if input or `slit_gui_box_rect` needs the new boxes. A hidden window
+  is described when it is shown. A program that frees the data `describe` reads right after the call must
+  now keep it. While an edit box is open, `describe` still runs at once.
+
 ## [0.0.16] - 2026-12-25
 
 ### Added

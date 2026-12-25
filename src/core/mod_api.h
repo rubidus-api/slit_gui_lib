@@ -17,6 +17,11 @@ typedef struct {
     void (*destroy)(void *ctx);
 } slit__hook_ops;
 
+typedef struct {   /* as slit__port.content, on the window's device context */
+    int  (*paint)(void *ctx, void *hdc, const void *content, slit__rect *r, const wchar_t *s, int n, unsigned rgb, unsigned flags);
+    void (*destroy)(void *ctx);
+} slit__content_ops;
+
 slit__panel *slit__win_panel(slit_gui_win *w);
 slit__panel *slit__win_idle_panel(slit_gui_win *w);           /* as above, but 0 inside describe */
 void slit__win_after(slit_gui_win *w, const slit__event *e);  /* deliver e (if any), then repaint */
@@ -26,6 +31,8 @@ void *slit__win_uia_ctx(const slit_gui_win *w);               /* existing uia ct
 void  slit__win_set_uia(slit_gui_win *w, const slit__uia_ops *ops, void *ctx);
 void *slit__win_hook_ctx(const slit_gui_win *w);
 void  slit__win_set_hook(slit_gui_win *w, const slit__hook_ops *ops, void *ctx);
+void *slit__win_content_ctx(const slit_gui_win *w);
+void  slit__win_set_content(slit_gui_win *w, const slit__content_ops *ops, void *ctx);   /* one module a window */
 void  slit__win_route_key(slit_gui_win *w, unsigned vk, unsigned mods);
 
 /* The look now in force (high contrast: the system's colours); returns 1 if dark. */

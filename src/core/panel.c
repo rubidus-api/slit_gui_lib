@@ -243,6 +243,9 @@ static int glyph_label_w(const slit__panel *p, const slit__port *port, const sli
 
 static int box_presize(const slit__panel *p, const slit__port *port, const slit__box *b, const slit__item *it) {
     int font = it->font;
+    if (b->content && port->content)
+        return port->content(port->ctx, b->content, 0, it->text, it->len, 0, 0) +
+               port->measure(port->ctx, it->text, it->len, font, 0) + 2 * p->m.pad;
     switch (b->behaviour) {
     case SLIT__B_TOGGLE: return glyph_label_w(p, port, b, font, SLIT__G_ON, SLIT__G_OFF);
     case SLIT__B_PICK:
@@ -648,7 +651,7 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
         slit__rect tr = br;
         if (is_press && bh != SLIT__B_RANGE) { tr.t++; tr.b++; }
         unsigned af = box_align(b);
-        unsigned tflags = (b->width > 0 ? SLIT__TEXT_ELLIPSIS : 0) | af;
+        unsigned tflags = (b->width > 0 || b->content ? SLIT__TEXT_ELLIPSIS : 0) | af;
         if (it->key_explicit) tflags |= (hints && it->key_explicit == 1) ? SLIT__TEXT_SHOWPREFIX : SLIT__TEXT_HIDEPREFIX;
         int single = (f->start == 0 && f->len == it->len), drawn = 0;
         int is_toggle_radio = (bh == SLIT__B_TOGGLE || (bh == SLIT__B_PICK && b->form == SLIT__PICK_RADIO));
@@ -688,8 +691,9 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
             drawn = 1;
         }
         if (!drawn) {
-            text_r(port, tr.l + p->m.pad, tr.t, tr.r - p->m.pad, tr.b, it->text + f->start, f->len,
-                   s.font, s.fg, tflags);
+            slit__rect cr = { tr.l + p->m.pad, tr.t, tr.r - p->m.pad, tr.b };
+            if (!b->content || !port->content || !port->content(port->ctx, b->content, &cr, it->text, it->len, s.fg, tflags))
+                port->text(port->ctx, cr, it->text + f->start, f->len, s.font, s.fg, tflags);
             if (is_toggle_radio) {
                 int tw = port->measure(port->ctx, it->text + f->start, f->len, s.font, 0);
                 int avail = (tr.r - p->m.pad) - (tr.l + p->m.pad);

@@ -1150,4 +1150,24 @@ static void unified_bar_slider(void) {
     CHECK(strstr(rps.log, "text ") == 0, "pure 2-color sliders emit zero text calls: %s", rps.log);
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); return T_END("test_panel"); }
+/* A module's part of a box: its room, its place before the text, and a box that paints itself. */
+static void module_content(void) {
+    setup(); nb = 0;
+    int a = add(SLIT__BOX, SLIT__B_PRESS, 1, L"Open"), b = add(SLIT__BOX, SLIT__B_PRESS, 2, L"Open"); brk();
+    int c = add(SLIT__BOX, SLIT__B_NONE, 0, L"a text far too long for one line of this view"); brk();
+    int d = add(SLIT__BOX, SLIT__B_NONE, 0, L"Arial"); brk();
+    bx[a].content = bx[c].content = "icon"; bx[d].content = "whole"; bx[d].width = 100;
+    p.n = nb;
+    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 160 }) == 0, "layout");
+    slit__frag *fa = &frags[frag_of(a)], *fb = &frags[frag_of(b)];
+    CHECK((fa->r.r - fa->r.l) - (fb->r.r - fb->r.l) == 20, "20 px more than without");
+    int pieces = 0; for (int k = 0; k < p.nfrag; k++) pieces += frags[k].item == c;
+    CHECK(pieces == 1 && frags[frag_of(c)].r.r <= p.content.r - p.content.l, "stays on one line, inside the view");
+    rec_port_clear(&rp); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "content 4 0 56 20 #") != 0 && strstr(rp.log, "text 24 0 56 20 f0 #") != 0, "before the text: %s", rp.log);
+    CHECK(strstr(rp.log, "\"Arial\"") == 0, "the core does not paint it again");
+    P.content = 0; rec_port_clear(&rp);
+    slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 160 }); slit__panel_paint(&p, &P);
+    CHECK(strstr(rp.log, "content") == 0 && strstr(rp.log, "\"Arial\"") != 0, "without the module only the text");
+}
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); module_content(); return T_END("test_panel"); }

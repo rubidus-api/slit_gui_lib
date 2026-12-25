@@ -173,7 +173,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | 파괴하지 않고 창 숨기기 |
 | `bool slit_gui_visible(const slit_gui_win *w)` | 현재 가시 상태 반환 |
 | `slit_gui_status slit_gui_close(slit_gui_win *w)` | 창 파괴 및 `on_close` 호출(호출 후 `w` 무효) |
-| `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | 새 `describe` 호출 및 화면 다시 그리기 예약 |
+| `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | 새 `describe` 호출과 다시 그리기 예약. 다음에 그리기 전까지 여러 번 불러도 `describe`는 한 번만 실행됩니다. 숨긴 창은 다시 보일 때 실행됩니다. `describe`가 읽는 데이터는 그때까지 살아 있어야 합니다 |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | 하단 유휴 상태 줄 설정 또는 비우기 |
 | `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | 창 팔레트 설정(`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, `DARK` 및 다크 제목 표시줄 적용) |
 | `slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette)` | 창의 배색 고르기: `INANIS`(기본), `PLAIN`(흑백 고대비), `DOCUMENT`(읽기용 무채색). 배색마다 밝은 판과 어두운 판이 있음. 모르는 값은 `SLIT_GUI_E_ARG` |
@@ -212,3 +212,11 @@ typedef struct slit_gui_desc {
 | `slit_gui_ask_text(owner, d, buf, cap, edit_flags)` | *(선택 `dialogs` 모듈)* 위와 같고, `buf`의 글이 든 입력 칸이 하나 있습니다. `def`를 고르면(칸에서 Enter를 눌러도) `true`이고 `buf`에 입력한 글이 들어갑니다. 아니면 `buf`는 그대로입니다. `edit_flags`는 0 또는 `SLIT_GUI_EDIT_MASKED`입니다. |
 | `slit_gui_message(owner, title, text, style)` | `OK` 버튼 하나짜리 `slit_gui_ask` |
 | `slit_gui_confirm(owner, title, text, yes, no)` | 버튼 글자 두 개를 직접 정하는 `slit_gui_ask`. `yes`를 고르면 `true`이고, Esc와 닫기 단추는 `no`입니다 |
+| `slit_gui_ask_color(owner, d, rgb)` | *(선택 `color` 모듈, `dialogs`와 함께)* 색을 고르는 모달 창: 준비된 색, 빨강·초록·파랑 슬라이더, `#rrggbb` 입력 칸. `d`는 `slit_gui_ask`와 같습니다. `def`를 고르면 `true`이고 `*rgb`에 색이 들어갑니다. 아니면 `*rgb`는 그대로입니다. |
+| `slit_gui_ask_font(owner, d, face, cap, points)` | *(선택 `font` 모듈, `dialogs`와 함께)* 글꼴을 고르는 모달 창: 설치된 글꼴을 각자의 모양으로 보여 주고 크기와 견본이 있습니다. `face`(`cap`은 32 이상)와 `points`(1~999)에 지금 글꼴을 넣어 부릅니다. `def`를 고르면 `true`이고 새 글꼴이 들어갑니다. 굵게와 기울임은 묻지 않습니다. |
+| `slit_gui_put_picture(w, box, p)` | *(선택 `picture` 모듈)* 글자 앞에 작은 정사각형 그림을 붙이는 `slit_gui_put`. 일반 텍스트, `SLIT_GUI_B_PRESS`, `SLIT_GUI_TAB` 상자에 씁니다. `p`에는 아이콘 리소스(`module`, `res`), 아이콘 핸들(`icon`), 알파를 미리 곱한 BGRA 정사각형 픽셀(`px`, `size`) 중 하나를 넣습니다. 픽셀에 `SLIT_GUI_PICTURE_MASK`를 주면 글자색으로 그립니다. `SLIT_GUI_E_SYSTEM`은 그림을 읽지 못해 상자만 놓았다는 뜻입니다. |
+| `slit_gui_values_put(w, id, t, n, label_dip, user)` | *(선택 `values` 모듈)* 표 `t`의 값마다 한 줄을 놓습니다. `id`는 같고 `index`는 표에서의 순서입니다 |
+| `slit_gui_values_event(e, id, t, n, user)` | *(선택 `values` 모듈)* 줄에서 온 이벤트를 그 값의 `set`에 넘깁니다. `true`면 다시 그리면 됩니다. `false`는 이 표의 이벤트가 아니거나, 프로그램이 처리할 색·글꼴 버튼이라는 뜻입니다 |
+| `slit_gui_values_save(t, n, path, user)` | *(선택 `values` 모듈)* `name = value` 줄을 UTF-8로 쓰고 파일을 통째로 바꿉니다. 실패하면 옛 파일이 그대로 남습니다. 읽기 전용 값(`set`이 0)은 쓰지 않습니다 |
+| `slit_gui_values_load(t, n, path, user)` | *(선택 `values` 모듈)* 알아들은 줄마다 `set`을 부르고 모르는 이름은 건너뜁니다. `SLIT_GUI_E_ARG`: 아는 이름에 잘못된 값이 있었고 나머지는 읽었음. `SLIT_GUI_E_SYSTEM`: 파일을 읽지 못함. `SLIT_GUI_E_FULL`: 1 MB보다 큼 |
+| `slit_gui_values_command(t, n, line, out, cap, user)` | *(선택 `values` 모듈)* `이름 값`은 바꾸고, `이름`은 보여 주고, 빈 줄은 모두 보여 줍니다. 하나로 정해지면 이름의 앞부분만 써도 됩니다. `out`에는 지금 값이, `SLIT_GUI_E_ARG`일 때는 쓸 수 있는 값이나 들어맞는 이름들이 들어갑니다 |

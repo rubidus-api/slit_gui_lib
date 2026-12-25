@@ -25,5 +25,8 @@ the auto mode.
 | `winapi_mix.c` | explicit host `WNDCLASSW` / `WndProc` with `GWLP_USERDATA`, `WM_TIMER`, `WM_APP+1`, `slit_gui_attach`, `slit_gui_handle_msg`, and `slit_gui_detach` |
 | `native.c` | ordinary Win32 controls made dark with `slit_gui_native_attach` (`native.rc` and `native.manifest` ask for common controls 6) |
 | `dialogs.c` | modal questions with `slit_gui_message`, `slit_gui_confirm`, `slit_gui_ask` and `slit_gui_ask_text`, in light and dark |
+| `values.c` | a settings window from one table: rows, saving and loading, and a line to type `name value` |
+| `choosers.c` | the colour and the font chooser, `slit_gui_ask_color` and `slit_gui_ask_font` |
+| `pictures.c` | pictures before the text: pixels, a mask in the text's colour, icons of this program, of a DLL and of the system (`pictures.rc`) |
 
 Build: `sh tests/win/build.sh` (into `build/win/`). Package: `sh scripts/dist.sh` (into `dist/`).

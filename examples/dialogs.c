@@ -2,6 +2,7 @@
  * "dialogs.exe auto <log>" runs it as a test: while a dialog is open the script's own thread waits in
  * it, so a second thread presses the keys. */
 #include "drive.h"
+#include "modal.h"
 
 enum { ERR = 1, DELETE_, SAVE, STUCK, NAME, SECRET, THEME, CLOSE };
 static wchar_t name[32] = L"report.txt", secret[32];
@@ -60,56 +61,19 @@ static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
     return IsWindow(h);
 }
 
-/* ---- the second thread: keys for the open dialog ---- */
-enum { SHOT = 0x1000, CTRL = 0x2000, ALT = 0x4000, COPIED = 0x8000, KILL = 0x10000, HELD = 0x20000 };
-static HWND front_dialog(void) {
-    HWND f = GetForegroundWindow(); DWORD pid = 0;
-    GetWindowThreadProcessId(f, &pid);
-    return pid == GetCurrentProcessId() && f != ex_h ? f : NULL;
-}
-static void fail(const wchar_t *what) { ex_say(what); if (ex_log) CloseHandle(ex_log); ExitProcess(9); }
-static void copied(void) {
+static void check_copy(void) {
     static const wchar_t want[] = L"SlitGUI dialogs\r\n\r\nThe file could not be opened.\r\n\r\nIt is in use by another program.\r\n\r\nOK\r\n";
-    int same = 0;
-    if (OpenClipboard(NULL)) {
+    int same = 0, open = 0;
+    for (int i = 0; i < 20 && !(open = OpenClipboard(NULL)); i++) Sleep(50);   /* another program may look at it */
+    if (open) {
         HANDLE g = GetClipboardData(CF_UNICODETEXT); const wchar_t *p = g ? GlobalLock(g) : NULL;
         if (p) { int i = 0; while (want[i] && p[i] == want[i]) i++; same = !want[i] && !p[i]; GlobalUnlock(g); }
         EmptyClipboard(); CloseClipboard();
     }
-    if (!same) fail(L"ABORT: Ctrl+C copied something else");
-}
-static DWORD WINAPI presser(void *arg) {
-    const int *k = arg;
-    HWND h = NULL;
-    for (int i = 0; i < 60 && !(h = front_dialog()); i++) Sleep(50);
-    if (!h) fail(L"ABORT: no dialog came");
-    if (IsWindowEnabled(ex_h)) fail(L"ABORT: the owner is not disabled");
-    if (*k != HELD) { ex_key(VK_RETURN, 1); Sleep(250); }    /* the key that opened it goes up */
-    for (; *k; k++) {
-        if (*k == HELD) {                        /* still down: its repeats must not answer */
-            for (int i = 0; i < 5; i++) { ex_key(VK_RETURN, 0); Sleep(40); }
-            if (front_dialog() != h) fail(L"ABORT: a held key answered");
-            ex_key(VK_RETURN, 1); Sleep(100); continue;
-        }
-        if (*k == SHOT) { Sleep(400); ex_say(L"shot"); ex_save(); continue; }
-        if (*k == COPIED) { copied(); continue; }
-        if (*k == KILL) { PostMessageW(ex_h, WM_CLOSE, 0, 0); return 0; }
-        if (front_dialog() != h) fail(L"ABORT: the dialog is not in front");
-        WORD mod = *k & CTRL ? VK_CONTROL : *k & ALT ? VK_MENU : 0, vk = (WORD)(*k & 0xFFF);
-        if (mod) ex_key(mod, 0);
-        ex_key(vk, 0); Sleep(30); ex_key(vk, 1);
-        if (mod) ex_key(mod, 1);
-        Sleep(200);
-    }
-    return 0;
-}
-/* Enter on the focused button opens a dialog; keys answer it. */
-static void open_and(const int *keys) {
-    HANDLE t = CreateThread(NULL, 0, presser, (void *)keys, 0, NULL);
-    ex_guard(); ex_key(VK_RETURN, 0); ex_pump(300);
-    if (t) { WaitForSingleObject(t, 5000); CloseHandle(t); }
+    if (!same) fail(open ? L"ABORT: Ctrl+C copied something else" : L"ABORT: the clipboard stays taken");
 }
 static void script(void) {
+    copied = check_copy;
     ex_step(L"message: Enter held, 1 is no answer, Ctrl+C, Enter");
     open_and((const int[]){ HELD, SHOT, '1', CTRL | 'C', COPIED, VK_RETURN, 0 });
     ex_step(L"confirm: Esc, then Enter"); ex_tap(VK_TAB);

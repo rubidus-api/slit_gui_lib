@@ -27,6 +27,72 @@
 
 ![다중 탭과 하단 공통 버튼 막대를 갖춘 IME 설정 창](../../../../screenshots/app-settings.png)
 
+## 표 하나로 만드는 설정 (`slit_gui_values_*`)
+
+선택 모듈 `values`는 표 하나로 설정 창, 설정 파일, 글자로 치는 명령을 모두 만듭니다. 데이터는 프로그램이 갖고 있고,
+값마다 `get`과 `set`을 줍니다.
+
+```c
+#include "src/slit_gui.h"
+
+static int volume = 30, sound = 1;
+static wchar_t name[40] = L"손님", name_box[40];
+
+static bool get(const slit_gui_value *v, int *iv, wchar_t *tv, int cap, void *user);
+static bool set(const slit_gui_value *v, int iv, const wchar_t *tv, void *user);
+static const slit_gui_value table[] = {
+    { .name = L"sound", .label = L"키 소리", .kind = SLIT_GUI_V_BOOL, .get = get, .set = set },
+    { .name = L"volume", .label = L"음량", .unit = L"%", .kind = SLIT_GUI_V_INT, .max = 100, .step = 5, .get = get, .set = set },
+    { .name = L"name", .label = L"이름", .kind = SLIT_GUI_V_TEXT, .buf = name_box, .cap = 40, .get = get, .set = set },
+};
+enum { ROWS = 1, N = sizeof table / sizeof *table };
+
+static bool get(const slit_gui_value *v, int *iv, wchar_t *tv, int cap, void *user) {
+    (void)user;
+    if (v == &table[0]) *iv = sound;
+    else if (v == &table[1]) *iv = volume;
+    else lstrcpynW(tv, name, cap);
+    return true;
+}
+static bool set(const slit_gui_value *v, int iv, const wchar_t *tv, void *user) {
+    (void)user;
+    if (v == &table[0]) sound = iv;
+    else if (v == &table[1]) volume = iv;
+    else if (lstrlenW(tv) < 40) lstrcpyW(name, tv);
+    else return false;                          /* 거절: 옛 값이 그대로 남음 */
+    return true;
+}
+
+static void describe(slit_gui_win *w, void *user) {
+    (void)user;
+    slit_gui_values_put(w, ROWS, table, N, 80, NULL);
+}
+static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *user) {
+    (void)w; (void)user;
+    return slit_gui_values_event(e, ROWS, table, N, NULL);
+}
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR cmd, int show) {
+    (void)inst; (void)prev; (void)cmd; (void)show;
+    slit_gui_win *w;
+    slit_gui_values_load(table, N, L"settings.txt", NULL);     /* 처음에는 파일이 없으므로 기본값 그대로 */
+    if (slit_gui_create_panel(L"설정", describe, on_event, NULL, 340, 160, &w) != SLIT_GUI_OK) return 1;
+    int code = slit_gui_run();
+    slit_gui_values_save(table, N, L"settings.txt", NULL);
+    return code;
+}
+```
+
+- 파일에는 `volume = 30` 같은 줄이 들어가고 사람이 고칠 수 있습니다. 색은 `#rrggbb`, 글꼴은 `Segoe UI, 12 pt`로
+  적습니다. 저장할 때는 새 파일(`settings.txt.slit-new`)을 다 쓴 뒤 옛 파일과 바꿉니다. 모르는 이름의 줄은 다시
+  저장하면 사라집니다.
+- `CHOICE`는 보이는 글자로 저장합니다. 글자를 번역하면 다른 언어에서 만든 파일과 맞지 않으니, 글자를 같게 두거나
+  `INT`로 저장하세요. 고르개의 번호를 적어도 읽습니다.
+- `buf`를 준 값은 글자로 입력합니다. 주지 않으면 숫자는 슬라이더가 되고, 색과 글꼴은 버튼이 됩니다. 그 버튼은
+  여러분의 `on_event`에서 `slit_gui_ask_color` 등으로 처리합니다.
+- `slit_gui_values_command`는 같은 표에 `vol 50` 같은 한 줄 명령을 실행합니다.
+- 적용과 취소가 필요하면 `get`과 `set`이 복사본을 다루게 하세요.
+
 ## 메뉴 막대와 드롭다운 팝업
 
 가로 `PRESS` 버튼 줄에 소유 `SLIT_GUI_POPUP`을 연결하면 네이티브 메뉴 크롬 없이도 간결한 메뉴

@@ -108,5 +108,5 @@ SlitGUI는 TSF 텍스트 서비스(IME DLL)처럼 다른 프로그램 프로세�
 
 - `sh tests/run.sh`: 플랫폼 독립 호스트 단위 시험(`test_*.c`)을 `-fsanitize=address,undefined`
   아래 실행하고, `tests/lib-check.sh`로 코드 크기/줄 수 예산을 검사하며, `tests/win/build.sh`로
-  13개 Windows x64 예제를 크로스 빌드해 DLL 임포트와 모듈 격리를 검증합니다.
+  모든 Windows x64 예제를 크로스 빌드해 DLL 임포트와 모듈 격리를 검증합니다.
 - `sh scripts/dist.sh`: Windows x64용 패키지를 `dist/`에 묶습니다.

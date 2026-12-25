@@ -1,0 +1,12 @@
+ASK color 0 88 69 118
+ASK color 1 0 0 0
+ASK color 1 255 0 0
+ASK color 1 18 58 188
+ASK font 0 S 12
+ASK font 1 A 12
+ASK font 1 C 14
+ASK font 0 C 14
+ASK font 0 C 14
+ASK font 0 C 14
+ASK font 0 C 14
+ASK font 0 C 14

@@ -1,0 +1,22 @@
+ASK load 5 sound = on;volume = 30 %;speed = normal;name = RubraKey;ink = #584576;font = Segoe UI, 12 pt;width = 640 px
+TOGGLE id 1 value 0
+RANGE id 1 index 1 value 40
+PICK id 1 index 2 value 2
+EDIT id 1 index 3 value 0 text "slit"
+EDIT id 1 index 4 value 0 text "red"
+EDIT id 1 index 4 value 0 text "#084576"
+EDIT id 1 index 6 value 0 text "90"
+EDIT id 1 index 6 value 0 text "800 px"
+EDIT id 2 value 0 text "vol 70"
+ASK typed 0 volume = 70 %
+EDIT id 2 value 0 text "s"
+ASK typed 1 sound speed
+EDIT id 2 value 0 text "speed 9"
+ASK typed 1 speed = slow | normal | fast
+EDIT id 2 value 0 text "zz"
+ASK typed 1 
+PRESS id 3 value 0
+ASK save 0 sound = off;volume = 70 %;speed = fast;name = slit;ink = #084576;font = Segoe UI, 12 pt;width = 800 px
+PRESS id 4 value 0
+ASK load 0 sound = off;volume = 70 %;speed = fast;name = slit;ink = #084576;font = Segoe UI, 12 pt;width = 800 px
+PRESS id 5 value 0

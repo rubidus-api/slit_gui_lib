@@ -68,5 +68,6 @@ int slit__wheel_step(int *acc, int delta, int unit);
 /* Computes auto-fit client pixel size for POPUP/OVERLAY within monitor work bounds. */
 void slit__popup_fit_size(const slit__panel *p, int width_dip, int height_dip, int dpi,
                           int work_w, int work_h, int *cw_out, int *ch_out);
+int slit__msg_reads_boxes(unsigned m);   /* a put-off describe runs before these window messages */
 
 #endif

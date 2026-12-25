@@ -123,6 +123,25 @@ slit_gui_put(w, &(slit_gui_box){
 
 ![배경 밝기에 따라 검정/흰색 글자가 자동 전환되는 색상 견본](../../../../screenshots/comp-swatches.png)
 
+## 글자 앞의 작은 그림 (`slit_gui_put_picture`)
+
+선택 모듈 `picture`는 일반 상자, 버튼, 탭의 글자 앞에 16 DIP짜리 정사각형 그림을 하나 붙입니다. `slit_gui_put`
+대신 부르면 됩니다.
+
+```c
+slit_gui_picture open = { .res = MAKEINTRESOURCEW(IDI_OPEN) };      /* 이 프로그램의 아이콘 */
+slit_gui_put_picture(w, &(slit_gui_box){ .id = ID_OPEN, .text = L"열기", .len = -1,
+                                         .behaviour = SLIT_GUI_B_PRESS }, &open);
+```
+
+- **아이콘 리소스**(`module`, `res`)는 필요한 크기로 읽으므로, 여러 크기가 든 아이콘이면 어느 배율에서도 선명합니다.
+  **아이콘 핸들**(`icon`)에는 한 크기만 들어 있어 Windows가 늘려 그립니다.
+- **픽셀**(`px`, `size`)은 맨 윗줄부터 놓인 32비트 정사각형 BGRA이고 알파를 미리 곱해 둡니다. 100·150·200%에 맞춰
+  16·24·32 px를 주세요. `SLIT_GUI_PICTURE_MASK`를 주면 알파만 쓰고 글자색으로 그리므로 밝은 색, 어두운 색, 고대비,
+  비활성 상태를 그대로 따라갑니다.
+- SlitGUI는 이미지 파일을 풀지 않습니다. 그림이 붙은 상자는 한 줄로만 놓이고, 너무 길면 말줄임표로 끝납니다. 버튼에는
+  글자도 함께 넣으세요. 그림만 있으면 화면 읽기 프로그램이 읽을 것이 없습니다.
+
 ## 호버·클릭 반응, 키보드 및 `Alt` 액세스 키
 
 추가 힙 할당 없이 마우스와 키보드 모두에서 즉각적인 조작감을 제공합니다:

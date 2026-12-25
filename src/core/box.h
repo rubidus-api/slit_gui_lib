@@ -41,6 +41,7 @@ typedef struct {
     wchar_t *buf; int cap;                  /* EDIT, KEYS: the program's buffer */
     const wchar_t *accept;                  /* KEYS: the characters it takes; 0: any printable */
     int width;                              /* px; 0: content */
+    const void *content;                    /* a module's (NONE, PRESS and tabs), or 0; the box then stays on one line */
 } slit__box;
 
 /* The glyph table (D10): equal-width geometric shapes by default, alternate Unicode set with UNICODE_GLYPHS. */

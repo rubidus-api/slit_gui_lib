@@ -109,6 +109,6 @@ From the repository root:
 
 - `sh tests/run.sh`: builds and runs all platform-free host unit tests (`test_*.c`) under
   `-fsanitize=address,undefined`, verifies library `.text` size and line budgets via
-  `tests/lib-check.sh`, and cross-compiles all 13 Windows x64 examples while asserting import-table
+  `tests/lib-check.sh`, and cross-compiles every Windows x64 example while asserting import-table
   and module-isolation checks (`tests/win/build.sh`).
 - `sh scripts/dist.sh`: packages a release archive for Windows x64 under `dist/`.

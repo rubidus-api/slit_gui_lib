@@ -39,7 +39,11 @@ for e in "$root"/examples/*.c; do
   grep -qE 'slit_gui_uia_enable' "$e" && want="$want uia"
   grep -qE 'slit_gui_hook_nav' "$e" && want="$want hook"
   grep -qE 'slit_gui_native_attach|slit_gui_native_look_now' "$e" && want="$want native"
-  grep -qE 'slit_gui_(ask|message|confirm)' "$e" && want="$want dialogs"
+  grep -qE 'slit_gui_(ask|message|confirm)' "$e" && want="$want dialogs"      # the choosers use it too
+  grep -qE 'slit_gui_ask_color' "$e" && want="$want color"
+  grep -qE 'slit_gui_ask_font' "$e" && want="$want font"
+  grep -qE 'slit_gui_put_picture' "$e" && want="$want picture"
+  grep -qE 'slit_gui_values_' "$e" && want="$want values"
   for m in $want; do grep -q "src_mod_$m" "$out/$n.map" || iso=FAIL; done
   for m in $(grep -o 'src_mod_[a-z0-9]*' "$out/$n.map" | sort -u | sed 's/src_mod_//'); do
     case " $want " in *" $m "*) ;; *) iso=FAIL ;; esac

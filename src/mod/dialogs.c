@@ -1,7 +1,7 @@
 /* M3 dialogs module (RFC-0001 L4): modal questions built on the public API, in place of MessageBoxW.
  * One PANEL with an owner and its own message loop. Linked only by executables that call it. No CRT. */
 #ifdef _WIN32
-#include "../slit_gui.h"
+#include "dialogs.h"
 #endif
 #include "../core/mod_api.h"
 
@@ -52,12 +52,12 @@ int slit__dialog_copy(const wchar_t *title, const wchar_t *text, int len,
 }
 
 #ifdef _WIN32
-enum { TEXT_MAX = 16384, EDIT_ID = 100 };
+enum { TEXT_MAX = 16384 };
 typedef struct {
     const slit_gui_dialog *d;
     const wchar_t *text, *title, *const *buttons;
     int len, count, def, cancel, width;
-    wchar_t *edit; int cap; unsigned edit_flags;
+    slit__dialog_rows *x;               /* 0: only the text */
     slit_gui_win *w;                    /* 0 once it is gone */
     HWND owner;                         /* the window to enable again, or 0 */
     int done, result;
@@ -74,18 +74,15 @@ static void dlg_describe(slit_gui_win *w, void *u) {
         if (n > 0) slit_gui_put(w, &(slit_gui_box){ .text = c->text + at, .len = n, .style = at ? SLIT_GUI_NORMAL : c->d->style });
         slit_gui_break(w);
     }
-    if (c->edit) {
-        slit_gui_put(w, &(slit_gui_box){ .id = EDIT_ID, .behaviour = SLIT_GUI_B_EDIT, .buf = c->edit, .cap = c->cap,
-                                         .flags = c->edit_flags | SLIT_GUI_EDIT_INLINE, .width = c->width - 32 });
-        slit_gui_break(w);
-    }
+    if (c->x) c->x->put(w, c->x);
     slit_gui_break(w); slit_gui_fill(w);
     for (int k = 0; k < c->count; k++)
         slit_gui_button(w, k + 1, c->buttons[k], (k == c->def ? SLIT_GUI_DEFAULT : 0u) | (k == c->cancel ? SLIT_GUI_CANCEL : 0u));
 }
 static bool dlg_event(slit_gui_win *w, const slit_gui_event *e, void *u) {
-    (void)w;
-    if (e->kind == SLIT_GUI_B_PRESS) finish(u, e->id - 1);
+    dlg *c = u;
+    if (e->id >= SLIT__DIALOG_ID) return c->x->event(w, e, c->x);
+    if (e->kind == SLIT_GUI_B_PRESS) finish(c, e->id - 1);
     return false;
 }
 static void dlg_close(slit_gui_win *w, void *u) {
@@ -155,6 +152,7 @@ static void dlg_loop(dlg *c, HWND h) {
         if (c->cancel < 0 && (ours || in_edit) &&          /* the grayed close box alone does not stop Alt+F4 */
             (m.message == WM_CLOSE || (m.message == WM_SYSCOMMAND && (m.wParam & 0xFFF0) == SC_CLOSE) ||
              (m.message == WM_SYSKEYDOWN && m.wParam == VK_F4))) continue;
+        if (ours && c->w && c->x && c->x->msg && c->x->msg(c->w, &m, c->x)) continue;
         if (ours && (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN) && dlg_letter(c, &m)) continue;
         if ((ours || in_edit) && m.message == WM_KEYDOWN) {
             int enter = m.wParam == VK_RETURN, esc = m.wParam == VK_ESCAPE;
@@ -164,7 +162,9 @@ static void dlg_loop(dlg *c, HWND h) {
             if (in_edit && (enter || esc)) {     /* the box closes first; an IME may keep it open */
                 TranslateMessage(&m); DispatchMessageW(&m);
                 const slit__panel *p = c->w ? slit__win_panel(c->w) : NULL;
-                if (p && p->editing < 0 && (enter || c->cancel >= 0)) finish(c, enter ? c->def : c->cancel);
+                int bad = c->x && c->x->refused;     /* no value: the box shows the old one again */
+                if (bad) c->x->refused = 0;
+                else if (p && p->editing < 0 && (enter || c->cancel >= 0)) finish(c, enter ? c->def : c->cancel);
                 continue;
             }
         }
@@ -172,12 +172,12 @@ static void dlg_loop(dlg *c, HWND h) {
     }
 }
 
-static int dlg_run(HWND owner, const slit_gui_dialog *d, wchar_t *edit, int cap, unsigned edit_flags) {
+int slit__dialog_run(HWND owner, const slit_gui_dialog *d, slit__dialog_rows *x) {
     static const wchar_t *const ok[] = { L"OK" };
     if (!d || d->count < 0 || d->count > 4 || (d->count && !d->buttons) || d->width_dip < 0) return -1;
     dlg c = { .d = d, .title = d->title ? d->title : L"", .text = d->text ? d->text : L"",
               .buttons = d->count ? d->buttons : ok, .count = d->count ? d->count : 1,
-              .width = d->width_dip ? d->width_dip : 360, .edit = edit, .cap = cap, .edit_flags = edit_flags, .result = -1 };
+              .width = d->width_dip ? d->width_dip : 360, .x = x, .result = -1 };
     c.def = d->def > 0 && d->def < c.count ? d->def : 0;
     c.cancel = slit__dialog_cancel(c.count, c.def, d->cancel);
     int lines = 1, units = 64;
@@ -189,8 +189,8 @@ static int dlg_run(HWND owner, const slit_gui_dialog *d, wchar_t *edit, int cap,
     HWND over = owner && IsWindow(owner) ? GetAncestor(owner, GA_ROOT) : NULL;
     slit_gui_desc sd = {
         .kind = SLIT_GUI_PANEL, .title = c.title, .describe = dlg_describe, .on_event = dlg_event, .on_close = dlg_close,
-        .user = &c, .owner = over, .flags = SLIT_GUI_HIDDEN, .width_dip = c.width, .multi_lines = 1,   /* no edit line */
-        .max_boxes = 2 * lines + 16 + c.len / 8, .text_units = c.len + units, .palette = d->palette };
+        .user = &c, .owner = over, .flags = SLIT_GUI_HIDDEN | (x ? x->flags : 0u), .width_dip = c.width, .multi_lines = 1,   /* no edit line */
+        .max_boxes = 2 * lines + 16 + c.len / 8 + (x ? x->boxes : 0), .text_units = c.len + units + (x ? x->units : 0), .palette = d->palette };
     if (slit_gui_create(&sd, &c.w) != SLIT_GUI_OK) return -1;
     HWND h = slit_gui_hwnd(c.w);
     slit_gui_set_theme(c.w, d->theme);
@@ -200,29 +200,39 @@ static int dlg_run(HWND owner, const slit_gui_dialog *d, wchar_t *edit, int cap,
     if (c.cancel < 0) EnableMenuItem(GetSystemMenu(h, FALSE), SC_CLOSE, MF_BYCOMMAND | MF_GRAYED);
     dlg_size(&c, h, over);
     slit__panel *p = c.w ? slit__win_panel(c.w) : NULL;
-    for (int i = 0; p && !edit && i < p->n; i++)
-        if (p->box[i].id == c.def + 1) { p->focus = i; p->fid = c.def + 1; p->findex = 0; }
+    int id = x && x->focus ? x->focus : c.def + 1, index = x ? x->focus_index : 0;
+    for (int i = 0; p && i < p->n; i++)
+        if (p->box[i].id == id && p->box[i].index == index) { p->focus = i; p->fid = id; p->findex = index; }
     if (over && IsWindowEnabled(over)) { c.owner = over; EnableWindow(over, FALSE); }
     if (d->style == SLIT_GUI_ERROR || d->style == SLIT_GUI_WARN)
         MessageBeep(d->style == SLIT_GUI_ERROR ? MB_ICONERROR : MB_ICONWARNING);
     if (c.w) slit_gui_show(c.w);
     HWND box = GetFocus();
-    if (edit && c.w && box && IsChild(h, box)) SendMessageW(box, EM_SETSEL, 0, -1);
+    if (c.w && box && IsChild(h, box)) SendMessageW(box, EM_SETSEL, 0, -1);
     dlg_loop(&c, h);
     free_owner(&c);
     if (c.w) DestroyWindow(h);
     return over && !IsWindow(over) ? -1 : c.result;
 }
 
-int slit_gui_ask(HWND owner, const slit_gui_dialog *d) { return dlg_run(owner, d, NULL, 0, 0); }
+int slit_gui_ask(HWND owner, const slit_gui_dialog *d) { return slit__dialog_run(owner, d, NULL); }
 
+typedef struct { slit__dialog_rows x; wchar_t *buf; int cap; unsigned flags; int width; } ask;
+static void ask_put(slit_gui_win *w, slit__dialog_rows *x) {
+    ask *a = (ask *)x;
+    slit_gui_put(w, &(slit_gui_box){ .id = SLIT__DIALOG_ID, .behaviour = SLIT_GUI_B_EDIT, .buf = a->buf, .cap = a->cap,
+                                     .flags = a->flags | SLIT_GUI_EDIT_INLINE, .width = a->width - 32 });
+    slit_gui_break(w);
+}
+static bool ask_event(slit_gui_win *w, const slit_gui_event *e, slit__dialog_rows *x) { (void)w; (void)e; (void)x; return false; }
 bool slit_gui_ask_text(HWND owner, const slit_gui_dialog *d, wchar_t *buf, int cap, unsigned edit_flags) {
     if (!d || !buf || cap < 1 || cap > TEXT_MAX || (edit_flags & ~(unsigned)SLIT_GUI_EDIT_MASKED)) return false;
     wchar_t *tmp = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (SIZE_T)cap * sizeof *tmp);
     if (!tmp) return false;
     for (int i = 0; i < cap - 1 && buf[i]; i++) tmp[i] = buf[i];
     int def = d->def > 0 && d->def < d->count ? d->def : 0;
-    bool yes = dlg_run(owner, d, tmp, cap, edit_flags) == def;
+    ask a = { { .put = ask_put, .event = ask_event, .boxes = 2, .focus = SLIT__DIALOG_ID }, tmp, cap, edit_flags, d->width_dip ? d->width_dip : 360 };
+    bool yes = slit__dialog_run(owner, d, &a.x) == def;
     if (yes) for (int i = 0; i < cap; i++) buf[i] = tmp[i];
     for (int i = 0; i < cap; i++) ((volatile wchar_t *)tmp)[i] = 0;   /* it may be a password */
     HeapFree(GetProcessHeap(), 0, tmp);

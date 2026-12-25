@@ -246,6 +246,13 @@ static void edit_commit_on_rebuild(void) {
     CHECK(slit__edit_commit_if_gone(&p, &was, 1, &P, &e) == 0 && e.kind == 0, "zero-cap edit emits nothing");
 }
 
+static void messages_that_settle(void) {
+    static const unsigned yes[] = { 0x0007, 0x0008, 0x000F, 0x003D, 0x0100, 0x0101, 0x0102, 0x0104, 0x0112, 0x0200, 0x0201, 0x0202, 0x020A, 0x020E, 0x02A3 };
+    static const unsigned no[] = { 0x0002, 0x0005, 0x0014, 0x0018, 0x0082, 0x0113, 0x0400, 0x8000, 0xC000 };   /* DESTROY SIZE ERASEBKGND SHOWWINDOW NCDESTROY TIMER USER APP registered */
+    for (unsigned i = 0; i < sizeof yes / sizeof *yes; i++) CHECK(slit__msg_reads_boxes(yes[i]), "input and paint describe first");
+    for (unsigned i = 0; i < sizeof no / sizeof *no; i++) CHECK(!slit__msg_reads_boxes(no[i]), "other messages leave it for the paint");
+}
+
 int main(void) {
     desc_normalize();
     arena_plan_bind();
@@ -253,5 +260,6 @@ int main(void) {
     lifetime();
     wheel_and_popup_fit();
     edit_commit_on_rebuild();
+    messages_that_settle();
     return T_END("test_win_core");
 }

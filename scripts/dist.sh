@@ -22,6 +22,7 @@ x86_64-w64-mingw32-ar rcs "$stage/lib/libslit.a" "$build"/win/obj/src_core_*.o $
 cp "$root"/examples/*.c "$root"/examples/*.h "$root"/examples/*.rc "$root"/examples/*.manifest "$root/examples/README.md" "$stage/examples/"
 cp "$root"/examples/expected/*.txt "$stage/examples/expected/"
 for e in "$root"/examples/*.c; do n=$(basename "$e" .c); [ "$n" = nocrt ] || cp "$build/win/$n.exe" "$stage/examples/"; done
+mkdir -p "$stage/resources"; cp "$root/resources/slit_gui.ico" "$stage/resources/"      # for examples/pictures.rc
 cp "$root/LICENSE" "$stage/"
 sed "s/@VERSION@/$ver/" "$root/scripts/dist-readme.txt" > "$stage/README.txt"
 # the examples include ../src/slit_gui.h in the source tree; in the package it is ../include

@@ -146,7 +146,7 @@ slit_gui_status slit_gui_show(slit_gui_win *w);
 slit_gui_status slit_gui_hide(slit_gui_win *w);
 bool            slit_gui_visible(const slit_gui_win *w);
 slit_gui_status slit_gui_close(slit_gui_win *w);       /* on_close runs; w is gone after */
-slit_gui_status slit_gui_invalidate(slit_gui_win *w);  /* state changed elsewhere: describe again */
+slit_gui_status slit_gui_invalidate(slit_gui_win *w);  /* state changed elsewhere: describe once, before the next paint */
 slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text);   /* the idle edit line */
 slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme);   /* system, light or dark */
 slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette);   /* inanis, plain, document */
@@ -293,5 +293,66 @@ static inline bool slit_gui_confirm(HWND owner, const wchar_t *title, const wcha
     slit_gui_dialog d = { .title = title, .text = text, .buttons = b, .count = 2, .cancel = 1 };
     return slit_gui_ask(owner, &d) == 0;
 }
+
+/* ---- values module (src/mod/values.c; linked only when called) ----
+ * One table of settings, kept by the program and reached through get and set: shown as rows, saved as
+ * `name = value` lines, and typed as `name value`. In words: on or off, a number, a choice's text, the
+ * text itself, #rrggbb, or `Face, 12 pt`. */
+enum { SLIT_GUI_V_BOOL, SLIT_GUI_V_INT, SLIT_GUI_V_CHOICE, SLIT_GUI_V_TEXT, SLIT_GUI_V_COLOR, SLIT_GUI_V_FONT };
+enum { SLIT_GUI_VALUE_CAP = 260 };          /* the longest value in words, its ending 0 included */
+typedef struct slit_gui_value {
+    const wchar_t *name;                    /* in the file and typed: one word of at most 63 units, no '=' */
+    const wchar_t *label, *unit, *about;    /* shown; 0: the name, none, none */
+    int kind;
+    int min, max, step;                     /* INT and a font's points; max <= min: any number */
+    const wchar_t *const *choices; int choice_count;
+    wchar_t *buf; int cap;                  /* 0, or the row's typing buffer: the row is then an edit box */
+    /* iv: 0 or 1, the number, the choice's index, a COLORREF, a font's points. tv (cap units): the text or
+     * the font's face. get false: skipped. set false: refused; set 0: read-only, and not in the file. */
+    bool (*get)(const struct slit_gui_value *v, int *iv, wchar_t *tv, int cap, void *user);
+    bool (*set)(const struct slit_gui_value *v, int iv, const wchar_t *tv, void *user);
+} slit_gui_value;
+/* Replaces the file whole or not at all. E_ARG: a value with a line break, or a bad name. */
+slit_gui_status slit_gui_values_save(const slit_gui_value *t, int n, const wchar_t *path, void *user);
+/* Calls set for each line it understands and passes over names it does not know. E_ARG: at least one
+ * known name had a bad value (the others are loaded); E_SYSTEM: no such file. */
+slit_gui_status slit_gui_values_load(const slit_gui_value *t, int n, const wchar_t *path, void *user);
+/* "name value" sets, "name" shows, "" shows all; the start of a name is enough if only one has it. out:
+ * the value now; with E_ARG the values allowed, or the names that fit ("" for none); E_STATE: refused by set. */
+slit_gui_status slit_gui_values_command(const slit_gui_value *t, int n, const wchar_t *line, wchar_t *out, int cap, void *user);
+/* Inside describe: a row for each value, with id and the value's place in t as index. label_dip: 0, or
+ * the width of the labels. A colour or a font without buf is a button that the program answers. */
+slit_gui_status slit_gui_values_put(slit_gui_win *w, int id, const slit_gui_value *t, int n, int label_dip, void *user);
+/* In on_event: true if e was for a row and set was asked (describe again); false: not for this table, or
+ * a colour's or font's button. */
+bool slit_gui_values_event(const slit_gui_event *e, int id, const slit_gui_value *t, int n, void *user);
+
+/* ---- color module (src/mod/color.c, with src/mod/dialogs.c; linked only when called) ----
+ * A modal colour chooser: ready colours, sliders for red, green and blue, and the colour as #rrggbb.
+ * d as in slit_gui_ask, width_dip 0: 408. true: def was chosen and *rgb has the colour. */
+bool slit_gui_ask_color(HWND owner, const slit_gui_dialog *d, COLORREF *rgb);
+
+/* ---- picture module (src/mod/picture.c; linked only when called) ----
+ * A small square picture before a box's text: 16 DIPs, larger with a larger font. One of: an icon
+ * resource, loaded at the size needed; an icon handle, which Windows stretches; or square pictures of
+ * 32-bit premultiplied BGRA rows from the top, normally 16, 24 and 32 px for 100, 150 and 200 %.
+ * SlitGUI decodes no image files. */
+enum { SLIT_GUI_PICTURE_MASK = 1 };         /* flags: px alone counts by its alpha, in the text's colour */
+typedef struct slit_gui_picture {
+    HINSTANCE module; const wchar_t *res;   /* 0, or the icon's name or MAKEINTRESOURCEW(id) in module (0: the exe) */
+    HICON icon;                             /* 0, or an icon the program keeps while it is shown */
+    const void *px[3]; int size[3];         /* 0, or each picture's pixels and its side; copied, and not read
+                                               again while px, size and flags stay the same */
+    unsigned flags;
+} slit_gui_picture;
+/* Inside describe, in place of slit_gui_put: b is text (NONE), a PRESS or a TAB; it does not wrap. p 0: no
+ * picture. E_SYSTEM: the picture could not be loaded; the box is there without it. */
+slit_gui_status slit_gui_put_picture(slit_gui_win *w, const slit_gui_box *b, const slit_gui_picture *p);
+
+/* ---- font module (src/mod/font.c, with src/mod/dialogs.c; linked only when called) ----
+ * A modal font chooser: the installed faces, each in itself, a size in points and a sample. Arrows,
+ * PgUp, PgDn, Home, End, the wheel and a first letter move in the list. d as in slit_gui_ask. face (cap:
+ * at least LF_FACESIZE, 32) and points hold the font now; true: def was chosen and they have the new one. */
+bool slit_gui_ask_font(HWND owner, const slit_gui_dialog *d, wchar_t *face, int cap, int *points);
 
 #endif

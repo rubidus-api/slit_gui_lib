@@ -9,7 +9,7 @@ one() {   # test source: builds and runs it
   n=$(basename "$1" .c); srcs=$(sed -n 's|^/\* uses: \(.*\) \*/$|\1|p' "$1")
   set -- "$1"; for s in $srcs; do set -- "$@" "$root/$s"; done
   cc -std=c2x -fshort-wchar -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
-     -o "$out/$n" "$@" -lm || { echo "$n: BUILD FAILED"; return 1; }
+     -I "$root/tests/host" -o "$out/$n" "$@" -lm || { echo "$n: BUILD FAILED"; return 1; }
   "$out/$n"
 }
 if [ "${1:-}" = --one ]; then one "$2"; exit; fi

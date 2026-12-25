@@ -128,6 +128,25 @@ clickable buttons (`SLIT_GUI_B_PRESS`).
 
 ![Colour swatches demonstrating automatic black and white text contrast](../../../../screenshots/comp-swatches.png)
 
+## Small pictures before the text (`slit_gui_put_picture`)
+
+The optional `picture` module puts one square picture, 16 DIPs wide, before the text of a plain box, a
+button or a tab. Call it in place of `slit_gui_put`:
+
+```c
+slit_gui_picture open = { .res = MAKEINTRESOURCEW(IDI_OPEN) };      /* an icon of this program */
+slit_gui_put_picture(w, &(slit_gui_box){ .id = ID_OPEN, .text = L"Open", .len = -1,
+                                         .behaviour = SLIT_GUI_B_PRESS }, &open);
+```
+
+- **An icon resource** (`module`, `res`) is loaded at the size needed, so an icon with several sizes
+  stays sharp at every scale. **An icon handle** (`icon`) holds one size, which Windows stretches.
+- **Pixels** (`px`, `size`) are square, 32-bit, premultiplied BGRA, from the top row down. Give 16, 24
+  and 32 px for 100, 150 and 200 %. With `SLIT_GUI_PICTURE_MASK` only the alpha counts and the picture
+  takes the text's colour, so it follows light, dark, high contrast and disabled boxes.
+- SlitGUI decodes no image files. A box with a picture stays on one line and ends in dots if it is too
+  long. Give a button some text: a picture alone tells a screen reader nothing.
+
 ## Hover, press feedback, keyboard & `Alt` access keys
 
 Interactive controls provide immediate tactile feedback under both pointer and keyboard navigation

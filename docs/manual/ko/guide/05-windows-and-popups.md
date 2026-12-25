@@ -312,8 +312,10 @@ SlitGUI는 `POPUP`/`OVERLAY`를 화면 좌표 기준 `anchor` 바로 옆에 배�
 
 - `slit_gui_show(w)` / `slit_gui_hide(w)`: 파괴하지 않고 마지막 위치에 보이거나 숨깁니다.
 - `slit_gui_visible(w)`: 현재 보이는 상태인지 안전하게 확인합니다(`NULL`이면 `false`).
-- `slit_gui_invalidate(w)`: 외부 상태(후보 페이지 번호나 칩 글자 등)가 바뀌었을 때 `describe`와
-  다시 그리기를 요청합니다.
+- `slit_gui_invalidate(w)`: 외부 상태(후보 페이지 번호나 칩 글자 등)가 바뀌었을 때 `describe`와 다시 그리기를
+  예약합니다. 여러 번 불러도 됩니다. `describe`는 다음에 그리기 직전에 한 번만 실행되고, 그 전에 클릭이나 키 입력,
+  `slit_gui_box_rect`가 새 상자를 필요로 하면 그때 먼저 실행됩니다. 그러니 `describe`가 읽는 데이터는 이 함수를 부른
+  뒤에도 살아 있어야 합니다. 숨긴 창은 다시 보일 때, 편집 칸이 열려 있는 창은 곧바로 실행됩니다.
 - `slit_gui_close(w)`: 창을 파괴하고 `on_close`를 호출합니다.
 - `SLIT_GUI_POPUP`의 비대화형 라벨이나 빈 여백을 마우스로 끌면 소유 창의 포커스를 빼앗지 않은 채
   팝업 위치를 옮길 수 있습니다.
@@ -540,3 +542,21 @@ if (e->id == ID_DELETE &&
   글 한 줄이나 암호를 받을 때는 `slit_gui_ask_text`를 씁니다.
 - 지원하지 않는 것: 아이콘, 도움말 버튼, 화면 읽기 프로그램(이 창에는 아직 `uia` 모듈이 켜지지 않습니다. 꼭 필요한
   곳에는 `MessageBoxW`를 쓰세요).
+
+## 색과 글꼴 고르기 (`slit_gui_ask_color`, `slit_gui_ask_font`)
+
+선택 모듈 두 개가 같은 모양의 창에 색과 글꼴을 고르는 화면을 넣어 줍니다. 제목, 버튼 글자, 테마, 배색은
+`slit_gui_dialog`로 정합니다.
+
+```c
+static const wchar_t *const words[] = { L"확인", L"취소" };
+slit_gui_dialog d = { .title = L"글꼴", .buttons = words, .count = 2, .cancel = 1 };
+if (slit_gui_ask_font(slit_gui_hwnd(w), &d, face, LF_FACESIZE, &points)) use_font(face, points);
+```
+
+- 글꼴 목록에서는 화살표, PgUp, PgDn, Home, End, 마우스 휠로 움직이고, 영문자나 숫자를 누르면 그 글자로 시작하는
+  글꼴로 갑니다. Tab은 목록을 벗어납니다. 글꼴 이름은 처음에 창 글꼴로 보였다가 곧 제 모양으로 바뀝니다. Windows가
+  글꼴 하나를 준비하는 데 20~30 ms가 걸리기 때문입니다.
+- 색 창의 `#rrggbb` 칸에서 Enter를 누르면 그 색으로 창을 닫습니다. 색이 아닌 글이면 직전 색으로 되돌리고 창은
+  그대로 둡니다.
+- 기본 버튼을 고르지 않으면 여러분의 변수는 바뀌지 않습니다. 버튼이 하나뿐이면 취소할 방법이 없으니 두 개를 주세요.

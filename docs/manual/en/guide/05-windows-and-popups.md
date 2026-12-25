@@ -317,7 +317,10 @@ Use these lifecycle functions to toggle popups cleanly without tearing them down
 - `slit_gui_show(w)` / `slit_gui_hide(w)`: show at last position or hide without destroying.
 - `slit_gui_visible(w)`: inspect current visibility safely (returns `false` for `NULL`).
 - `slit_gui_invalidate(w)`: schedule a fresh `describe` call and repaint when external state
-  (such as the current candidate page or chip glyph) changed.
+  (such as the current candidate page or chip glyph) changed. Call it as often as you like: `describe`
+  runs once, just before the next paint, or earlier if a click, a key or `slit_gui_box_rect` needs the
+  new boxes. So keep the data it reads alive after the call. A hidden window is described when it is
+  shown; a window whose edit box is open is described at once.
 - `slit_gui_close(w)`: destroy the window and trigger `on_close`.
 - Dragging any non-interactive label or empty margin of a `SLIT_GUI_POPUP` repositions it
   without stealing focus from the owner window.
@@ -546,3 +549,22 @@ if (e->id == ID_DELETE &&
   `slit_gui_ask`. For one line of text or a password, call `slit_gui_ask_text`.
 - Not covered: icons, help buttons, and screen readers (the `uia` module is not switched on in these
   windows yet; use `MessageBoxW` where that matters).
+
+## Choosing a colour or a font (`slit_gui_ask_color`, `slit_gui_ask_font`)
+
+Two more optional modules put a chooser into the same kind of window. They take the title, the button
+words, the theme and the palette from a `slit_gui_dialog`:
+
+```c
+static const wchar_t *const words[] = { L"&OK", L"Cancel" };
+slit_gui_dialog d = { .title = L"Font", .buttons = words, .count = 2, .cancel = 1 };
+if (slit_gui_ask_font(slit_gui_hwnd(w), &d, face, LF_FACESIZE, &points)) use_font(face, points);
+```
+
+- In the font list the arrows, PgUp, PgDn, Home, End, the wheel and a first letter or digit move; Tab
+  leaves it. A face is first drawn in the window's font and changes to its own a moment later, because
+  Windows takes 20 to 30 ms to ready each one.
+- In the colour chooser, Enter in the `#rrggbb` box accepts the colour and the window. A text that is no
+  colour goes back to the last one and the window stays.
+- Both leave your variables alone unless the default button was chosen. A window with a single button
+  has no way to cancel, so give two.

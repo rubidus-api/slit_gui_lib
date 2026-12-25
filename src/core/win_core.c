@@ -173,3 +173,10 @@ void slit__popup_fit_size(const slit__panel *p, int width_dip, int height_dip, i
     *cw_out = cw;
     *ch_out = ch;
 }
+
+/* Not the program's own messages (WM_TIMER, WM_APP): each would describe, and nothing would be gathered. */
+int slit__msg_reads_boxes(unsigned m) {
+    return m == 0x0007 || m == 0x0008 || m == 0x000F || m == 0x003D ||   /* SETFOCUS KILLFOCUS PAINT GETOBJECT */
+           (m >= 0x0100 && m <= 0x0109) || m == 0x0112 ||                /* keys, SYSCOMMAND */
+           (m >= 0x0200 && m <= 0x020E) || m == 0x02A3;                  /* mouse, MOUSELEAVE */
+}
