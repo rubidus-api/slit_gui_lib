@@ -19,8 +19,10 @@ fail=0
 for e in "$root"/examples/*.c; do
   n=$(basename "$e" .c); [ "$n" = nocrt ] && continue
   $cc $flags -c "$e" -o "$out/$n.o"
+  res=""                                     # an example's own resources (a manifest)
+  [ -f "$root/examples/$n.rc" ] && { res="$out/$n.res.o"; x86_64-w64-mingw32-windres -I "$root/examples" "$root/examples/$n.rc" "$res"; }
   $cc -nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -Wl,-Map,"$out/$n.map" -s \
-    -o "$out/$n.exe" "$out/$n.o" "$out/nocrt.o" "$out/libslit.a" -lkernel32 -luser32 -lgdi32 -ladvapi32
+    -o "$out/$n.exe" "$out/$n.o" $res "$out/nocrt.o" "$out/libslit.a" -lkernel32 -luser32 -lgdi32 -ladvapi32
   imports=$(x86_64-w64-mingw32-objdump -p "$out/$n.exe" | sed -n 's/^\s*DLL Name: //p' | tr '\n' ' ')
   bad=""; for d in $imports; do case $(echo "$d" | tr A-Z a-z) in kernel32.dll|user32.dll|gdi32.dll|advapi32.dll) ;; *) bad="$bad $d" ;; esac; done
   iso=PASS
@@ -28,6 +30,9 @@ for e in "$root"/examples/*.c; do
   want=""                                    # the modules this example calls, and only those
   grep -qE 'slit_gui_capture|slit_gui_key_name' "$e" && want="$want capture"
   grep -qE 'slit_gui_feed_char|slit_gui_feed_key' "$e" && want="$want keys"
+  grep -qE 'slit_gui_uia_enable' "$e" && want="$want uia"
+  grep -qE 'slit_gui_hook_nav' "$e" && want="$want hook"
+  grep -qE 'slit_gui_native_attach|slit_gui_native_look_now' "$e" && want="$want native"
   for m in $want; do grep -q "src_mod_$m" "$out/$n.map" || iso=FAIL; done
   for m in $(grep -o 'src_mod_[a-z0-9]*' "$out/$n.map" | sort -u | sed 's/src_mod_//'); do
     case " $want " in *" $m "*) ;; *) iso=FAIL ;; esac

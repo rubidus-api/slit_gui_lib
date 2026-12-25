@@ -74,7 +74,8 @@ static void layout(void) {
     CHECK(p.m.width == 184, "flowed beside the bar: %d", p.m.width);
     CHECK(p.focus == 2, "focus starts on the first focusable box: %d", p.focus);
     int k = frag_of(9);
-    CHECK(k >= 0 && frags[k].len == 13 && frags[k].r.r - frags[k].r.l == 120, "range box shows 13 units, 120 px (pre-sized for 100)");
+    CHECK(k >= 0 && frags[k].len == 6 && frags[k].r.r - frags[k].r.l == 56,
+          "range box shows caller text \"Volume\" (len 6, 56 px): len %d w %d", frags[k].len, frags[k].r.r - frags[k].r.l);
     k = frag_of(16);
     CHECK(frags[k].r.r == 184 && frags[k].line == 6, "Cancel at the right edge of the last line: %d line %d", frags[k].r.r, frags[k].line);
     CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 }) == 0 && p.focus == 2, "relayout keeps focus");
@@ -122,12 +123,13 @@ static void clicks(void) {
     CHECK(click_box(5, -1) && ev(SLIT__B_PICK, 3, 1) && bx[4].value == 0, "click picks B");
     CHECK(click_box(7, 2) && ev(SLIT__B_PICK, 4, 1) && p.focus == 7, "click on the choice's left third steps back (wraps): " SHOWE);
     CHECK(click_box(7, 70) && ev(SLIT__B_PICK, 4, 0), "click on its right steps on: " SHOWE);
-    /* "■■■■■□□□□□ 50": cells of 8 px from 4, then " 50" */
-    CHECK(click_box(9, 4 + 8 * 9 + 2) && ev(SLIT__B_RANGE, 5, 100), "click on the last cell: " SHOWE);
-    CHECK(click_box(9, 4 + 8 * 4 + 2) && ev(SLIT__B_RANGE, 5, 50), "click on the fifth cell: 50: " SHOWE);
-    CHECK(click_box(9, 4 + 2) && ev(SLIT__B_RANGE, 5, 10), "click on the first cell: 10: " SHOWE);
-    CHECK(click_box(9, 2) && ev(SLIT__B_RANGE, 5, 0), "click on left padding: min: " SHOWE);
-    CHECK(click_box(9, 4 + 8 * 11) && E.kind == 0, "click on the number: nothing");
+    /* Unified 2-color slider bar: default width = 12*8 + 2*4 = 104 px; inner track = 102 px from +1 */
+    slit__frag *rf0 = &frags[frag_of(9)];
+    int rw = rf0->r.r - rf0->r.l;
+    CHECK(click_box(9, rw - 1) && ev(SLIT__B_RANGE, 5, 100), "click at right edge -> max: " SHOWE);
+    CHECK(click_box(9, 1 + (rw - 2) / 2) && ev(SLIT__B_RANGE, 5, 50), "click at midpoint -> 50: " SHOWE);
+    CHECK(click_box(9, 1 + (rw - 2) / 10) && ev(SLIT__B_RANGE, 5, 10), "click at 10%% -> 10: " SHOWE);
+    CHECK(click_box(9, 0) && ev(SLIT__B_RANGE, 5, 0), "click at left edge -> min: " SHOWE);
     CHECK(!click_box(0, -1) && p.focus == 9, "a heading takes no click and no focus");
     int down = slit__panel_click(&p, &P, p.sb.down.l + 2, p.sb.down.t + 2, &E);
     CHECK(down && p.top == 1 && E.kind == 0, "the down arrow at the bottom scrolls a line: top %d", p.top);
@@ -363,17 +365,17 @@ static void presize_proportional(void) {
     int w_ch1 = fr2[fc].r.r - fr2[fc].r.l;
     CHECK(w_ch0 == w_ch1 && w_ch0 > 120, "choice keeps widest width (%d==%d)", w_ch0, w_ch1);
 
-    /* 3. RANGE 0 vs 50 vs 100 keeps identical width, equal 10px cell clicks work */
+    /* 3. RANGE 0 vs 50 vs 100 keeps identical width, proportional clicks work across the bar */
     int fr_idx = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == ir) { fr_idx = k; break; }
     int w_r0 = fr2[fr_idx].r.r - fr2[fr_idx].r.l;
     b2[ir].value = 100; slit__panel_layout(&q, &PP, q.view);
     int w_r100 = fr2[fr_idx].r.r - fr2[fr_idx].r.l;
     CHECK(w_r0 == w_r100, "range 0 vs 100 keeps width (%d==%d)", w_r0, w_r100);
-    int rx = q.content.l + fr2[fr_idx].r.l + q.m.pad;   /* each cell is equal-width cg=10px */
+    int rix = q.content.l + fr2[fr_idx].r.l + 1, riw = w_r0 - 2;
     int ry = q.content.t + fr2[fr_idx].r.t + 10;
-    CHECK(slit__panel_click(&q, &PP, rx + 4 * 10 + 2, ry, &E) && E.value == 50, "prop range cell 4 -> 50: %d", E.value);
-    CHECK(slit__panel_click(&q, &PP, rx + 9 * 10 + 2, ry, &E) && E.value == 100, "prop range cell 9 -> 100: %d", E.value);
-    CHECK(slit__panel_click(&q, &PP, q.content.l + fr2[fr_idx].r.l + 2, ry, &E) && E.value == 0, "prop range left pad -> 0: %d", E.value);
+    CHECK(slit__panel_click(&q, &PP, rix + riw / 2, ry, &E) && E.value == 50, "prop range mid -> 50: %d", E.value);
+    CHECK(slit__panel_click(&q, &PP, rix + riw, ry, &E) && E.value == 100, "prop range right -> 100: %d", E.value);
+    CHECK(slit__panel_click(&q, &PP, rix - 1, ry, &E) && E.value == 0, "prop range left -> 0: %d", E.value);
 
     /* 4. Empty EDIT preserves pre-sized minimum width (12 * 12 = 144 + 12 pad -> 156 -> ceil 12 = 156) */
     int fe = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == ie) { fe = k; break; }
@@ -445,9 +447,9 @@ static void audit_l2_panel_full(void) {
     CHECK(slit__panel_key(&q, &P2, SLIT__K_LEFT, 0, &E) && E.kind == 0, "wide range Left at INT_MIN clamped");
     int rf = -1; for (int k = 0; k < q.nfrag; k++) if (fr2[k].item == 2) rf = k;
     CHECK(rf >= 0, "range frag present");
-    int rx = q.content.l + fr2[rf].r.l + q.m.pad, ry = q.content.t + fr2[rf].r.t + 10;
-    CHECK(slit__panel_click(&q, &P2, rx + 9 * 8 + 2, ry, &E) && E.value == 0x7FFFFFFF, "wide range click cell 9 -> INT_MAX");
-    CHECK(slit__panel_click(&q, &P2, rx - 2, ry, &E) && E.value == (-0x7FFFFFFF - 1), "wide range click left pad -> INT_MIN");
+    int rix = q.content.l + fr2[rf].r.l + 1, riw = (fr2[rf].r.r - fr2[rf].r.l) - 2, ry = q.content.t + fr2[rf].r.t + 10;
+    CHECK(slit__panel_click(&q, &P2, rix + riw, ry, &E) && E.value == 0x7FFFFFFF, "wide range click right -> INT_MAX");
+    CHECK(slit__panel_click(&q, &P2, rix - 1, ry, &E) && E.value == (-0x7FFFFFFF - 1), "wide range click left -> INT_MIN");
 }
 
 static void hover_and_press(void) {
@@ -494,13 +496,14 @@ static void hover_and_press(void) {
     CHECK(strstr(rp.log, "fill 187 0 197 75 #584576\n") != 0, "hovered vthumb uses ACCENT colour");
     CHECK(slit__panel_hover_leave(&p) == 1 && p.hover < 0 && p.hover_sb == SLIT__HIT_NONE, "hover_leave clears all");
 
-    /* RANGE smooth drag across cells (no brackets: starts at +pad) */
+    /* RANGE smooth proportional drag across the 2-color bar */
     slit__frag *rf = &frags[frag_of(9)];
-    int rx0 = p.content.l + rf->r.l + p.m.pad;
+    int rix = p.content.l + rf->r.l + 1;
+    int riw = (rf->r.r - rf->r.l) - 2;
     int ry0 = p.content.t + rf->r.t - p.top * p.m.line_h + 8;
-    CHECK(slit__panel_down(&p, &P, rx0 + 12, ry0, &E) == 1 && p.drag == 3 && ev(SLIT__B_RANGE, 5, 20), "range down cell 1 -> 20");
-    CHECK(slit__panel_move(&p, &P, rx0 + 60, ry0, &E) == 1 && ev(SLIT__B_RANGE, 5, 80), "range move cell 7 -> 80");
-    CHECK(slit__panel_up(&p, &P, rx0 + 60, ry0, &E) == 1 && E.kind == 0 && p.drag == 0 && bx[9].value == 80, "range up ends drag");
+    CHECK(slit__panel_down(&p, &P, rix + (riw * 20) / 100, ry0, &E) == 1 && p.drag == 3 && ev(SLIT__B_RANGE, 5, 20), "range down 20%% -> 20");
+    CHECK(slit__panel_move(&p, &P, rix + (riw * 80) / 100, ry0, &E) == 1 && ev(SLIT__B_RANGE, 5, 80), "range move 80%% -> 80");
+    CHECK(slit__panel_up(&p, &P, rix + (riw * 80) / 100, ry0, &E) == 1 && E.kind == 0 && p.drag == 0 && bx[9].value == 80, "range up ends drag");
 }
 
 static void access_keys(void) {
@@ -671,8 +674,8 @@ static void alignment_and_frame(void) {
     rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
     CHECK(strstr(rp2.log, "fill 0 19 80 20 #e0d8ec\n") != 0, "heading draws bottom BG3 hairline");
     CHECK(strstr(rp2.log, "fill 0 20 40 40 #eeeaf4\n") != 0, "SLIT__S_KEY paints BG2 pill fill");
-    CHECK(strstr(rp2.log, "f0 #584576 8 \"\xE2\x96\xA0\"") != 0 && strstr(rp2.log, "f0 #937fb0 8 \"\xE2\x96\xA1\"") != 0,
-          "range draws ACCENT filled square and LINE empty square");
+    CHECK(strstr(rp2.log, "#eeeaf4\n") != 0 && strstr(rp2.log, "#584576\n") != 0,
+          "range draws unified 2-color BG2 track and ACCENT fill/marker");
 }
 
 static void tight_toolbar_and_rects(void) {
@@ -1101,4 +1104,50 @@ static void masked_edit(void) {
     CHECK(strstr(rpm.log, "\"Enter: edit\"") != 0, "Enter: edit hint returns after closing inline EDIT");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); return T_END("test_panel"); }
+static void unified_bar_slider(void) {
+    rec_port rps; slit__port Ps = rec_port_make(&rps, 8, 20);
+    slit__box bs[4]; slit__item its[4]; wchar_t lbs[256]; slit__frag frs[16];
+    memset(bs, 0, sizeof bs);
+    bs[0] = (slit__box){ .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE,
+                         .text = L"50%", .len = 3, .min = 0, .max = 100, .step = 10, .value = 50, .width = 160 };
+    bs[1] = (slit__box){ .kind = SLIT__BREAK };
+    bs[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE,
+                         .min = 0, .max = 100, .step = 10, .value = 0, .width = 160 };
+    bs[3] = (slit__box){ .kind = SLIT__BREAK };
+
+    slit__panel q; memset(&q, 0, sizeof q);
+    q.box = bs; q.n = 4; q.items = its; q.labels = lbs; q.label_cap = 256; q.frags = frs; q.frag_cap = 16;
+    slit__panel_metrics(&q, 16, 8, 96, 1);
+    q.look = &slit__look_light;
+    slit__panel_init(&q);
+    CHECK(slit__panel_layout(&q, &Ps, (slit__rect){ 0, 0, 320, 160 }) == 0, "slider layout ok");
+
+    slit__rect b0 = { 0 };
+    CHECK(slit__panel_box_rect(&q, 0, &b0), "slider 0 rect");
+    int bh = b0.b - b0.t;
+    int vy = (bh >= 24) ? 2 : (bh >= 21 ? 1 : 0);
+    int br_t = b0.t + vy, br_b = b0.b - vy;
+    int dy = (br_b - br_t >= 20) ? 3 : ((br_b - br_t >= 12) ? 2 : 0);
+    char want_track[64], want_mark_t[32], want_mark_b[32];
+    snprintf(want_track, sizeof want_track, "fill %d %d %d %d #%06x", b0.l, br_t + dy, b0.r, br_b - dy,
+             slit__look_light.c[SLIT__C_BG2]);
+    snprintf(want_mark_t, sizeof want_mark_t, " %d ", br_t);
+    snprintf(want_mark_b, sizeof want_mark_b, " %d #%06x", br_b, slit__look_light.c[SLIT__C_ACCENT]);
+
+    rec_port_clear(&rps);
+    slit__panel_paint(&q, &Ps);
+    CHECK(strstr(rps.log, want_track) != 0, "slider draws inset BG2 track: %s", want_track);
+    CHECK(dy > 0 && strstr(rps.log, want_mark_t) != 0 && strstr(rps.log, want_mark_b) != 0,
+          "slider draws taller boundary marker bar spanning br.t..br.b (dy=%d)", dy);
+    CHECK(strstr(rps.log, "\"50%\"") != 0 && strstr(rps.log, "clip none\nclip ") != 0,
+          "slider with text draws dual-color clipped text and restores content clip");
+
+    /* Pure 2-color slider (no text) at 0% still renders marker bar and emits no text for box 2 */
+    bs[0].text = 0; bs[0].len = 0;
+    CHECK(slit__panel_layout(&q, &Ps, (slit__rect){ 0, 0, 320, 160 }) == 0, "pure slider relayout");
+    rec_port_clear(&rps);
+    slit__panel_paint(&q, &Ps);
+    CHECK(strstr(rps.log, "text ") == 0, "pure 2-color sliders emit zero text calls: %s", rps.log);
+}
+
+int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); return T_END("test_panel"); }

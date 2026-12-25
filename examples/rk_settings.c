@@ -18,6 +18,7 @@ static void set_str(wchar_t *dst, const wchar_t *src) {
 
 static void describe(slit_gui_win *w, void *u) {
     (void)u;
+    slit_gui_uia_enable(w);
     slit_gui_tab(w, 1, 1, L"입력", tab == 0);
     slit_gui_tab(w, 2, 1, L"후보창", tab == 1);
     slit_gui_tab(w, 3, 1, L"단축키", tab == 2);
@@ -31,13 +32,15 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_check(w, 11, L"모아치기 허용", moachigi); slit_gui_break(w);
         slit_gui_check(w, 12, L"특수 기호 확장", symbol_ext); slit_gui_break(w);
         slit_gui_text(w, L"글꼴", SLIT_GUI_NORMAL); slit_gui_edit(w, 13, font_name, 64, 0); slit_gui_break(w);
-        slit_gui_text(w, L"크기", SLIT_GUI_NORMAL); slit_gui_range(w, 14, font_pt, 9, 24, 1); slit_gui_break(w);
+        wchar_t pt[16]; int pn = ex_int(pt, 0, font_pt); pn = ex_cat(pt, pn, L" pt"); pt[pn] = 0;
+        slit_gui_text(w, L"크기", SLIT_GUI_NORMAL); slit_gui_slider(w, 14, pt, font_pt, 9, 24, 1, 140); slit_gui_break(w);
     } else if (tab == 1) {
         slit_gui_text(w, L"후보창 및 칩", SLIT_GUI_HEADING); slit_gui_break(w);
         slit_gui_text(w, L"방향", SLIT_GUI_NORMAL);
         slit_gui_radio(w, 20, 2, L"가로", cand_dir == 0);
         slit_gui_radio(w, 21, 2, L"세로", cand_dir == 1); slit_gui_break(w);
-        slit_gui_text(w, L"페이지 수", SLIT_GUI_NORMAL); slit_gui_range(w, 22, cand_count, 5, 9, 1); slit_gui_break(w);
+        wchar_t ct[16]; int cn = ex_int(ct, 0, cand_count); ct[cn] = 0;
+        slit_gui_text(w, L"페이지 수", SLIT_GUI_NORMAL); slit_gui_slider(w, 22, ct, cand_count, 5, 9, 1, 140); slit_gui_break(w);
         slit_gui_check(w, 23, L"한자 뜻음 표시", show_gloss); slit_gui_break(w);
         slit_gui_check(w, 24, L"조합 칩 표시", show_chip); slit_gui_break(w);
         slit_gui_check(w, 25, L"코드 입력기 사용", show_code); slit_gui_break(w);

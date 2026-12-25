@@ -195,7 +195,8 @@ typedef struct slit_gui_desc {
 | `slit_gui_radio(w, id, group, label, on)` | `SLIT_GUI_RADIO` 선택 항목 추가 |
 | `slit_gui_tab(w, id, group, label, on)` | `SLIT_GUI_TAB` 탭 추가 |
 | `slit_gui_choice(w, id, choices, n, value)` | `0`..`n-1` 범위의 `SLIT_GUI_CHOICE` 고르개 추가 |
-| `slit_gui_range(w, id, value, lo, hi, step)` | `SLIT_GUI_B_RANGE` 범위 게이지 추가 |
+| `slit_gui_range(w, id, value, lo, hi, step)` | 텍스트 없는 순수 2색 `SLIT_GUI_B_RANGE` 슬라이더 막대 추가 |
+| `slit_gui_slider(w, id, text, value, lo, hi, step, width_dip)` | 호출자가 `text`를 넘기는(`NULL`이면 순수 2색 막대) 고정 1줄 높이·고정 폭 `width_dip` 2색 가로 슬라이더 막대(`SLIT_GUI_B_RANGE`, 채움 경계에 막대보다 약간 높은 세로 표시 막대 포함) 추가 |
 | `slit_gui_edit(w, id, buf, cap, flags)` | `buf`에 연결된 `SLIT_GUI_B_EDIT` 편집 상자 추가 |
 | `slit_gui_meter(w, text, value, max, width_dip)` | 읽기 전용 `SLIT_GUI_B_METER` 진행률 미터 추가(`max <= 0`이면 불확정 상태) |
 | `slit_gui_capture(w, id, vk_mods, flags)` | *(선택 M2 `capture` 모듈)* `vk_mods` 키 조합을 입력받는 `SLIT_GUI_B_CAPTURE` 상자 추가(호출할 때만 링크) |
@@ -203,3 +204,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_keys(w, id, buf, cap, accept, flags)` | `buf`에 연결된 `SLIT_GUI_B_KEYS` 상자 추가: 포커스를 받지 않는 창(`POPUP`)에서 프로그램이 글자를 넣어 주는 칸. `buf`를 보여 주고, 비었으면 `text`를 흐린 자리표시로 보여 줌(`slit_gui_put`으로 지정). 창의 첫 번째 활성 `KEYS` 상자가 입력 중으로 그려짐. Tab 이동·마우스 없음 |
 | `slit_gui_feed_char(w, ch)` | *(선택 M2 `keys` 모듈)* 프로그램의 키 수신부에서 받은 글자 하나를 `w`의 첫 번째 활성 `KEYS` 상자에 넣음. 허용 문자면 덧붙이고(`KEYS_UPPER`면 a-z를 먼저 대문자로) 변경을 알림. 거부된 글자나 가득 찬 버퍼도 `SLIT_GUI_CONSUMED`라 팝업 뒤의 앱으로 새지 않음. 제어 문자와 `KEYS` 상자가 없는 창은 `SLIT_GUI_PASS`. 호출할 때만 링크 |
 | `slit_gui_feed_key(w, vk, mods)` | *(선택 M2 `keys` 모듈)* 키 하나를 넣음: `VK_BACK`은 마지막 글자 삭제, `VK_RETURN`은 확정, `VK_ESCAPE`는 취소(`SLIT_GUI_CONSUMED`). `SLIT_GUI_MOD_CTRL`·`_ALT`·`_WIN`과 함께 누른 키와 그 밖의 키는 `SLIT_GUI_PASS` |
+| `slit_gui_uia_enable(w)` | *(선택 M2 `uia` 모듈)* `w`에 단일 프로바이더 UI Automation 브리지를 활성화(RFC-0001 D12). 첫 `WM_GETOBJECT(UiaRootObjectId)`에서 `UIAutomationCore.dll`과 `oleaut32.dll`을 지연 로드하고 포커스된 박스의 이름·역할·상태 변경을 알림. `SLIT_GUI_EDIT_MASKED` 박스는 버퍼를 노출하지 않고 `IsPassword`로 표시하며 창 파괴/분리 시 연결을 정리. 멱등; 호출 시에만 링크 |
+| `slit_gui_hook_nav(w, key_mask)` | *(선택 M2 `hook` 모듈)* 저수준 탐색 훅(`WH_KEYBOARD_LL`, RFC-0001 D7, 기본 비활성)을 설정/해제. `SLIT_GUI_HOOK_ARROWS`·`_PAGE`·`_ENTER_ESC`·`_TAB`·`_DIGITS` 중 선택한 키 그룹만 `w`가 표시된 동안 가로채 주입 키와 Ctrl/Alt/Win 조합은 통과시키고 key-down 소비 쌍에 맞춰 key-up을 소비하며 `w`의 키 라우터로 `PostMessageW` 전달. 숨김·파괴·분리 시 자동 언훅(`key_mask == 0`이면 즉시 해제). 호출 시에만 링크 |
+| `slit_gui_native_attach(hwnd, d)` | *(선택 `native` 모듈)* 일반 Win32 컨트롤로 만든 창이 SlitGUI 색으로 밝은/어두운 설정을 따르게 합니다. 창이 없어질 때까지 유지됩니다. 컨트롤을 만든 뒤에 호출하고, 설정을 바꾸거나 새 컨트롤을 포함하려면 다시 호출합니다. `d`는 `NULL`이어도 되며 `theme`, `palette`, `flags`(`SLIT_GUI_NATIVE_TITLE`: 제목 표시줄만), `changed`를 담습니다. `changed`는 붙일 때와 바뀔 때마다 색과 함께 호출되며 Rich Edit나 직접 그리는 부분에 씁니다. 버튼·체크 상자·콤보 상자는 매니페스트에 공용 컨트롤 6이 있어야 어두워집니다. 자식 창에는 시스템 변경이 전달되지 않습니다. 팝업 메뉴와 메시지 상자는 밝게 남습니다. |
+| `slit_gui_native_look_now(theme, palette, out)` | *(선택 `native` 모듈)* 지금 적용되는 색: `dark`, `back`, `field`, `raised`, `text`, `muted`, `line`. 고대비에서는 `dark`가 거짓이고 시스템 색입니다. |

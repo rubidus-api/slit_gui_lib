@@ -28,11 +28,10 @@ static void labels(void) {
     b = mk(SLIT__B_PICK, L"Layout"); b.form = SLIT__PICK_CHOICE; b.choices = ch; b.min = 0; b.max = 1; b.value = 1;
     int n = slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"< 3-set >") && n == 9, "choice: %s", u8(o));
     b.form = SLIT__PICK_TAB; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"Layout"), "tab: %s", u8(o));
-    b = mk(SLIT__B_RANGE, L"Volume"); b.min = 0; b.max = 100; b.value = 60;
-    slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A1\x25A1\x25A1\x25A1 60"), "range: %s", u8(o));
-    b.min = -50; b.max = 50; b.value = -50; slit__box_label(&b, 0, o, 64); CHECK(eq(o, L"\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1 -50"), "range min: %s", u8(o));
-    b.value = 50; slit__box_label(&b, 1, o, 64);
-    CHECK(eq(o, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0 50"), "unicode range: %s", u8(o));
+    b = mk(SLIT__B_RANGE, L"60%"); b.min = 0; b.max = 100; b.value = 60;
+    n = slit__box_label(&b, 0, o, 64); CHECK(n == 3 && eq(o, L"60%") && slit__box_focusable(&b), "range caller text focusable: %s", u8(o));
+    b = mk(SLIT__B_RANGE, 0); b.min = -50; b.max = 50; b.value = 0;
+    n = slit__box_label(&b, 0, o, 64); CHECK(n == 0 && eq(o, L""), "range NULL text -> empty: %s", u8(o));
     wchar_t buf[16] = L"one\r\ntwo";
     b = mk(SLIT__B_EDIT, L"ignored"); b.buf = buf; b.cap = 16;
     n = slit__box_label(&b, 0, o, 64); CHECK(n == 3 && eq(o, L"one"), "edit shows the first line: %s", u8(o));
@@ -84,6 +83,12 @@ static void paints(void) {
     CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_FG], "non-empty edit uses normal FG");
     b = mk(SLIT__B_METER, L"50%");
     p = slit__box_paint(&b, 0, L); CHECK(p.has_fill && p.fill == L->c[SLIT__C_BG2] && p.fg == L->c[SLIT__C_FG], "meter: bg2 track");
+    b = mk(SLIT__B_RANGE, L"50%");
+    p = slit__box_paint(&b, 0, L); CHECK(p.has_fill && p.fill == L->c[SLIT__C_BG2] && p.fg == L->c[SLIT__C_FG], "range: bg2 track");
+    CHECK(slit__box_paint(&b, SLIT__ST_HOVER, L).fill == L->c[SLIT__C_BG3], "hover range: bg3 track");
+    CHECK(slit__box_paint(&b, SLIT__ST_PRESSED, L).fill == L->c[SLIT__C_SELECT], "pressed range: select track");
+    b.flags = SLIT__BF_DISABLED;
+    CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_LINE] && !slit__box_focusable(&b), "disabled range: line fg, non-focusable");
     b = mk(SLIT__B_NONE, L"ok"); b.style = SLIT__S_SUCCESS;
     CHECK(slit__box_paint(&b, 0, L).fg == L->c[SLIT__C_SUCCESS], "success style color");
     b.style = SLIT__S_WARN;
@@ -136,20 +141,32 @@ static void contrast(void) {
 
 static void audit_l2_box(void) {
     wchar_t out[64];
-    slit__box r = mk(SLIT__B_RANGE, 0);
-    r.min = (-0x7FFFFFFF - 1); r.max = 0x7FFFFFFF; r.value = r.min;
-    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1\x25A1 -2147483648"), "wide range min: %s", u8(out));
-    r.value = 0;
-    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A1\x25A1\x25A1\x25A1\x25A1 0"), "wide range mid: %s", u8(out));
-    r.value = r.max;
-    CHECK(slit__box_label(&r, 0, out, 64) > 0 && eq(out, L"\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0\x25A0 2147483647"), "wide range max: %s", u8(out));
+    int fl = -1, fr = -1;
+    CHECK(slit__bar_fill_px(0, 0, 100, 160, 0, &fl, &fr) == 0 && fl == 0 && fr == 0, "slider 0%% empty");
+    CHECK(slit__bar_fill_px(-50, -100, 0, 160, 0, &fl, &fr) == 1 && fl == 0 && fr == 80, "slider -100..0 mid: %d..%d", fl, fr);
+    CHECK(slit__bar_fill_px(-10, -20, -5, 150, 0, &fl, &fr) == 1 && fl == 0 && fr == 100, "slider -20..-5: %d..%d", fl, fr);
+    CHECK(slit__bar_fill_px(5, 5, 5, 160, 0, &fl, &fr) == 0 && fl == 0 && fr == 0, "slider lo==hi empty");
+    CHECK(slit__bar_fill_px(0, (-0x7FFFFFFF - 1), 0x7FFFFFFF, 160, 0, &fl, &fr) == 1 && fl == 0 && fr == 80,
+          "slider INT_MIN..INT_MAX mid: %d..%d", fl, fr);
+
+    CHECK(slit__bar_value_at(-10, 100, 0, 100, 1) == 0, "val_at left clamp");
+    CHECK(slit__bar_value_at(0, 100, 0, 100, 1) == 0, "val_at 0");
+    CHECK(slit__bar_value_at(50, 100, 0, 100, 1) == 50, "val_at mid");
+    CHECK(slit__bar_value_at(100, 100, 0, 100, 1) == 100, "val_at max");
+    CHECK(slit__bar_value_at(140, 100, 0, 100, 1) == 100, "val_at right clamp");
+    CHECK(slit__bar_value_at(50, 100, 10, 10, 1) == 10, "val_at lo==hi");
+    CHECK(slit__bar_value_at(50, 100, -100, 0, 10) == -50, "val_at negative range");
+    CHECK(slit__bar_value_at(18, 100, 0, 100, 10) == 20, "val_at step 10 round up");
+    CHECK(slit__bar_value_at(12, 100, 0, 100, 10) == 10, "val_at step 10 round down");
+    CHECK(slit__bar_value_at(50, 100, (-0x7FFFFFFF - 1), 0x7FFFFFFF, 1) == 0, "val_at INT_MIN..INT_MAX mid");
+    CHECK(slit__bar_value_at(100, 100, (-0x7FFFFFFF - 1), 0x7FFFFFFF, 1) == 0x7FFFFFFF, "val_at INT_MIN..INT_MAX max");
+    CHECK(slit__bar_value_at(29, 100, 0, 100, 30) == 30, "val_at step 30 snap");
 
     static const wchar_t *const ch[] = { L"lo", L"hi" };
     slit__box c = mk(SLIT__B_PICK, 0);
     c.form = SLIT__PICK_CHOICE; c.choices = ch; c.min = 0x7FFFFFFE; c.max = 0x7FFFFFFF; c.value = 0x7FFFFFFF;
     CHECK(slit__box_label(&c, 0, out, 64) > 0 && eq(out, L"< hi >"), "choice at INT_MAX: %s", u8(out));
 
-    int fl = -1, fr = -1;
     CHECK(slit__meter_fill_px(0, 0, 100, 160, &fl, &fr) == 0 && fl == 0 && fr == 0, "meter 0%% empty");
     CHECK(slit__meter_fill_px(50, 0, 100, 160, &fl, &fr) == 1 && fl == 0 && fr == 80, "meter 50%%: %d..%d", fl, fr);
     CHECK(slit__meter_fill_px(100, 0, 100, 160, &fl, &fr) == 1 && fl == 0 && fr == 160, "meter 100%%: %d..%d", fl, fr);

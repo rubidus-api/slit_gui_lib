@@ -18,7 +18,8 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_check(w, 3, L"A check box", check_on);
     slit_gui_radio(w, 4, 1, L"One", pick == 4);
     slit_gui_radio(w, 5, 1, L"Two", pick == 5); slit_gui_break(w);
-    slit_gui_text(w, L"Level", SLIT_GUI_NORMAL); slit_gui_range(w, 6, level, 0, 100, 10); slit_gui_break(w);
+    wchar_t lt[16]; int ln = ex_int(lt, 0, level); lt[ln++] = L'%'; lt[ln] = 0;
+    slit_gui_text(w, L"Level", SLIT_GUI_NORMAL); slit_gui_slider(w, 6, lt, level, 0, 100, 10, 160); slit_gui_break(w);
     slit_gui_text(w, L"Name", SLIT_GUI_NORMAL); slit_gui_edit(w, 7, name, 32, 0); slit_gui_break(w);
     slit_gui_text(w, L"Saved", SLIT_GUI_SUCCESS);
     slit_gui_text(w, L"Check this", SLIT_GUI_WARN);

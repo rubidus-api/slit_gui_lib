@@ -18,6 +18,7 @@ examples/            fifteen examples that are also tests; each .exe runs as is
   rk_manager.exe    RubraKey manager shell: menu bar + drop-down POPUP, .jmt editor, test EDIT
   rk_cleanup.exe    RubraKey cleanup tool shell: item checklist, backup toggle, Clean/Close
   winapi_mix.exe    Host WndProc mixing WM_TIMER, WM_APP+1, GWLP_USERDATA, and slit_gui_attach
+  native.exe        ordinary Win32 controls in dark mode with slit_gui_native_attach
   palettes.exe      the palettes (inanis, plain, document), light and dark, on every look role
 
 Keys: Tab and Shift+Tab, Up and Down move; Space acts; Left and Right change a value; Enter or F2

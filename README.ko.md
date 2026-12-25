@@ -1,4 +1,4 @@
-**한국어** | [English](README.md) — **Slit GUI Library v0.0.14** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit_gui-0.0.14-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit-gui-manual-0.0.14-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit-gui-manual-0.0.14-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
+**한국어** | [English](README.md) — **Slit GUI Library v0.0.15** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit_gui-0.0.15-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit-gui-manual-0.0.15-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit-gui-manual-0.0.15-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
 
 # Slit GUI Library
 
@@ -107,7 +107,7 @@ C23, Win32(GDI). gcc 또는 clang(mingw-w64, llvm-mingw)으로 빌드합니다.
 
 마일스톤 M1(코어)의 미리보기입니다: 창(`PANEL`, `CHILD`, `POPUP`, `OVERLAY`, 또는 직접 쓴 `WndProc`에
 붙이기), 상자(텍스트, 체크, 라디오, 선택, 범위, 누름, 편집, 탭), 편집 줄, 줄 단위 스크롤, 터치, 밝은/어두운
-배색(`inanis`, `plain`, `document`), `SLIT_GUI_EDIT_MASKED`, `capture`·`keys` 모듈이 있습니다. 목록, 메뉴, 값, 대화상자, 고르개, 그림은 나중에 모듈로 들어옵니다. 1.0 전까지는
+배색(`inanis`, `plain`, `document`), `SLIT_GUI_EDIT_MASKED`, `capture`·`keys`·`hook`(포커스 없이 이동 키 받기)·`uia`(화면 읽기 프로그램)·`native`(일반 Win32 창의 다크 모드) 모듈이 있습니다. 목록, 메뉴, 값, 대화상자, 고르개, 그림은 나중에 모듈로 들어옵니다. 1.0 전까지는
 API가 바뀔 수 있습니다.
 
 시험한 것: ASan/UBSan 아래의 호스트 단위 시험, Windows x64 빌드(mingw-w64 gcc)와 임포트·크기 검사,

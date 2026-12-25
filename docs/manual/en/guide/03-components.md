@@ -92,27 +92,27 @@ explicitly with one of `SLIT_GUI_ALIGN_LEFT`, `SLIT_GUI_ALIGN_CENTER`, or `SLIT_
 in `box.flags` (especially useful for left-aligned menu rows inside pull-down popups or right-aligned
 numeric columns).
 
-## Numeric range (`SLIT_GUI_B_RANGE`)
+## Numeric range slider (`SLIT_GUI_B_RANGE`) and progress meter (`SLIT_GUI_B_METER`)
 
-A range renders a 10-cell equal-width square bar gauge (`■■■■■□□□□□ 50`) alongside the numeric
-`value` in both default and Unicode modes, preventing width jitter as the bar fills. `Left`/`Right`,
-`Home`/`End`, mouse clicks, or smooth pointer dragging adjust `value` between `min` and `max` in
-increments of `step`.
+`SLIT_GUI_B_RANGE` (interactive slider) and `SLIT_GUI_B_METER` (read-only progress bar) share one
+2-color horizontal bar renderer at a fixed 1-line height and fixed `width` (updated on the next
+`describe`; never auto-expands; defaults to `12 * cell` when `width == 0`).
+
+- **Text**: supplied explicitly by the caller via `box.text` (`NULL` draws a pure 2-color bar).
+  Text colour flips automatically across the fill boundary using a clipped dual-pass redraw.
+- **Interactive slider (`SLIT_GUI_B_RANGE` / `slit_gui_slider`)**: focusable and adjustable with
+  `Left`/`Right`, `PgUp`/`PgDn`, `Home`/`End`, pixel-proportional clicks, or smooth dragging in
+  increments of `step`. Drawn with a vertical boundary marker bar protruding slightly above and
+  below the bar track (staying inside the 1-line row) so it reads clearly as draggable.
+- **Read-only meter (`SLIT_GUI_B_METER` / `slit_gui_meter`)**: skipped by Tab/focus; pass
+  `max <= 0` for an indeterminate busy segment.
+- **Colors**: `ACCENT` by default, or `SLIT_GUI_SUCCESS`, `SLIT_GUI_WARN`, `SLIT_GUI_ERROR`, or
+  `SLIT_GUI_SWATCH`.
 
 ```c
 slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
-slit_gui_range(w, 5, volume, 0, 100, 10);
-```
+slit_gui_slider(w, 5, L"50%", volume, 0, 100, 10, 160);
 
-## Read-only progress meter (`SLIT_GUI_B_METER`)
-
-`SLIT_GUI_B_METER` (or `slit_gui_meter`) draws a non-focusable, proportional fill bar inside any
-flow row with a 1 px border and centered overlaid text (`box.text`) whose colour automatically flips
-for crisp contrast across the partial fill boundary. Use `min`..`max` (default `0..max`) for
-determinate progress, pass `max <= 0` for an indeterminate busy segment, and style the fill with
-`SLIT_GUI_SUCCESS`, `SLIT_GUI_WARN`, `SLIT_GUI_ERROR`, or `SLIT_GUI_SWATCH`.
-
-```c
 slit_gui_put(w, &(slit_gui_box){
     .text = L"42%  2.4 / 5.7 MB", .len = -1, .behaviour = SLIT_GUI_B_METER,
     .style = SLIT_GUI_SUCCESS, .value = 42, .max = 100, .width = 160

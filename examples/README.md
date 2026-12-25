@@ -22,5 +22,6 @@ closes. `tests/win/vmrun.sh` runs them on Windows and compares the event lines w
 | `rk_manager.c` | RubraKey management app shell: 5-item menu bar + drop-down `POPUP` with accelerators, `.jmt` multiline editor, and test `EDIT` |
 | `rk_cleanup.c` | RubraKey cleanup tool shell: checklist, backup toggle, and Refresh/Clean/Close actions |
 | `winapi_mix.c` | explicit host `WNDCLASSW` / `WndProc` with `GWLP_USERDATA`, `WM_TIMER`, `WM_APP+1`, `slit_gui_attach`, `slit_gui_handle_msg`, and `slit_gui_detach` |
+| `native.c` | ordinary Win32 controls made dark with `slit_gui_native_attach` (`native.rc` and `native.manifest` ask for common controls 6) |
 
 Build: `sh tests/win/build.sh` (into `build/win/`). Package: `sh scripts/dist.sh` (into `dist/`).

@@ -1,4 +1,4 @@
-[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.14** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit_gui-0.0.14-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit-gui-manual-0.0.14-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.14/slit-gui-manual-0.0.14-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.15** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit_gui-0.0.15-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit-gui-manual-0.0.15-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.15/slit-gui-manual-0.0.15-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # Slit GUI Library
 
@@ -112,8 +112,9 @@ library. It does not decode image files.
 A preview of milestone M1, the core: windows (`PANEL`, `CHILD`, `POPUP`, `OVERLAY`, or attached to
 your own `WndProc`), the boxes (text, check, radio, choice, range, press, edit, tabs), the edit line,
 whole-line scrolling, touch, light and dark palettes (`inanis`, `plain`, `document`),
-`SLIT_GUI_EDIT_MASKED`, and the `capture` and `keys` modules. Lists, menus, values,
-dialogs, choosers and pictures come later as modules. The API may still change before 1.0.
+`SLIT_GUI_EDIT_MASKED`, and the modules `capture`, `keys`, `hook` (navigation keys without the
+focus), `uia` (screen readers) and `native` (dark mode for ordinary Win32 windows). Lists, menus,
+values, dialogs, choosers and pictures come later as modules. The API may still change before 1.0.
 
 Tested: host unit tests under ASan/UBSan; Windows x64 builds (mingw-w64 gcc) with import and size
 checks; every example in [`examples/`](examples/) runs as a test on Windows 11 x64, pressing keys on

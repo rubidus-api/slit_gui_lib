@@ -35,7 +35,8 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_put(w, &(slit_gui_box){ .text = svc[i].name, .len = -1, .width = 136 });
         slit_gui_put(w, &(slit_gui_box){ .text = st_txt[svc[i].state], .len = -1,
                                          .flags = SLIT_GUI_SWATCH, .swatch = st_rgb[svc[i].state], .width = 56 });
-        slit_gui_put(w, &(slit_gui_box){ .id = LOAD, .index = i, .behaviour = SLIT_GUI_B_RANGE,
+        wchar_t lt[16]; int ln = ex_int(lt, 0, svc[i].load); lt[ln++] = L'%'; lt[ln] = 0;
+        slit_gui_put(w, &(slit_gui_box){ .id = LOAD, .index = i, .text = lt, .len = -1, .behaviour = SLIT_GUI_B_RANGE,
                                          .value = svc[i].load, .min = 0, .max = 100, .step = 20, .width = 148 });
         slit_gui_put(w, &(slit_gui_box){ .id = ACT, .index = i, .text = svc[i].state == ST_RUN ? L"Stop" : L"Start",
                                          .len = -1, .behaviour = SLIT_GUI_B_PRESS, .width = 64 });

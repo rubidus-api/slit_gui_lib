@@ -71,6 +71,8 @@ static void show_win(slit_gui_win *owner_w, slit_gui_win **target, slit_gui_kind
         slit_gui_desc d = { .kind = kind, .describe = desc_fn, .on_event = on_event, .owner = own,
                             .flags = SLIT_GUI_UNICODE_GLYPHS | extra_flags };
         if (slit_gui_create(&d, target) != SLIT_GUI_OK) { ex_say(L"ABORT: popup create"); ExitProcess(4); }
+        if (target == &cand)
+            slit_gui_hook_nav(*target, SLIT_GUI_HOOK_ARROWS | SLIT_GUI_HOOK_PAGE | SLIT_GUI_HOOK_ENTER_ESC);
     }
     RECT r; GetWindowRect(slit_gui_hwnd(owner_w), &r);
     RECT a = { r.left + dx, r.top + dy, r.left + dx + 80, r.top + dy + 24 };

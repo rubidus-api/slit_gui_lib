@@ -15,7 +15,8 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_radio(w, 2, 1, L"Left hand", hand == 2);
     slit_gui_radio(w, 3, 1, L"Right hand", hand == 3); slit_gui_break(w);
     slit_gui_text(w, L"Layout", SLIT_GUI_NORMAL); slit_gui_choice(w, 4, layouts, 3, layout_); slit_gui_break(w);
-    slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL); slit_gui_range(w, 5, volume, 0, 100, 10); slit_gui_break(w);
+    wchar_t vt[16]; int vn = ex_int(vt, 0, volume); vt[vn++] = L'%'; vt[vn] = 0;
+    slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL); slit_gui_slider(w, 5, vt, volume, 0, 100, 10, 160); slit_gui_break(w);
     slit_gui_text(w, L"Name", SLIT_GUI_NORMAL); slit_gui_edit(w, 6, name, 64, 0); slit_gui_break(w);
     slit_gui_text(w, L"Notes", SLIT_GUI_NORMAL); slit_gui_edit(w, 7, notes, 512, SLIT_GUI_MULTILINE); slit_gui_break(w);
     slit_gui_text(w, L"A long note wraps by itself at spaces, like inline text, and stays one box; "

@@ -6,6 +6,39 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.15] - 2026-12-25
+
+### Added
+
+- Optional `native` module (`src/mod/native.c`, `slit_gui_native_attach`, `slit_gui_native_look_now`):
+  a window of ordinary Win32 controls follows the system's light or dark setting in SlitGUI's
+  colours, also while open; high contrast keeps the system's colours; `SLIT_GUI_NATIVE_TITLE` for
+  the title bar alone. Buttons, check boxes and combo boxes need common controls 6 in the
+  program's manifest. Popup menus and message boxes stay light (`examples/native.c`).
+- Optional M2 `hook` module (`src/mod/hook.c`, `slit_gui_hook_nav`, `SLIT_GUI_HOOK_*`,
+  RFC-0001 D7): `WH_KEYBOARD_LL` navigation hook off by default, ignoring injected keys and
+  Ctrl/Alt/Win chords, pairing key-up strictly to consumed key-down, posting to the window's
+  UI-thread router, auto-unhooking on hide/destroy/detach, and 0-byte isolation when unused
+  (`examples/rk_ime_popups.c` wired).
+- Optional M2 `uia` module (`src/mod/uia.c`, `slit_gui_uia_enable`, RFC-0001 D12):
+  single-provider `IRawElementProviderSimple` loaded on demand on first
+  `WM_GETOBJECT(UiaRootObjectId)`, `SLIT_GUI_EDIT_MASKED` non-leakage + `IsPassword`, external
+  refcounted lifetime with `UiaDisconnectProvider`, and 0-byte isolation when unused
+  (`examples/rk_settings.c` wired).
+- `slit_gui_slider(w, id, text, value, lo, hi, step, width_dip)` inline helper for
+  `SLIT_GUI_B_RANGE`.
+
+### Changed
+
+- Unified `SLIT_GUI_B_RANGE` and `SLIT_GUI_B_METER` on one 2-color horizontal bar renderer
+  (`paint_bar`, `slit__bar_fill_px`, `slit__bar_value_at`), replacing the 10-cell glyph gauge:
+  fixed 1-line height, fixed `width` (default `12 * cell`, updated via `describe`),
+  caller-supplied `text` (`NULL` = pure 2-color bar), pixel-proportional click/drag with
+  overflow-safe `INT_MIN..INT_MAX` math, and a protruding vertical boundary marker bar on sliders.
+  Examples `settings`, `palettes`, `rk_settings`, and `table` updated to pass formatted labels.
+- The PDF manuals show the project icon on the cover; the web pages have a home button in the top
+  bar and a larger icon on the home page.
+
 ## [0.0.14] - 2026-12-20
 
 ### Added

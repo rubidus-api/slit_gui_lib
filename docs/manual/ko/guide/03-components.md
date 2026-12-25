@@ -88,26 +88,27 @@ slit_gui_choice(w, 11, themes, 3, theme_idx);
 정렬하고 싶을 때는 `box.flags`에 `SLIT_GUI_ALIGN_LEFT`, `SLIT_GUI_ALIGN_CENTER`,
 `SLIT_GUI_ALIGN_RIGHT` 중 하나를 지정해 덮어쓸 수 있습니다.
 
-## 범위 값 (`SLIT_GUI_B_RANGE`)
+## 범위 슬라이더 (`SLIT_GUI_B_RANGE`)와 진행률 미터 (`SLIT_GUI_B_METER`)
 
-기본 모드와 유니코드 모드 모두에서 가로폭이 완전히 동일한 속 찬 네모와 빈 네모(`■■■■■□□□□□ 50`)
-10칸 게이지와 숫자를 함께 표시하므로 값이 변해도 폭이 흔들리지 않습니다. `Left`/`Right`,
-`Home`/`End`, 셀 클릭 또는 마우스 드래그로 `min`~`max` 사이를 `step` 단위로 조절합니다.
+`SLIT_GUI_B_RANGE`(조절 가능한 슬라이더)와 `SLIT_GUI_B_METER`(읽기 전용 진행막대)는 고정 1줄
+높이와 고정 `width`(`describe` 시 갱신, 자동 확장 없음, `width == 0`이면 기본 `12 * cell`)의 단일
+2색 가로 막대 렌더러를 공유합니다.
+
+- **텍스트**: 숫자·퍼센트 등 문구는 호출자가 `box.text`로 직접 넘깁니다(`NULL`이면 순수 2색
+  막대). 채움 경계를 기준으로 클리핑해 색을 자동 반전시켜 대비를 유지합니다.
+- **슬라이더(`SLIT_GUI_B_RANGE` / `slit_gui_slider`)**: 포커스를 받을 수 있으며
+  `Left`/`Right`, `PgUp`/`PgDn`, `Home`/`End`, 막대 클릭·드래그로 `min`~`max` 사이를 `step`
+  단위로 비례 조절합니다. 조작 가능함을 드러내도록 채움 경계선에 막대 트랙보다 살짝 높은 세로
+  표시 막대(한 줄 영역 안)를 함께 그립니다.
+- **진행막대(`SLIT_GUI_B_METER` / `slit_gui_meter`)**: Tab/포커스를 건너뜁니다. `max <= 0`이면
+  불확정 작업 막대로 동작합니다.
+- **색상**: 기본 `ACCENT`, 또는 `SLIT_GUI_SUCCESS`, `SLIT_GUI_WARN`, `SLIT_GUI_ERROR`,
+  `SLIT_GUI_SWATCH`.
 
 ```c
 slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
-slit_gui_range(w, 5, volume, 0, 100, 10);
-```
+slit_gui_slider(w, 5, L"50%", volume, 0, 100, 10, 160);
 
-## 읽기 전용 진행률 미터 (`SLIT_GUI_B_METER`)
-
-`SLIT_GUI_B_METER`(또는 `slit_gui_meter`)는 키보드 포커스를 건너뛰는 읽기 전용 진행률 막대입니다.
-1 px 외곽선 안에 `value`/`max` 비율(또는 `max <= 0`일 때 불확정 작업 막대)을 채우고, 중앙
-오버레이 문구(`box.text`)의 색상을 채움 경계 기준으로 자동 전환해 라이트/다크 테마 모두에서
-가독성을 유지합니다. `SLIT_GUI_SUCCESS`, `SLIT_GUI_WARN`, `SLIT_GUI_ERROR`, `SLIT_GUI_SWATCH`로
-채움 색을 지정할 수 있습니다.
-
-```c
 slit_gui_put(w, &(slit_gui_box){
     .text = L"42%  2.4 / 5.7 MB", .len = -1, .behaviour = SLIT_GUI_B_METER,
     .style = SLIT_GUI_SUCCESS, .value = 42, .max = 100, .width = 160
