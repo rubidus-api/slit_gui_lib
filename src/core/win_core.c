@@ -43,6 +43,8 @@ int slit__win_arena_calc(size_t win_sz, int max_boxes, int text_units, slit__win
     size_t tu = (size_t)text_units;
     size_t lcap = tu + 32u * nb;
     size_t fcap = 4u * nb;
+    size_t wcap = 64;
+    while (wcap < 2u * nb) wcap *= 2u;           /* room for each box's text, half empty */
 
     size_t total = align8_sz(win_sz);
     total += align8_sz(nb * sizeof(slit__box));
@@ -50,18 +52,20 @@ int slit__win_arena_calc(size_t win_sz, int max_boxes, int text_units, slit__win
     total += align8_sz(fcap * sizeof(slit__frag));
     total += align8_sz(lcap * sizeof(wchar_t));
     total += align8_sz(tu * sizeof(wchar_t));
+    total += align8_sz(wcap * sizeof(slit__width));
 
     out->total_bytes = total;
     out->max_boxes = max_boxes;
     out->text_cap = text_units;
     out->frag_cap = (int)fcap;
     out->label_cap = (int)lcap;
+    out->width_cap = (int)wcap;
     return 0;
 }
 
 void *slit__win_arena_bind(slit__arena *a, size_t win_sz, const slit__win_arena_plan *pl,
-                           slit__panel *p, wchar_t **text_out) {
-    if (!a || !pl || !p || !text_out || win_sz == 0) return NULL;
+                           slit__panel *p, wchar_t **text_out, slit__width **widths_out) {
+    if (!a || !pl || !p || !text_out || !widths_out || win_sz == 0) return NULL;
     void *win = slit__arena_items(a, win_sz);
     size_t nb = (size_t)pl->max_boxes;
     slit__box *box = slit__arena_items(a, nb * sizeof(slit__box));
@@ -69,7 +73,8 @@ void *slit__win_arena_bind(slit__arena *a, size_t win_sz, const slit__win_arena_
     slit__frag *frags = slit__arena_items(a, (size_t)pl->frag_cap * sizeof(slit__frag));
     wchar_t *labels = slit__arena_items(a, (size_t)pl->label_cap * sizeof(wchar_t));
     wchar_t *text = slit__arena_items(a, (size_t)pl->text_cap * sizeof(wchar_t));
-    if (!win || !box || !items || !frags || !labels || !text) return NULL;
+    slit__width *widths = slit__arena_items(a, (size_t)pl->width_cap * sizeof(slit__width));
+    if (!win || !box || !items || !frags || !labels || !text || !widths) return NULL;
 
     p->box = box;
     p->items = items;
@@ -78,7 +83,25 @@ void *slit__win_arena_bind(slit__arena *a, size_t win_sz, const slit__win_arena_
     p->labels = labels;
     p->label_cap = pl->label_cap;
     *text_out = text;
+    *widths_out = widths;
     return win;
+}
+
+slit__width *slit__width_at(slit__width *t, int cap, const wchar_t *s, int n, int font, slit__width *key) {
+    unsigned a = 2166136261u ^ (unsigned)font, b = (unsigned)n;
+    for (int i = 0; i < n; i++) {
+        a = (a ^ (unsigned)s[i]) * 16777619u;
+        b = (b ^ (unsigned)s[i]) * 0x5BD1E995u; b ^= b >> 15;
+    }
+    b |= 1u;
+    *key = (slit__width){ a, b, 0 };
+    slit__width *q = &t[(a ^ a >> 16) & (unsigned)(cap - 4)], *free_one = NULL;
+    for (int i = 0; i < 4; i++) {
+        if (q[i].a == a && q[i].b == b) return &q[i];
+        if (!q[i].b && !free_one) free_one = &q[i];
+    }
+    if (!free_one) { free_one = &q[b >> 1 & 3u]; free_one->b = 0; }   /* full: one of the four gives way */
+    return free_one;
 }
 
 int slit__box_validate(int behaviour, int form, int style, unsigned flags,

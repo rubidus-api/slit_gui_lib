@@ -89,8 +89,9 @@ static void arena_plan_bind(void) {
     CHECK(mem != NULL, "calloc arena");
     slit__arena a; slit__arena_init(&a, mem, pl.total_bytes);
     slit__panel pan; memset(&pan, 0, sizeof pan);
-    wchar_t *txt = NULL;
-    void *win = slit__win_arena_bind(&a, odd_win_sz, &pl, &pan, &txt);
+    wchar_t *txt = NULL; slit__width *wid = NULL;
+    void *win = slit__win_arena_bind(&a, odd_win_sz, &pl, &pan, &txt, &wid);
+    CHECK(wid && ((uintptr_t)wid & 7u) == 0 && pl.width_cap == 64, "the widths are bound, 64 at least");
     CHECK(win == mem && pan.box && pan.items && pan.frags && pan.labels && txt, "all sub-blocks bound");
     CHECK(((uintptr_t)pan.box & 7u) == 0 && ((uintptr_t)pan.items & 7u) == 0 &&
           ((uintptr_t)pan.frags & 7u) == 0 && ((uintptr_t)pan.labels & 7u) == 0 &&
@@ -103,7 +104,9 @@ static void arena_plan_bind(void) {
     memset(pan.frags, 0xDD, (size_t)pan.frag_cap * sizeof(slit__frag));
     pan.labels[pan.label_cap - 1] = L'L';
     txt[pl.text_cap - 1] = L'T';
+    wid[pl.width_cap - 1].w = 1;
     free(mem);
+    CHECK(slit__win_arena_calc(128, 65536, 100, &pl) == 0 && pl.width_cap == 131072, "the most boxes, a power of 2");
 }
 
 static void box_validate(void) {
@@ -253,7 +256,35 @@ static void messages_that_settle(void) {
     for (unsigned i = 0; i < sizeof no / sizeof *no; i++) CHECK(!slit__msg_reads_boxes(no[i]), "other messages leave it for the paint");
 }
 
+static void text_widths(void) {
+    slit__width t[64], key, *k; memset(t, 0, sizeof t);
+    k = slit__width_at(t, 64, L"abc", 3, 0, &key); CHECK(k >= t && k < t + 64 && !k->b && key.b, "a new text is not known");
+    key.w = 21; *k = key;
+    k = slit__width_at(t, 64, L"abcd", 3, 0, &key); CHECK(k->b && k->w == 21, "the same text is, with its width");
+    CHECK(!slit__width_at(t, 64, L"abc", 3, 1, &key)->b, "in another font it is not");
+    CHECK(!slit__width_at(t, 64, L"abc", 2, 0, &key)->b && !slit__width_at(t, 64, L"acb", 3, 0, &key)->b, "nor a part, nor another order");
+    int wrong = 0, lost = 0, dup = 0;            /* 20,000 texts through 64 places: never the width of another */
+    for (int round = 0; round < 2; round++) for (int i = 0; i < 20000; i++) {
+        wchar_t s[8]; int n = 0; for (int v = i + 1; v; v /= 10) s[n++] = (wchar_t)(L'0' + v % 10);
+        k = slit__width_at(t, 64, s, n, 0, &key);
+        if (k < t || k >= t + 64) { wrong++; break; }
+        if (k->b && k->w != i + 1000) wrong++;
+        if (!k->b) { key.w = i + 1000; *k = key; }
+        k = slit__width_at(t, 64, s, n, 0, &key); if (!k->b || k->w != i + 1000) lost++;
+    }
+    for (int i = 0; i < 64; i++) for (int j = 0; j < i; j++) dup += t[i].b && t[i].a == t[j].a && t[i].b == t[j].b;
+    CHECK(wrong == 0 && lost == 0 && dup == 0, "a full table gives way, and keeps the last one");
+    enum { CAP = 16384 }; static slit__width big[CAP]; int known = 0;   /* 5,000 boxes, 5,000 breaks */
+    for (int round = 0; round < 2; round++) for (int i = 0; i < 5000; i++) {
+        wchar_t s[16] = L"Item name "; for (int d = 14, v = i; d >= 10; d--) { s[d] = (wchar_t)(L'0' + v % 10); v /= 10; }
+        k = slit__width_at(big, CAP, s, 15, 0, &key);
+        if (k->b) known += round; else { key.w = 1; *k = key; }
+    }
+    CHECK(known > 4500, "nearly all of 5,000 alike texts stay known");
+}
+
 int main(void) {
+    text_widths();
     desc_normalize();
     arena_plan_bind();
     box_validate();

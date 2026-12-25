@@ -28,8 +28,11 @@ typedef struct {
 
 typedef struct {
     size_t total_bytes;
-    int max_boxes, text_cap, frag_cap, label_cap;
+    int max_boxes, text_cap, frag_cap, label_cap, width_cap;
 } slit__win_arena_plan;
+
+/* A text's width in pixels, kept under two hashes of the text, its length and its font (b 0: free). */
+typedef struct { unsigned a, b; int w; } slit__width;
 
 typedef struct {
     int refs, attached, destroyed;
@@ -43,7 +46,11 @@ int slit__win_arena_calc(size_t win_sz, int max_boxes, int text_units, slit__win
 
 /* Binds the window struct at offset 0 and all panel arrays via L0 slit__arena. Returns window base. */
 void *slit__win_arena_bind(slit__arena *a, size_t win_sz, const slit__win_arena_plan *pl,
-                           slit__panel *p, wchar_t **text_out);
+                           slit__panel *p, wchar_t **text_out, slit__width **widths_out);
+
+/* The place of s[0..n) in the zeroed table of cap (a power of 2, at least 4) widths. b set: its width is there;
+ * b 0: write *key there with the width. */
+slit__width *slit__width_at(slit__width *t, int cap, const wchar_t *s, int n, int font, slit__width *key);
 
 /* Validates slit_gui_box semantics (behaviour, PICK form, style enum, flags, bounds, EDIT buf). */
 int slit__box_validate(int behaviour, int form, int style, unsigned flags,

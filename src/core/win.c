@@ -15,7 +15,7 @@ struct slit_gui_win {
     DWORD thread, ime_ext_at; int full;
     slit__port port; slit__panel panel; slit__look look;
     HDC mdc; HBITMAP back, back_old; int back_w, back_h;
-    HFONT font[SLIT__FONT_COUNT];
+    HFONT font[SLIT__FONT_COUNT]; int font_h[SLIT__FONT_COUNT];
     int dpi, theme, ime_note, ime_ext, in_key, committing, setting_edit, describing, stale, closing, owned_hwnd;
     int focus_seen;                         /* the first keyboard focus opens a focused EDIT box */
     slit__life life; int wheel_acc, hwheel_acc, tracking_mouse, alt_used, win_drag;
@@ -25,6 +25,7 @@ struct slit_gui_win {
     const wchar_t *const *dd_choices;
     int max_boxes, text_cap, text_used;
     wchar_t *text, status[128];
+    slit__width *widths; int width_cap;     /* texts measured before; emptied with new fonts */
     const slit__uia_ops *uia_ops;
     void *uia_ctx;
     const slit__hook_ops *hook_ops;
@@ -56,12 +57,25 @@ static HFONT select_font(slit__win *w, int font) {
 }
 static void g_fill(void *ctx, slit__rect r, unsigned rgb) {
     slit__win *w = ctx; RECT q = { r.l, r.t, r.r, r.b };
-    SetDCBrushColor(w->mdc, cref(rgb)); FillRect(w->mdc, &q, GetStockObject(DC_BRUSH));
+    SetBkColor(w->mdc, cref(rgb)); ExtTextOutW(w->mdc, 0, 0, ETO_OPAQUE, &q, NULL, 0, NULL);   /* faster than FillRect */
 }
+static int g_measure(void *ctx, const wchar_t *s, int n, int font, int *lh);
+/* ExtTextOutW takes half of DrawTextW's time and draws the same pixels (T022). DrawTextW is left for "&", for a text
+ * that needs "...", and for control characters. */
 static void g_text(void *ctx, slit__rect r, const wchar_t *s, int n, int font, unsigned rgb, unsigned flags) {
     slit__win *w = ctx; RECT q = { r.l, r.t, r.r, r.b };
-    HFONT hf = select_font(w, font); if (hf) SelectObject(w->mdc, hf);
+    int slow = 0, room = r.r - r.l, tw = 0;
+    if (n <= 0) return;
+    if (font < 0 || font >= SLIT__FONT_COUNT) font = SLIT__FONT_NORMAL;
+    for (int i = 0; i < n; i++) slow |= s[i] < L' ' || (s[i] == L'&' && (flags & (SLIT__TEXT_HIDEPREFIX | SLIT__TEXT_SHOWPREFIX)));
+    if (!slow && (flags & (SLIT__TEXT_ELLIPSIS | SLIT__TEXT_CENTER | SLIT__TEXT_RIGHT))) tw = g_measure(ctx, s, n, font, 0);
+    HFONT hf = w->font[font]; if (hf) SelectObject(w->mdc, hf);
     SetTextColor(w->mdc, cref(rgb)); SetBkMode(w->mdc, TRANSPARENT);
+    if (!slow && !((flags & SLIT__TEXT_ELLIPSIS) && tw > room)) {
+        int x = (flags & SLIT__TEXT_CENTER) ? r.l + ((room - tw) >> 1) : (flags & SLIT__TEXT_RIGHT) ? r.r - tw : r.l;
+        ExtTextOutW(w->mdc, x, r.t + (r.b - r.t - w->font_h[font]) / 2, (flags & SLIT__TEXT_ELLIPSIS) ? ETO_CLIPPED : 0, &q, s, (UINT)n, NULL);
+        return;
+    }
     UINT f = DT_SINGLELINE | DT_VCENTER | DT_NOCLIP;
     f |= (flags & SLIT__TEXT_HIDEPREFIX) ? DT_HIDEPREFIX : (flags & SLIT__TEXT_SHOWPREFIX) ? 0 : DT_NOPREFIX;
     if (flags & SLIT__TEXT_ELLIPSIS) f = (f & ~DT_NOCLIP) | DT_END_ELLIPSIS;
@@ -75,8 +89,13 @@ static void g_clip(void *ctx, const slit__rect *r) {
 }
 static int g_measure(void *ctx, const wchar_t *s, int n, int font, int *lh) {
     slit__win *w = ctx; SIZE z = { 0, 0 };
+    slit__width key, *k = NULL;
+    if (n > 0 && !lh) {
+        k = slit__width_at(w->widths, w->width_cap, s, n, font, &key);
+        if (k->b) return k->w;
+    }
     HFONT hf = select_font(w, font); if (hf) SelectObject(w->mdc, hf);
-    if (n > 0) GetTextExtentPoint32W(w->mdc, s, n, &z);
+    if (n > 0 && GetTextExtentPoint32W(w->mdc, s, n, &z) && k) { key.w = z.cx; *k = key; }
     if (lh) { TEXTMETRICW tm; GetTextMetricsW(w->mdc, &tm); *lh = tm.tmHeight; }
     return z.cx;
 }
@@ -292,7 +311,9 @@ int slit__system_look(slit__look *out, int theme, int palette) {
     *out = slit__looks[(unsigned)palette < SLIT__P_COUNT ? palette : 0][!light];
     return !light;
 }
+static void forget_widths(slit__win *w) { for (int i = 0; i < w->width_cap; i++) w->widths[i].b = 0; }
 static void read_look(slit__win *w) {
+    forget_widths(w);                            /* the text smoothing may have changed */
     slit__dwm_dark(w->hwnd, slit__system_look(&w->look, w->theme, (int)w->d.palette));
 }
 static void *resolve_proc(void *volatile *slot, const wchar_t *dll, const char *name, int load) {
@@ -338,6 +359,7 @@ static int is_touch(const slit__win *w) {
 static void make_fonts(slit__win *w) {
     NONCLIENTMETRICSW nm = { .cbSize = sizeof nm };
     SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof nm, &nm, 0);
+    forget_widths(w);
     LOGFONTW lf = nm.lfMessageFont;
     lf.lfHeight = -slit__px(w->d.font_dip, w->dpi); lf.lfWidth = 0;
     HFONT old[SLIT__FONT_COUNT];
@@ -351,7 +373,8 @@ static void make_fonts(slit__win *w) {
     w->font[SLIT__FONT_KEY] = CreateFontIndirectW(&lf);
     if (w->edit) SendMessageW(w->edit, WM_SETFONT, (WPARAM)w->font[SLIT__FONT_NORMAL], TRUE);
     for (int k = 0; k < SLIT__FONT_COUNT; k++) if (old[k]) DeleteObject(old[k]);
-    int th = 0; g_measure(w, L"", 0, SLIT__FONT_NORMAL, &th);
+    for (int k = 0; k < SLIT__FONT_COUNT; k++) g_measure(w, L"", 0, k, &w->font_h[k]);
+    int th = w->font_h[SLIT__FONT_NORMAL];
     int cw = g_measure(w, L"W", 1, SLIT__FONT_NORMAL, 0);
     int ch = g_measure(w, L"\xD55C", 1, SLIT__FONT_NORMAL, 0);
     int c0 = g_measure(w, L"0", 1, SLIT__FONT_NORMAL, 0);
@@ -763,10 +786,8 @@ static void back_buffer(slit__win *w, int cw, int ch) {
         DeleteObject(w->back); w->back = NULL; w->back_old = NULL; w->back_w = w->back_h = 0;
     }
     if (cw <= 0 || ch <= 0 || w->life.destroyed || !w->hwnd || !w->mdc) return;
-    HDC dc = GetDC(w->hwnd);
-    if (!dc) return;
-    w->back = CreateCompatibleBitmap(dc, cw, ch);
-    ReleaseDC(w->hwnd, dc);
+    BITMAPINFO bi = { .bmiHeader = { .biSize = sizeof(BITMAPINFOHEADER), .biWidth = cw, .biHeight = -ch, .biPlanes = 1, .biBitCount = 32 } };
+    void *px; w->back = CreateDIBSection(NULL, &bi, DIB_RGB_COLORS, &px, NULL, 0);   /* GDI draws text faster here than on a device bitmap */
     if (w->back) { w->back_old = SelectObject(w->mdc, w->back); w->back_w = cw; w->back_h = ch; }
 }
 
@@ -1210,16 +1231,16 @@ static slit_gui_status win_alloc_init(const slit_gui_desc *d, const slit__desc_s
     if (slit__win_arena_calc(sizeof(slit__win), dn_in->max_boxes, dn_in->text_units, &pl) < 0) return SLIT_GUI_E_ARG;
     unsigned char *mem = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, pl.total_bytes);   /* one block (D13) */
     if (!mem) return SLIT_GUI_E_SYSTEM;
-    slit__arena a; slit__panel pan = { 0 }; wchar_t *txt = NULL;
+    slit__arena a; slit__panel pan = { 0 }; wchar_t *txt = NULL; slit__width *widths = NULL;
     slit__arena_init(&a, mem, pl.total_bytes);
-    slit__win *w = slit__win_arena_bind(&a, sizeof *w, &pl, &pan, &txt);
+    slit__win *w = slit__win_arena_bind(&a, sizeof *w, &pl, &pan, &txt, &widths);
     if (!w) { HeapFree(GetProcessHeap(), 0, mem); return SLIT_GUI_E_SYSTEM; }
 
     w->d = *d;
     w->d.font_dip = dn_in->font_dip; w->d.width_dip = dn_in->width_dip; w->d.height_dip = dn_in->height_dip;
     w->d.max_boxes = dn_in->max_boxes; w->d.text_units = dn_in->text_units;
     w->d.edit_lines = dn_in->edit_lines; w->d.multi_lines = dn_in->multi_lines;
-    w->max_boxes = pl.max_boxes; w->text_cap = pl.text_cap; w->text = txt;
+    w->max_boxes = pl.max_boxes; w->text_cap = pl.text_cap; w->text = txt; w->widths = widths; w->width_cap = pl.width_cap;
     w->panel = pan;
     w->panel.edit_lines = dn_in->edit_lines; w->panel.multi_lines = dn_in->multi_lines;
     w->panel.unicode = (dn_in->flags & SLIT_GUI_UNICODE_GLYPHS) != 0;

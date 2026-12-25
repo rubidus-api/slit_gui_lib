@@ -6,6 +6,15 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.18] - 2026-12-26
+
+### Changed
+
+- A window remembers the width of each text it has measured, so an update with many boxes is much faster: one
+  changed box among 5,000 in a small window took about 69 ms before, 2.4 ms now. A window takes 24 bytes more
+  for each of `max_boxes`, up to twice that. Nothing looks different.
+- Drawing is faster: about half the time for Latin text, about a quarter less for Korean, with the same pixels.
+
 ## [0.0.17] - 2026-12-25
 
 ### Added
