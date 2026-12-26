@@ -1,6 +1,5 @@
 /* L1 interface (RFC-0001 section 6): what the platform-free model needs from a platform.
- * Four draw calls (fill, text, content, clip; no lines, D0), text measuring, a clock and a one-shot
- * timer. Coordinates here are device pixels: L2 converts DIPs once (L0) before calling.
+ * Four draw calls (fill, text, content, clip; no lines, D0), text measuring. Coordinates here are device pixels: L2 converts DIPs once (L0) before calling.
  * The edit area's three calls show, read and remove the one native box (RFC-0002). */
 #ifndef SLIT_GUI_PORT_H
 #define SLIT_GUI_PORT_H
@@ -24,12 +23,10 @@ struct slit__port {
     int (*measure)(void *ctx, const wchar_t *s, int n, int font, int *line_height);
     /* How many units of s[0..n) fit in max_px (never splitting a surrogate pair, U1). */
     int (*fit)(void *ctx, const wchar_t *s, int n, int font, int max_px);
-    unsigned (*clock_ms)(void *ctx);
-    void (*timer)(void *ctx, int id, unsigned ms);                  /* ms 0: cancel */
-    /* The edit area: show the native box at r with the text and focus it; with s 0, only move
-     * it (the text typed so far stays). Read its text (returns the length, at most cap - 1,
-     * 0-terminated). Remove it. */
-    void (*edit_open)(void *ctx, slit__rect r, const wchar_t *s, int n, unsigned flags);
+    /* The edit area: show the native box at r with the text s and focus it; with s 0, only move
+     * it (the text typed so far stays). It takes cap - 1 units. Read its text (returns the length, at most
+     * cap - 1, 0-terminated); without a native box buf stays as it is. Remove it. */
+    void (*edit_open)(void *ctx, slit__rect r, const wchar_t *s, int cap, unsigned flags);
     int (*edit_text)(void *ctx, wchar_t *buf, int cap);
     void (*edit_close)(void *ctx);
 };

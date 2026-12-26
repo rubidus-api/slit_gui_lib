@@ -1,4 +1,4 @@
-/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/mod/keys.c tests/rec_port.c */
+/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/panel_paint.c src/core/panel_input.c src/mod/keys.c tests/rec_port.c */
 /* M2 keys module (RFC-0001 D1, D6a, D7): a KEYS box fed by the program, filtered by its accept
  * set; Backspace, Enter (commit) and Esc (cancel, text kept); Ctrl/Alt/Win and other keys pass. */
 #include "t.h"
@@ -27,7 +27,7 @@ static void setup(slit__box *boxes, int n) {
     p.look = &slit__look_light;
     slit__panel_init(&p);
 }
-static int layout(void) { return slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 120 }); }
+static int layout(void) { slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 120 }); return p.nfrag > 0; }
 static int ch(wchar_t c, slit__event *e) { return slit__keys_feed(&p, 0, c, 0, e); }
 static int key(unsigned vk, unsigned mods, slit__event *e) { return slit__keys_feed(&p, vk, 0, mods, e); }
 
@@ -39,7 +39,7 @@ static void hex_entry(void) {
           .buf = buf, .cap = 5, .accept = L"0123456789ABCDEF", .flags = SLIT__BF_KEYS_UPPER },
     };
     setup(b, 2);
-    CHECK(layout() == 0, "layout");
+    CHECK(layout(), "layout");
     CHECK(weq(it[1].text, L"hex"), "empty KEYS shows its placeholder: %s", u8(it[1].text));
     CHECK(!slit__box_focusable(&bx[1]), "KEYS is not a Tab stop");
 
@@ -58,7 +58,7 @@ static void hex_entry(void) {
     ch(L'5', &E); ch(L'5', &E);
     CHECK(ch(L'c', &E) == 1 && weq(buf, L"D55C") && weq(E.text, L"D55C"), "D55C typed: %s", u8(buf));
     CHECK(ch(L'0', &E) == 1 && E.kind == 0 && weq(buf, L"D55C"), "full buffer: consumed, unchanged");
-    CHECK(layout() == 0 && weq(it[1].text, L"D55C"), "the box shows the buffer: %s", u8(it[1].text));
+    CHECK(layout() && weq(it[1].text, L"D55C"), "the box shows the buffer: %s", u8(it[1].text));
 
     CHECK(key(0x08, 0, &E) == 1 && E.kind == SLIT__B_KEYS && E.value == 0 && weq(buf, L"D55"),
           "Backspace deletes one: %s", u8(buf));
@@ -84,7 +84,7 @@ static void any_printable(void) {
     wchar_t buf[8] = { 0 };
     slit__box b[1] = { { .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_KEYS, .buf = buf, .cap = 8 } };
     setup(b, 1);
-    CHECK(layout() == 0, "layout");
+    CHECK(layout(), "layout");
     slit__event E;
     CHECK(ch(L'한', &E) == 1 && ch(L' ', &E) == 1 && ch(L'a', &E) == 1 && weq(buf, L"한 a"),
           "no accept set: any printable, no fold: %s", u8(buf));
@@ -94,11 +94,12 @@ static void surrogates(void) {
     wchar_t buf[4] = { 0 };                                 /* room for 3 units */
     slit__box b[1] = { { .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_KEYS, .buf = buf, .cap = 4 } };
     setup(b, 1);
-    CHECK(layout() == 0, "layout");
+    CHECK(layout(), "layout");
     slit__event E;
     ch(0xD840, &E); ch(0xDC0B, &E);                          /* U+2000B, a CJK Ext-B hanja */
     CHECK(buf[0] == 0xD840 && buf[1] == 0xDC0B && buf[2] == 0, "a pair is stored");
     CHECK(ch(0xD840, &E) == 1 && E.kind == 0 && buf[2] == 0, "a high surrogate with no room for its pair: eaten");
+    CHECK(ch(0xDC0B, &E) == 1 && E.kind == 0 && buf[2] == 0, "and its second half too, not half a character (RFC-0005 A23)");
     CHECK(key(0x08, 0, &E) == 1 && E.kind == SLIT__B_KEYS && buf[0] == 0, "Backspace removes the whole pair");
 }
 
@@ -110,13 +111,13 @@ static void targets(void) {
         { .id = 9, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"OK", .len = 2 },
     };
     setup(b, 3);
-    CHECK(layout() == 0, "layout");
+    CHECK(layout(), "layout");
     slit__event E;
     CHECK(ch(L'x', &E) == 1 && E.id == 2 && weq(c, L"x") && a[0] == 0, "a disabled KEYS box is skipped");
 
     slit__box none[1] = { { .id = 9, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"OK", .len = 2 } };
     setup(none, 1);
-    CHECK(layout() == 0, "layout");
+    CHECK(layout(), "layout");
     CHECK(ch(L'x', &E) == 0 && key(0x0D, 0, &E) == 0 && E.kind == 0, "no KEYS box: everything passes");
 }
 

@@ -42,7 +42,7 @@ int slit__win_arena_calc(size_t win_sz, int max_boxes, int text_units, slit__win
     size_t nb = (size_t)max_boxes;
     size_t tu = (size_t)text_units;
     size_t lcap = tu + 32u * nb;
-    size_t fcap = 4u * nb;
+    size_t fcap = 4u * nb + tu / 16u;            /* and the lines of long texts */
     size_t wcap = 64;
     while (wcap < 2u * nb) wcap *= 2u;           /* room for each box's text, half empty */
 

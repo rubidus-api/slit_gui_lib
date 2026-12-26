@@ -7,6 +7,7 @@
 #include <uiautomationcoreapi.h>
 #include <uiautomationclient.h>
 #endif
+#include "text.h"
 #include "../core/mod_api.h"
 
 int slit__uia_name(const slit__panel *p, wchar_t *out, int cap);
@@ -40,13 +41,7 @@ static void uadd_flat(uout *w, const wchar_t *s) {
         else uput(w, c);
     }
 }
-static void uadd_int(uout *w, int v) {
-    wchar_t d[12]; int k = 12;
-    unsigned u = v < 0 ? 0u - (unsigned)v : (unsigned)v;
-    if (v < 0) uput(w, L'-');
-    do d[--k] = (wchar_t)(L'0' + u % 10u); while (u /= 10u);
-    while (k < 12) uput(w, d[k++]);
-}
+static void uadd_int(uout *w, int v) { wchar_t d[12]; slit__int_text(v, d); uadd(w, d); }
 static void uadd_pos(uout *w, int pos, int total) {
     if (total <= 1) return;
     if (w->n > 0) uadd(w, L", ");
@@ -283,6 +278,7 @@ typedef struct {
     volatile LONG refs;
     slit_gui_win *win;
     HWND hwnd;
+    DWORD thread;
     int served;
     int last_fid, last_fidx;
     unsigned last_hash;
@@ -322,8 +318,7 @@ static HRESULT STDMETHODCALLTYPE uia_property(IRawElementProviderSimple *t, PROP
     slit__uia_prov *p = (slit__uia_prov *)t;
     if (!v) return E_POINTER;
     *v = (VARIANT){ 0 };
-    if (!p->win || !p->hwnd) return (HRESULT)UIA_E_ELEMENTNOTAVAILABLE;
-    slit__panel *pan = slit__win_panel(p->win);
+    slit__panel *pan = GetCurrentThreadId() == p->thread && p->win && p->hwnd ? slit__win_panel(p->win) : NULL;
     if (!pan) return (HRESULT)UIA_E_ELEMENTNOTAVAILABLE;
     switch (id) {
     case UIA_NamePropertyId: {
@@ -403,6 +398,7 @@ static void uia_notify(void *ctx) {
     wcopy(old_name, p->last_name, ol);
     wcopy(p->last_name, name, n);
     p->last_fid = fid; p->last_fidx = fidx; p->last_hash = hash;
+    uia_addref(&p->iface);                       /* raising may let other messages in, and the window go */
     if (g_uia.prop) {
         VARIANT ov = { .vt = VT_BSTR, .bstrVal = g_uia.alloc(old_name) };
         VARIANT nv = { .vt = VT_BSTR, .bstrVal = g_uia.alloc(name) };
@@ -412,6 +408,7 @@ static void uia_notify(void *ctx) {
     }
     if (g_uia.raise && p->hwnd && GetFocus() == p->hwnd)
         g_uia.raise(&p->iface, UIA_AutomationFocusChangedEventId);
+    uia_release(&p->iface);
 }
 static void uia_destroy(void *ctx, void *hwnd) {
     slit__uia_prov *p = ctx;
@@ -438,6 +435,7 @@ slit_gui_status slit_gui_uia_enable(slit_gui_win *w) {
     p->refs = 1;
     p->win = w;
     p->hwnd = h;
+    p->thread = GetCurrentThreadId();
     p->last_fid = -1;
     p->last_fidx = -1;
     slit__win_set_uia(w, &uia_ops, p);

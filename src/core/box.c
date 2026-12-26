@@ -34,7 +34,7 @@ int slit__bar_fill_px(int val, int lo, int hi, int width, int indet, int *l_out,
         if (seg_w < 8) seg_w = width < 8 ? width : 8;
         int t = (int)(((unsigned)val + 33u) % 100u);
         int pos = t <= 50 ? t * 2 : (100 - t) * 2;
-        int l = ((width - seg_w) * pos) / 100;
+        int l = (int)slit__scale_u32((unsigned)pos, (unsigned)(width - seg_w), 100u, 0);
         *l_out = l; *r_out = l + seg_w;
         return *r_out > *l_out;
     }
@@ -51,9 +51,6 @@ int slit__bar_fill_px(int val, int lo, int hi, int width, int indet, int *l_out,
     if (fw > width) fw = width;
     *l_out = 0; *r_out = fw;
     return fw > 0;
-}
-int slit__meter_fill_px(int val, int lo, int hi, int width, int *l_out, int *r_out) {
-    return slit__bar_fill_px(val, lo, hi, width, 1, l_out, r_out);
 }
 int slit__bar_value_at(int x, int width, int lo, int hi, int step) {
     if (hi <= lo || x <= 0 || width <= 0) return lo;

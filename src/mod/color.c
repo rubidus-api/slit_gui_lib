@@ -5,23 +5,17 @@
 #else
 #include "../slit_gui.h"
 #endif
+#include "text.h"
 
 /* "#rrggbb", with or without the #, blanks around it: 0xBBGGRR as COLORREF, or -1. */
 int slit__color_parse(const wchar_t *s) {
-    int c = 0, k = 0;
     while (*s == L' ') s++;
     if (*s == L'#') s++;
-    for (; k < 6; k++, s++) {
-        int x = *s | 32, h = *s >= L'0' && *s <= L'9' ? *s - L'0' : x >= L'a' && x <= L'f' ? x - L'a' + 10 : -1;
-        if (h < 0) return -1;
-        c |= h << (k / 2 * 8 + (k % 2 ? 0 : 4));
-    }
+    int c = slit__rgb_parse(s);
+    if (c < 0) return -1;
+    s += 6;
     while (*s == L' ') s++;
     return *s ? -1 : c;
-}
-void slit__color_text(COLORREF c, wchar_t out[8]) {
-    out[0] = L'#'; out[7] = 0;
-    for (int k = 0; k < 6; k++) out[k + 1] = L"0123456789abcdef"[c >> (k / 2 * 8 + (k % 2 ? 0 : 4)) & 15u];
 }
 
 #ifdef _WIN32
@@ -37,7 +31,7 @@ static const COLORREF ready[16] = {
 /* A colour box: its fill is the colour and its text the colour in words. */
 static void swatch(slit_gui_win *w, slit_gui_box *b, COLORREF c) {
     wchar_t s[8];
-    slit__color_text(c, s);
+    slit__rgb_text(c, s);
     b->text = s; b->len = 7; b->flags |= SLIT_GUI_SWATCH; b->swatch = c; b->width = 92;
     slit_gui_put(w, b);
 }
@@ -54,7 +48,7 @@ static void pick_put(slit_gui_win *w, slit__dialog_rows *x) {
                                          .value = v, .max = 255, .width = 348 });
         slit_gui_break(w);
     }
-    slit__color_text(p->rgb, p->hex);
+    slit__rgb_text(p->rgb, p->hex);
     slit_gui_put(w, &(slit_gui_box){ .id = HEX, .behaviour = SLIT_GUI_B_EDIT, .buf = p->hex, .cap = 12, .flags = SLIT_GUI_EDIT_INLINE, .width = 92 });
     swatch(w, &(slit_gui_box){ 0 }, p->rgb);
     slit_gui_break(w);

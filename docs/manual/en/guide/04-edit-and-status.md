@@ -34,6 +34,11 @@ slit_gui_text(w, L"Name", SLIT_GUI_NORMAL);
 slit_gui_edit(w, 6, name, 64, 0);
 ```
 
+The box takes at most `cap - 1` units; further typing is refused. SlitGUI keeps the pointer, not a copy:
+`buf` must stay valid until a `describe` that leaves the box out has returned and the box's last `EDIT`
+event, if it was open, has come. A choice's `choices` array and its texts are kept in the same way until the
+next `describe`. `slit_gui_edit_open` on another box commits the open one first, as a click there does.
+
 When the user commits a single-line edit with `Enter` (or `Tab`), SlitGUI copies the trimmed text back
 into `buf`, closes the bottom edit bar, and fires `on_event` with `kind = SLIT_GUI_B_EDIT`,
 `e->value = 0`, and `e->text = buf`. `Enter` always fires the event; leaving the box by `Tab`, the

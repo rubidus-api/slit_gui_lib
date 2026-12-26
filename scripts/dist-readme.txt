@@ -1,12 +1,28 @@
-SlitGUI @VERSION@ for Windows x64 (a preview of milestone M1: the core only)
+SlitGUI @VERSION@ for Windows x64 (a preview: the core and all optional modules)
 
 include/slit_gui.h   the public header
-lib/libslit.a        the core library (mingw-w64 gcc or clang); links kernel32, user32, gdi32, advapi32
-examples/            fifteen examples that are also tests; each .exe runs as is
+lib/libslit.a        the core and the modules (mingw-w64 gcc or clang); links kernel32, user32, gdi32, advapi32
+examples/            examples that are also tests; each .exe runs as is
+resources/           the icon that examples/pictures.rc uses
+
+Modules, all in lib/libslit.a; one is linked only when the program calls it:
+
+  capture           a box that takes a key combination
+  keys              a box fed with keys, for a window that never takes the focus
+  hook              navigation keys for a popup that is not active
+  uia               the focused box told to screen readers (UI Automation)
+  native            dark mode for ordinary Win32 controls
+  dialogs           message, question and text input windows
+  values            a table of settings: rows, a text file, typed commands
+  color             a colour chooser
+  font              a font chooser
+  picture           a small picture before a box's text
+
+Examples:
 
   settings.exe      every core behaviour: check, radio, choice, range, one-line and multi-line edit
   candidates.exe    a Hanja candidate list as flowing boxes, pages of nine
-  swatches.exe      a colour palette; a hex value typed in the edit line
+  swatches.exe      a colour palette; a hex value typed in an edit box
   rows.exe          sixty rows with a switch each; scrolling by whole lines
   popup.exe         owned POPUP and OVERLAY shown at an anchor without stealing focus
   tabs.exe          multi-page tabs with port validation, ERROR/KEY styles and disabled state
@@ -20,9 +36,13 @@ examples/            fifteen examples that are also tests; each .exe runs as is
   winapi_mix.exe    Host WndProc mixing WM_TIMER, WM_APP+1, GWLP_USERDATA, and slit_gui_attach
   native.exe        ordinary Win32 controls in dark mode with slit_gui_native_attach
   palettes.exe      the palettes (inanis, plain, document), light and dark, on every look role
+  dialogs.exe       modal messages, questions and text input, light and dark
+  values.exe        a settings window from one table: rows, save and load, typed commands
+  choosers.exe      the colour chooser and the font chooser
+  pictures.exe      pictures before the text: pixels, a mask, icons
 
 Keys: Tab and Shift+Tab, Up and Down move; Space acts; Left and Right change a value; Enter or F2
-opens a text box in the edit line at the bottom, Enter (Ctrl+Enter for several lines) commits,
+opens a text box in its place, Enter (Ctrl+Enter for several lines) commits,
 Esc cancels; Esc elsewhere runs Cancel or closes the window. The wheel and PgUp/PgDn scroll.
 
 "example.exe auto <log>" makes an example press keys on itself and log its events (run it in an
@@ -34,5 +54,8 @@ Build an example without a C runtime:
     -nostdlib -e start -Wl,--subsystem,windows -Wl,--gc-sections -s -o settings.exe \
     examples/settings.c examples/nocrt.c lib/libslit.a -lkernel32 -luser32 -lgdi32 -ladvapi32
 
-Not in this preview: lists, menus, values, dialogs, choosers, pictures, screen reader support.
+pictures.c and native.c also have a resource file: run x86_64-w64-mingw32-windres on the .rc file inside
+examples/ and add the object to the command.
+
+Not in this preview: list and menu modules.
 MIT license (LICENSE).

@@ -59,6 +59,8 @@ lines=$(cd "$root" && find src -name '*.[ch]' -exec cat {} + | wc -l)
 echo "lib-check: $core_lines core lines (budget 4200), $lines total lines"
 [ "$core_lines" -le 4200 ] || { echo "lib-check: core over 4,200 lines"; fail=1; }
 
+# System DLLs by name only from System32: a bare name would take a file beside the program (RFC-0005 A12).
+if grep -nE 'LoadLibrary(A|W)? *\(|LoadLibraryEx' "$root"/src/core/*.[ch] "$root"/src/mod/*.[ch] | grep -v 'LoadLibraryExW(.*NULL, LOAD_LIBRARY_SEARCH_SYSTEM32)'; then echo "lib-check: a DLL not taken from System32"; fail=1; fi
 if grep -n '#include *"\.\./mod/\|#include *"mod/' "$root"/src/core/*.[ch] 2>/dev/null; then echo "lib-check: the core includes a module"; fail=1; fi
 inc=$(grep -h '#include' "$root/src/core/base.c" "$root/src/core/base.h" | grep -v '"base.h"' | grep -v '<stddef.h>\|<wchar.h>' || true)
 [ -z "$inc" ] || { echo "lib-check: L0 includes $inc"; fail=1; }

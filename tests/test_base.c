@@ -24,23 +24,16 @@ static void dip_to_px(void) {
     CHECK(slit__px(1000000, 960) == 10000000, "large");
 }
 
-static void px_to_dip(void) {
-    for (int i = 0; i < 6; i++)
-        for (int d = -300; d <= 300; d++)              /* a converted DIP comes back as itself */
-            if (slit__dip(slit__px(d, dpis[i]), dpis[i]) != d && dpis[i] >= 96) {
-                CHECK(0, "dip(px(%d)) at %d = %d", d, dpis[i], slit__dip(slit__px(d, dpis[i]), dpis[i])); return; }
-    CHECK(slit__dip(3, 144) == 2 && slit__dip(-3, 144) == -2, "dip from px");
-}
-
+static slit__rect rect_px(slit__rect r, int dpi) { return (slit__rect){ slit__px(r.l, dpi), slit__px(r.t, dpi), slit__px(r.r, dpi), slit__px(r.b, dpi) }; }
 static void edges(void) {
     /* boxes that touch in DIPs touch in pixels, and none vanish (U18: rule E edges) */
     for (int i = 0; i < 6; i++)
         for (int x = -40; x < 40; x++) {
-            slit__rect a = slit__rect_px((slit__rect){ x, 0, x + 1, 1 }, dpis[i]);
-            slit__rect b = slit__rect_px((slit__rect){ x + 1, 0, x + 2, 1 }, dpis[i]);
+            slit__rect a = rect_px((slit__rect){ x, 0, x + 1, 1 }, dpis[i]);
+            slit__rect b = rect_px((slit__rect){ x + 1, 0, x + 2, 1 }, dpis[i]);
             if (a.r != b.l || a.r <= a.l) { CHECK(0, "touch at %d dpi x %d", dpis[i], x); return; }
         }
-    slit__rect r = slit__rect_px((slit__rect){ 10, 20, 30, 25 }, 120);
+    slit__rect r = rect_px((slit__rect){ 10, 20, 30, 25 }, 120);
     CHECK(r.l == 13 && r.t == 25 && r.r == 38 && r.b == 31, "rect at 120: %d %d %d %d", r.l, r.t, r.r, r.b);
 }
 
@@ -52,27 +45,15 @@ static void borders(void) {
         CHECK(slit__border_px(2, dpis[i]) == w2[i], "2-DIP border at %d: %d", dpis[i], slit__border_px(2, dpis[i]));
     }
     CHECK(slit__border_px(0, 144) == 0, "no border");
-    /* the four sides of a box inside its converted outer edges are equal */
-    for (int i = 0; i < 6; i++)
-        for (int x = 0; x < 40; x++) {
-            slit__rect o = slit__rect_px((slit__rect){ x, x, x + 10, x + 7 }, dpis[i]); int b = slit__border_px(1, dpis[i]);
-            slit__rect in = slit__inset(o, b);
-            if (in.l - o.l != o.r - in.r || in.t - o.t != o.b - in.b || in.l - o.l != b) { CHECK(0, "uneven at %d dpi phase %d", dpis[i], x); return; }
-        }
 }
 
 static void arena(void) {
     _Alignas(8) unsigned char mem[256]; slit__arena a; slit__arena_init(&a, mem, sizeof mem);
     void *p = slit__arena_items(&a, 24), *q = slit__arena_items(&a, 10), *r = slit__arena_items(&a, 8);
     CHECK(p == mem && q == mem + 24 && r == mem + 40, "items grow up, 8-aligned");
-    wchar_t *t = slit__arena_text(&a, L"abc", 3);
-    CHECK(t && (unsigned char *)t >= mem + 48 && (unsigned char *)(t + 4) <= mem + 256 && !memcmp(t, L"abc", 4 * sizeof *t), "text grows down, terminated");
-    CHECK(slit__arena_used(&a) == 48 + 8, "used %zu", slit__arena_used(&a));
-    CHECK(slit__arena_items(&a, 300) == NULL, "full is NULL, not a crash");
-    CHECK(slit__arena_text(&a, L"0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789", 100) == NULL, "text full");
-    CHECK(slit__arena_used(&a) == 56, "a failed request takes nothing");
-    slit__arena_reset(&a);
-    CHECK(slit__arena_used(&a) == 0 && slit__arena_items(&a, 8) == mem, "reset");
+    CHECK(a.used == 48, "used %zu", a.used);
+    CHECK(slit__arena_items(&a, 300) == NULL && a.used == 48, "full is NULL, and takes nothing");
+    CHECK(slit__arena_items(&a, 208) == mem + 48 && slit__arena_items(&a, 1) == NULL, "to the last byte");
 }
 
 static void utf(void) {
@@ -99,7 +80,6 @@ static double ref_ratio(unsigned a, unsigned b) {
 static void contrast(void) {
     CHECK(slit__contrast100(0x000000, 0xFFFFFF) == 2100, "black on white 21:1: %d", slit__contrast100(0x000000, 0xFFFFFF));
     CHECK(slit__contrast100(0x777777, 0x777777) == 100, "same colour 1:1");
-    CHECK(slit__luma(0xFFFFFF) == 10000 && slit__luma(0) == 0, "luma ends");
     /* against the WCAG formula in floating point: off by at most 0.01 of a ratio */
     unsigned seed = 12345; int worst = 0;
     for (int i = 0; i < 20000; i++) {
@@ -135,6 +115,10 @@ static void popup_place(void) {
     /* larger than work area: top/left win */
     CHECK(eq_rect(slit__place_popup((slit__rect){ 50, 50, 100, 70 }, 900, 700, work),
                   (slit__rect){ 0, 0, 900, 700 }), "oversized pins to work.l, work.t");
+    /* an anchor at the ends of the number range (RFC-0005 A04) */
+    enum { BIG = 0x7FFFFFFF, SMALL = -0x7FFFFFFF - 1 };
+    CHECK(eq_rect(slit__place_popup((slit__rect){ BIG - 1, BIG - 1, BIG, BIG }, 150, 80, work), (slit__rect){ 650, 520, 800, 600 }), "far right and down");
+    CHECK(eq_rect(slit__place_popup((slit__rect){ SMALL, SMALL, SMALL, SMALL }, 150, 80, work), (slit__rect){ 0, 0, 150, 80 }), "far left and up");
     /* negative monitor coordinates */
     slit__rect neg = { -1920, -1080, 0, 0 };
     CHECK(eq_rect(slit__place_popup((slit__rect){ -100, -100, -20, -80 }, 200, 150, neg),
@@ -143,8 +127,7 @@ static void popup_place(void) {
 
 static void audit_l0(void) {
     CHECK(slit__px(0x7FFFFFFF, 144) == 0x7FFFFFFF && slit__px((-0x7FFFFFFF - 1), 144) == (-0x7FFFFFFF - 1), "px clamps extremes without UB");
-    CHECK(slit__dip(0x7FFFFFFF, 96) == 0x7FFFFFFF && slit__dip((-0x7FFFFFFF - 1), 96) == (-0x7FFFFFFF - 1), "dip clamps extremes without UB");
-    CHECK(slit__px(10, 0) == 10 && slit__dip(10, -5) == 10 && slit__px(10, 20000) == 1000, "dpi <= 0 and huge dpi guarded");
+    CHECK(slit__px(10, 0) == 10 && slit__px(10, 20000) == 1000, "dpi <= 0 and huge dpi guarded");
     CHECK(slit__scale_u32(5u, 100u, 10u, 0) == 50u && slit__scale_u32(1u, 100u, 3u, 1) == 33u, "scale_u32 small");
     CHECK(slit__scale_u32(0x40000000u, 160u, 0x7FFFFFFFu, 0) == 80u, "scale_u32 huge denominator without overflow or 64-bit div");
     CHECK(slit__scale_u32(10u, 100u, 0u, 0) == 0u, "scale_u32 d==0 safe");
@@ -154,10 +137,7 @@ static void audit_l0(void) {
     CHECK(slit__rect_has(hr, 10, 20) && slit__rect_has(hr, 29, 39) && !slit__rect_has(hr, 30, 20) && !slit__rect_has(hr, 10, 40) && !slit__rect_has(hr, 9, 25), "rect_has half-open bounds");
 
     _Alignas(8) unsigned char mem[64]; slit__arena a; slit__arena_init(&a, mem, sizeof mem);
-    CHECK(slit__arena_items(&a, ~(size_t)0) == NULL && slit__arena_used(&a) == 0, "arena_items huge size safe");
-    CHECK(slit__arena_text(&a, L"x", -1) == NULL && slit__arena_text(&a, NULL, 2) == NULL, "arena_text bad args safe");
-    CHECK(slit__arena_text(&a, L"x", 0x7FFFFFFF) == NULL && slit__arena_used(&a) == 0, "arena_text INT_MAX safe");
-    CHECK(slit__arena_text(&a, NULL, 0) != NULL && slit__arena_used(&a) == sizeof(wchar_t), "arena_text empty string with NULL s");
+    CHECK(slit__arena_items(&a, ~(size_t)0) == NULL && a.used == 0, "arena_items huge size safe");
 
     char u8[4]; wchar_t u16[4];
     CHECK(slit__utf8_from16(NULL, 4, L"a", 1) == -1 && slit__utf8_from16(u8, 0, L"a", 1) == -1, "utf8 bad dst/cap");
@@ -168,4 +148,4 @@ static void audit_l0(void) {
     CHECK(slit__utf16_from8(u16, 4, NULL, 0) == 0 && u16[0] == 0, "utf16 zero len");
 }
 
-int main(void) { contrast(); dip_to_px(); px_to_dip(); edges(); borders(); arena(); utf(); popup_place(); audit_l0(); return T_END("test_base"); }
+int main(void) { contrast(); dip_to_px(); edges(); borders(); arena(); utf(); popup_place(); audit_l0(); return T_END("test_base"); }

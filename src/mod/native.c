@@ -60,13 +60,13 @@ static void refresh(HWND h, native_t *t, int force) {
     int dark = slit__system_look(&k, t->d.theme, (int)t->d.palette), same = dark == t->dark;
     for (int i = 0; same && i < SLIT__C_COUNT; i++) same = k.c[i] == t->look.c[i];
     if (same && !force) return;
-    int was = t->dark;
+    int was = t->dark, whole = !(t->d.flags & SLIT_GUI_NATIVE_TITLE);
     t->look = k; t->dark = dark;
     if (t->back) DeleteObject(t->back);
     if (t->field) DeleteObject(t->field);
     t->back = CreateSolidBrush(cref(k.c[SLIT__C_BG])); t->field = CreateSolidBrush(cref(k.c[SLIT__C_BG2]));
     slit__dwm_dark(h, dark);
-    if (!(t->d.flags & SLIT_GUI_NATIVE_TITLE) && (dark || was)) {
+    if (whole && (dark || was)) {
         HMODULE m = LoadLibraryExW(L"uxtheme.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);   /* kept: the controls use it */
         each_t e = { m ? (set_theme_fn)(void *)GetProcAddress(m, "SetWindowTheme") : NULL, dark };
         if (e.set) EnumChildWindows(h, each_control, (LPARAM)&e);
@@ -74,9 +74,9 @@ static void refresh(HWND h, native_t *t, int force) {
     if (t->d.changed) {
         slit_gui_native_look o;
         fill_look(&o, &k, dark);
-        t->d.changed(h, &o, t->d.user);
+        t->d.changed(h, &o, t->d.user);          /* it may destroy the window, and t with it */
     }
-    if (!(t->d.flags & SLIT_GUI_NATIVE_TITLE))
+    if (whole)
         RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
 }
 
@@ -94,8 +94,11 @@ static LRESULT CALLBACK native_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     }
     /* Leaving high contrast, the setting changes before the system's colours do: refresh on both,
      * and always when the colours changed, which `changed` may have read. */
-    if (msg == WM_SETTINGCHANGE || msg == WM_SYSCOLORCHANGE) refresh(h, t, msg == WM_SYSCOLORCHANGE);
-    else if (t->dark && !(t->d.flags & SLIT_GUI_NATIVE_TITLE)) {
+    if (msg == WM_SETTINGCHANGE || msg == WM_SYSCOLORCHANGE) {
+        refresh(h, t, msg == WM_SYSCOLORCHANGE);
+        return CallWindowProcW(next, h, msg, wp, lp);          /* t may be gone */
+    }
+    if (t->dark && !(t->d.flags & SLIT_GUI_NATIVE_TITLE)) {
         int role = slit__native_back(msg, msg == WM_CTLCOLORSTATIC && is_class((HWND)lp, L"Edit"));
         if (role >= 0) {
             SetTextColor((HDC)wp, cref(t->look.c[IsWindowEnabled((HWND)lp) ? SLIT__C_FG : SLIT__C_MUTED]));

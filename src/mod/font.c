@@ -5,6 +5,8 @@
 #include "dialogs.h"
 #endif
 #include "../core/mod_api.h"
+#include "../core/win_core.h"
+#include "text.h"
 
 /* The first row shown so that at is among them, moving as little as possible. */
 int slit__font_top(int top, int at, int rows, int count) {
@@ -33,7 +35,7 @@ typedef struct {
     name32 face;
     slit_gui_win *w;
     struct { int at, px; HFONT f; } row[ROWS];                /* the ready faces, by place modulo ROWS; at 0: none, else place + 1 */
-    HFONT sample; name32 sample_face; int sample_px, line_h, timer;
+    HFONT sample; name32 sample_face; int sample_px, line_h, timer, wheel;
 } chooser;
 
 static void copy(wchar_t *to, const wchar_t *from) { int i = 0; for (; i < 31 && from[i]; i++) to[i] = from[i]; to[i] = 0; }
@@ -122,9 +124,8 @@ static void CALLBACK ready_one(HWND h, UINT m, UINT_PTR id, DWORD now) {
 }
 
 /* ---- the rows ---- */
-static int number(wchar_t *o, int v) { int n = v >= 1000 ? 4 : v >= 100 ? 3 : v >= 10 ? 2 : 1; for (int k = n; k--; v /= 10) o[k] = (wchar_t)(L'0' + v % 10); return n; }
 static void rows_put(slit_gui_win *w, slit__dialog_rows *x) {
-    chooser *c = (chooser *)x; slit__panel *p = slit__win_panel(w); wchar_t s[16]; int n;
+    chooser *c = (chooser *)x; slit__panel *p = slit__win_panel(w); wchar_t s[32]; int n;
     c->w = w; c->line_h = p->m.line_h;
     if (!slit__win_content_ctx(w)) slit__win_set_content(w, &ops, c);
     c->top = slit__font_top(c->top, -1, ROWS, c->count);
@@ -135,11 +136,11 @@ static void rows_put(slit_gui_win *w, slit__dialog_rows *x) {
         slit_gui_break(w);
     }
     if (c->count > ROWS) {                       /* where in the list */
-        n = number(s, c->top + 1); s[n++] = L' '; s[n++] = L'/'; s[n++] = L' '; n += number(s + n, c->count);
+        n = slit__int_text(c->top + 1, s); s[n++] = L' '; s[n++] = L'/'; s[n++] = L' '; n += slit__int_text(c->count, s + n);
         slit_gui_put(w, &(slit_gui_box){ .id = POS, .text = s, .len = n, .behaviour = SLIT_GUI_B_RANGE, .value = c->top, .max = c->count - ROWS, .width = c->width });
         slit_gui_break(w);
     }
-    n = number(s, c->points); s[n++] = L' '; s[n++] = L'p'; s[n++] = L't';
+    n = slit__int_text(c->points, s); s[n++] = L' '; s[n++] = L'p'; s[n++] = L't';
     slit_gui_put(w, &(slit_gui_box){ .id = PT, .text = s, .len = n, .behaviour = SLIT_GUI_B_RANGE, .value = c->points, .min = c->lo, .max = c->hi, .width = c->width });
     slit_gui_break(w);
     int px = slit_gui_px(w, (c->points * 96 + 36) / 72);
@@ -164,7 +165,7 @@ static bool rows_msg(slit_gui_win *w, const MSG *m, slit__dialog_rows *x) {
     chooser *c = (chooser *)x; slit__panel *p = slit__win_panel(w);
     if (!p || !c->count) return false;
     if (m->message == WM_MOUSEWHEEL) {
-        c->top = slit__font_top(c->top - (short)HIWORD(m->wParam) * 3 / WHEEL_DELTA, -1, ROWS, c->count);
+        c->top = slit__font_top(c->top - slit__wheel_step(&c->wheel, (short)HIWORD(m->wParam), WHEEL_DELTA / 3), -1, ROWS, c->count);
         slit_gui_invalidate(w);
         return true;
     }
@@ -194,7 +195,7 @@ bool slit_gui_ask_font(HWND owner, const slit_gui_dialog *d, wchar_t *face, int 
     if (!d || !face || cap < 32 || !points || *points < 1 || *points > 999) return false;
     chooser c = { .x = { .put = rows_put, .event = rows_event, .msg = rows_msg, .boxes = 40, .units = ROWS * 32 + 64 },
                   .sel = -1, .points = *points, .lo = *points < 6 ? *points : 6, .hi = *points > 72 ? *points : 72,
-                  .width = (d->width_dip ? d->width_dip : 360) - 32 };
+                  .width = slit__dialog_width(d, 1) - 32 };
     copy(c.face, face);
     list(&c);
     for (int i = 0; i < c.count; i++) if (!lstrcmpiW(c.name[i], c.face)) c.sel = i;

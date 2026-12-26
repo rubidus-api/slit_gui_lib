@@ -6,6 +6,34 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.19] - 2026-12-26
+
+### Security
+
+- `dwmapi.dll`, `shcore.dll` and `imm32.dll` are taken from the system folder only. Before, a file of that name
+  beside the program would have been loaded.
+
+### Fixed
+
+- Crashes when the program lets go of a window in the middle of a call: `slit_gui_detach` while the list of a choice
+  is open or closing, a window destroyed by a handler that `slit_gui_hide` reaches by moving the focus, and a window
+  destroyed in the `changed` callback of the `native` module.
+- A window is no longer blank when a buffer or a choice is longer than `text_units` allows for, or when a long text
+  takes more lines than there was room for: what fits is shown.
+- An edit box takes no more than its buffer holds; before, the rest was cut at the commit without a word.
+- `slit_gui_edit_open` while another box is open commits that one first; its text was lost. On the box that is open
+  it changes nothing.
+- The program's buffer keeps its text if Windows cannot make the native edit box.
+- If `describe` changes the list while the mouse button is down, the release no longer presses the box that is now
+  at that place. A box of another kind that takes the id of the edited box closes the edit.
+- A child window follows the DPI of its parent window when that moves to another monitor.
+- A `describe` that lets messages run no longer mixes old and new boxes.
+- A dialog ends at once when its owner is destroyed by a message from another thread. Dialogs with a text box or a
+  list are at least 160 DIPs wide.
+- The font chooser follows the small steps of a precise touchpad.
+- A `KEYS` box with room for one more unit no longer keeps the second half of a character that needs two.
+- The package's `README.txt` names the modules and every example; it still said that only the core was in it.
+
 ## [0.0.18] - 2026-12-26
 
 ### Changed

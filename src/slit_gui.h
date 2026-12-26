@@ -40,8 +40,9 @@ typedef struct slit_gui_box {
     COLORREF swatch;                /* the fill with SWATCH; the text turns black or white */
     int value, min, max, step;      /* TOGGLE, RADIO, TAB: 0 or 1; CHOICE: min..max; RANGE */
     int group;                      /* RADIO and TAB: one chosen per group */
-    const wchar_t *const *choices;  /* CHOICE: the texts of min..max */
-    wchar_t *buf; int cap;          /* EDIT, KEYS: the program's buffer, 0-terminated */
+    const wchar_t *const *choices;  /* CHOICE: the texts of min..max; kept, not copied: valid until the next describe */
+    wchar_t *buf; int cap;          /* EDIT, KEYS: the program's buffer, 0-terminated; valid until a describe without its box, and
+                                       that box's last EDIT event, are over */
     int width;                      /* DIPs; 0: the text's width. Fixed widths make columns */
     const wchar_t *accept;          /* KEYS: the characters it takes (kept, not copied); 0: any printable */
 } slit_gui_box;

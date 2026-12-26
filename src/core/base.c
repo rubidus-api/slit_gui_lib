@@ -18,12 +18,6 @@ int slit__px(int dip, int dpi) {
     int q = dip / 96, r = dip % 96;
     return clamp_int((long long)q * dpi + floordiv(r * dpi + 48, 96));
 }
-int slit__dip(int px, int dpi) {
-    if (dpi <= 0) return px;
-    if (dpi > 9600) dpi = 9600;
-    int q = px / dpi, r = px % dpi;
-    return clamp_int((long long)q * 96 + floordiv(r * 96 + dpi / 2, dpi));
-}
 unsigned slit__scale_u32(unsigned a, unsigned b, unsigned d, int round) {
     if (d == 0) return 0;
     if (a > d) a = d;
@@ -45,56 +39,37 @@ int slit__align_up(int v, int u) {
     return (unsigned)v > (unsigned)SLIT__INT_MAX - add ? SLIT__INT_MAX : (int)((unsigned)v + add);
 }
 
-slit__rect slit__rect_px(slit__rect d, int dpi) {
-    return (slit__rect){ slit__px(d.l, dpi), slit__px(d.t, dpi), slit__px(d.r, dpi), slit__px(d.b, dpi) };
-}
 int slit__border_px(int w, int dpi) {
     if (w <= 0) return 0;
     int p = slit__px(w, dpi);
     return p < 1 ? 1 : p;
 }
-slit__rect slit__inset(slit__rect r, int by) { return (slit__rect){ r.l + by, r.t + by, r.r - by, r.b - by }; }
 int slit__rect_has(slit__rect r, int x, int y) { return x >= r.l && x < r.r && y >= r.t && y < r.b; }
 
 slit__rect slit__place_popup(slit__rect anchor, int w, int h, slit__rect work) {
+    if (anchor.t < work.t) anchor.t = work.t;    /* so that no difference below overflows */
+    if (anchor.b > work.b) anchor.b = work.b;
     int x = anchor.l, y = anchor.b;
-    if (y + h > work.b) {
+    if (y > work.b - h) {
         if (anchor.t - h >= work.t) y = anchor.t - h;
         else y = (anchor.t - work.t) > (work.b - anchor.b) ? work.t : work.b - h;
     }
-    if (y + h > work.b) y = work.b - h;
+    if (y > work.b - h) y = work.b - h;
     if (y < work.t) y = work.t;
-    if (x + w > work.r) x = work.r - w;
+    if (x > work.r - w) x = work.r - w;
     if (x < work.l) x = work.l;
     return (slit__rect){ x, y, x + w, y + h };
 }
 
 /* ---- the arena ---- */
-void slit__arena_init(slit__arena *a, void *mem, size_t cap) { a->mem = mem; a->cap = cap; a->lo = 0; a->hi = cap; }
-void slit__arena_reset(slit__arena *a) { a->lo = 0; a->hi = a->cap; }
-size_t slit__arena_used(const slit__arena *a) { return a->lo + (a->cap - a->hi); }
+void slit__arena_init(slit__arena *a, void *mem, size_t cap) { a->mem = mem; a->cap = cap; a->used = 0; }
 void *slit__arena_items(slit__arena *a, size_t n) {
-    if (!a || !a->mem || a->lo > a->hi) return NULL;
-    size_t rem = a->hi - a->lo, pad = (8u - (a->lo & 7u)) & 7u;
+    if (!a || !a->mem) return NULL;
+    size_t rem = a->cap - a->used, pad = (8u - (a->used & 7u)) & 7u;
     if (pad > rem || n > rem - pad) return NULL;
-    size_t at = a->lo + pad;
-    a->lo = at + n;
+    size_t at = a->used + pad;
+    a->used = at + n;
     return a->mem + at;
-}
-wchar_t *slit__arena_text(slit__arena *a, const wchar_t *s, int n) {
-    if (!a || !a->mem || n < 0 || (n > 0 && !s) || a->lo > a->hi) return NULL;
-    size_t max_n = (~(size_t)0) / sizeof(wchar_t) - 1;
-    if ((size_t)n > max_n) return NULL;
-    size_t bytes = ((size_t)n + 1) * sizeof(wchar_t);
-    if (bytes > a->hi) return NULL;
-    size_t at = (a->hi - bytes) & ~(sizeof(wchar_t) - 1);
-    size_t pad = (sizeof(wchar_t) - (a->lo & (sizeof(wchar_t) - 1))) & (sizeof(wchar_t) - 1);
-    if (pad > a->hi - a->lo || at < a->lo + pad) return NULL;
-    wchar_t *t = (wchar_t *)(void *)(a->mem + at);
-    for (int i = 0; i < n; i++) t[i] = s[i];
-    t[n] = 0;
-    a->hi = at;
-    return t;
 }
 
 /* ---- UTF-16 <-> UTF-8 ---- */
@@ -163,7 +138,6 @@ static const unsigned short lin[256] = {   /* sRGB to linear, x 65535 (WCAG 2) *
 static unsigned luma_raw(unsigned rgb) {
     return 2126u * lin[(rgb >> 16) & 255] + 7152u * lin[(rgb >> 8) & 255] + 722u * lin[rgb & 255];
 }
-int slit__luma(unsigned rgb) { return (int)((luma_raw(rgb) + 32767u) / 65535u); }   /* x 10000 */
 /* The contrast ratio x 100 of two colours, larger over smaller: 100 (1:1) to 2100 (21:1). */
 int slit__contrast100(unsigned a, unsigned b) {
     unsigned la = luma_raw(a), lb = luma_raw(b);

@@ -1,4 +1,4 @@
-/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/mod/capture.c tests/rec_port.c */
+/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/panel_paint.c src/core/panel_input.c src/mod/capture.c tests/rec_port.c */
 /* M2 capture module (RFC-0001 D6): key naming, capture activation, chords, standalone R-Ctrl/R-Alt, cancel, and rebuilds. */
 #include "t.h"
 #include "../src/core/mod_api.h"
@@ -52,14 +52,14 @@ static void capture_flow(void) {
     slit__panel_metrics(&p, 16, 8, 96, 1);
     p.look = &slit__look_light;
     slit__panel_init(&p);
-    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 200 }) == 0, "capture layout ok");
+    CHECK((slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 200 }), p.nfrag > 0), "capture layout ok");
     CHECK(weq(it[0].text, L"Shift+Space"), "initial formatted label: %s", u8(it[0].text));
 
     /* 1. Enter starts capture, rebuild shows "Press key..." and EDIT_BG + RING paint */
     slit__event E;
     CHECK(slit__panel_key(&p, &P, SLIT__K_ENTER, 0, &E) == 1 && E.kind == 0 && p.capturing == 0,
           "Enter enters capture mode");
-    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 200 }) == 0 && weq(it[0].text, L"Press key..."),
+    CHECK((slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 200 }), p.nfrag > 0) && weq(it[0].text, L"Press key..."),
           "active capture shows prompt: %s", u8(it[0].text));
     rec_port_clear(&rp);
     slit__panel_paint(&p, &P);
@@ -106,7 +106,7 @@ static void capture_flow(void) {
 
     CHECK(slit__panel_key(&p, &P, SLIT__K_ENTER, 0, &E) == 1 && p.capturing == 0, "enter capture before rebuild");
     bx[0].behaviour = SLIT__B_NONE;
-    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 200 }) == 0 && p.capturing < 0,
+    CHECK((slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 200 }), p.nfrag > 0) && p.capturing < 0,
           "rebuild removing capture box cancels capturing");
 }
 

@@ -4,8 +4,8 @@
 #ifndef SLIT_REC_PORT_H
 #define SLIT_REC_PORT_H
 #include "../src/core/port.h"
-typedef struct { char log[16384]; int len; int unit, line; unsigned now; int timer_id; unsigned timer_ms;
-                 int edit_open; wchar_t edit[256]; } rec_port;   /* edit: the native box's text */
+typedef struct { char log[16384]; int len; int unit, line;
+                 int edit_open, cap; wchar_t edit[256]; } rec_port;   /* edit: the native box's text; cap: of its buffer */
 slit__port rec_port_make(rec_port *r, int unit, int line);
 void rec_port_clear(rec_port *r);
 #endif

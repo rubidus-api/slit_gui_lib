@@ -3,6 +3,7 @@
  * platform-free. Linked only by executables that call it. No CRT. */
 #include "../slit_gui.h"
 #include "../core/base.h"
+#include "text.h"
 
 enum { CAP = SLIT_GUI_VALUE_CAP, NAME_CAP = 64 };
 
@@ -15,13 +16,7 @@ static int vend(vout *d) {                       /* the length, or -1 if it did 
     d->o[d->n < d->cap ? d->n : d->cap - 1] = 0;
     return d->n < d->cap ? d->n : -1;
 }
-static void vint(vout *d, int v) {
-    wchar_t s[12]; int k = 11; unsigned u = v < 0 ? 0u - (unsigned)v : (unsigned)v;
-    s[k] = 0;
-    do s[--k] = (wchar_t)(L'0' + u % 10u); while (u /= 10u);
-    if (v < 0) s[--k] = L'-';
-    vadd(d, s + k);
-}
+static void vint(vout *d, int v) { wchar_t s[12]; slit__int_text(v, s); vadd(d, s); }
 static int blank(wchar_t c) { return c == L' ' || c == L'\t'; }
 static wchar_t low(wchar_t c) { return c >= L'A' && c <= L'Z' ? (wchar_t)(c + 32) : c; }
 static int begins(const wchar_t *s, const wchar_t *with, int n) {   /* how far s goes on after with, or -1 */
@@ -47,9 +42,7 @@ int slit__value_text(const slit_gui_value *v, int iv, const wchar_t *tv, wchar_t
         vadd(&d, v->choices[iv]); break;
     case SLIT_GUI_V_TEXT: vadd(&d, tv); break;
     case SLIT_GUI_V_COLOR: {
-        wchar_t s[8] = L"#";
-        for (int k = 0; k < 6; k++) s[k + 1] = L"0123456789abcdef"[(unsigned)iv >> (k / 2 * 8 + (k % 2 ? 0 : 4)) & 15u];
-        s[7] = 0; vadd(&d, s); break;
+        wchar_t s[8]; slit__rgb_text((unsigned)iv, s); vadd(&d, s); break;
     }
     case SLIT_GUI_V_FONT: vadd(&d, tv); vadd(&d, L", "); vint(&d, iv); vadd(&d, L" pt"); break;
     default: return -1;
@@ -94,15 +87,9 @@ int slit__value_parse(const slit_gui_value *v, const wchar_t *s, int n, int *iv,
         return number(s, n, 0, 0, 0, iv) && *iv >= 0 && *iv < v->choice_count;
     }
     case SLIT_GUI_V_COLOR: {
-        unsigned c = 0;
         if (n != 7 || s[0] != L'#') return 0;
-        for (int k = 0; k < 6; k++) {
-            wchar_t x = low(s[k + 1]);
-            int h = x >= L'0' && x <= L'9' ? x - L'0' : x >= L'a' && x <= L'f' ? x - L'a' + 10 : -1;
-            if (h < 0) return 0;
-            c |= (unsigned)h << (k / 2 * 8 + (k % 2 ? 0 : 4));
-        }
-        *iv = (int)c; return 1;
+        *iv = slit__rgb_parse(s + 1);
+        return *iv >= 0;
     }
     case SLIT_GUI_V_FONT: {
         int at = n - 1;

@@ -15,8 +15,7 @@ int main(void) {
           "fit never splits a pair");
     p.fill(p.ctx, (slit__rect){ 0, 0, 10, 5 }, 0x1e1e20);
     p.text(p.ctx, (slit__rect){ 1, 2, 3, 4 }, L"한글", 2, SLIT__FONT_KEY, 0xffffff, SLIT__TEXT_HIDEPREFIX);
-    p.clip(p.ctx, NULL); p.timer(p.ctx, 3, 500);
-    CHECK(!strcmp(r.log, "fill 0 0 10 5 #1e1e20\ntext 1 2 3 4 f2 #ffffff 1 \"\xed\x95\x9c\xea\xb8\x80\"\nclip none\ntimer 3 500\n"), "log:\n%s", r.log);
-    CHECK(r.timer_id == 3 && r.timer_ms == 500, "timer kept");
+    p.clip(p.ctx, NULL);
+    CHECK(!strcmp(r.log, "fill 0 0 10 5 #1e1e20\ntext 1 2 3 4 f2 #ffffff 1 \"\xed\x95\x9c\xea\xb8\x80\"\nclip none\n"), "log:\n%s", r.log);
     return T_END("test_port");
 }

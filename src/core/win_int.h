@@ -1,0 +1,64 @@
+/* What the parts of the window share: win.c (the public calls and the messages) and win_gdi.c. */
+#ifndef SLIT_WIN_INT_H
+#define SLIT_WIN_INT_H
+#include "../slit_gui.h"
+#include "win_core.h"
+#include "mod_api.h"
+
+typedef slit_gui_win slit__win;
+
+struct slit_gui_win {
+    HWND hwnd, edit; WNDPROC edit_old; unsigned edit_flags;
+    slit__rect edit_rect;
+    slit_gui_desc d;
+    DWORD thread, ime_ext_at; int full;
+    slit__port port; slit__panel panel; slit__look look;
+    HDC mdc; HBITMAP back, back_old; int back_w, back_h;
+    HFONT font[SLIT__FONT_COUNT]; int font_h[SLIT__FONT_COUNT];
+    int dpi, theme, ime_note, ime_ext, in_key, in_change, committing, setting_edit, describing, stale, closing, owned_hwnd;
+    int focus_seen;                         /* the first keyboard focus opens a focused EDIT box */
+    slit__life life; int wheel_acc, hwheel_acc, tracking_mouse, alt_used, win_drag;
+    POINT drag_pt; RECT drag_win;
+    slit__win *dd;
+    int dd_id, dd_index, dd_min, dd_max, dd_val, dd_width_dip, dd_need_boxes;
+    const wchar_t *const *dd_choices;
+    int max_boxes, text_cap, text_used;
+    wchar_t *text, status[128];
+    slit__width *widths; int width_cap;     /* texts measured before; emptied with new fonts */
+    const slit__uia_ops *uia_ops;
+    void *uia_ctx;
+    const slit__hook_ops *hook_ops;
+    void *hook_ctx;
+    const slit__content_ops *content_ops;
+    void *content_ctx;
+};
+
+static inline int is_focusable_popup(const slit__win *w) {
+    return w->d.kind == SLIT_GUI_POPUP && (w->d.flags & SLIT_GUI_FOCUSABLE);
+}
+static inline int is_interactive_host(const slit__win *w) {
+    return w->d.kind == SLIT_GUI_PANEL || w->d.kind == SLIT_GUI_CHILD || is_focusable_popup(w);
+}
+
+static inline unsigned cref(unsigned rgb) { return (rgb >> 16 & 0xFF) | (rgb & 0xFF00) | (rgb & 0xFF) << 16; }
+static inline unsigned rgbof(COLORREF c) { return cref((unsigned)c); }   /* the same swap both ways */
+
+void slit__g_fill(void *ctx, slit__rect r, unsigned rgb);
+void slit__g_text(void *ctx, slit__rect r, const wchar_t *s, int n, int font, unsigned rgb, unsigned flags);
+void slit__g_clip(void *ctx, const slit__rect *r);
+int slit__g_measure(void *ctx, const wchar_t *s, int n, int font, int *lh);
+int slit__g_fit(void *ctx, const wchar_t *s, int n, int font, int max_px);
+int slit__g_content(void *ctx, const void *content, slit__rect *r, const wchar_t *s, int n, unsigned rgb, unsigned flags);
+void slit__edit_drop(slit__win *w);
+void slit__g_edit_open(void *ctx, slit__rect r, const wchar_t *s, int cap, unsigned flags);
+int slit__g_edit_text(void *ctx, wchar_t *buf, int cap);
+void slit__g_edit_close(void *ctx);
+void slit__read_look(slit__win *w);
+void *slit__resolve_proc(void *volatile *slot, const wchar_t *dll, const char *name, int load);
+int slit__dpi_of(HWND h);
+int slit__dpi_of_monitor(HMONITOR mon);
+void slit__make_fonts(slit__win *w);
+LRESULT CALLBACK slit__edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp);
+void slit__back_buffer(slit__win *w, int cw, int ch);
+
+#endif

@@ -25,6 +25,9 @@ for e in "$root"/examples/*.c; do n=$(basename "$e" .c); [ "$n" = nocrt ] || cp 
 mkdir -p "$stage/resources"; cp "$root/resources/slit_gui.ico" "$stage/resources/"      # for examples/pictures.rc
 cp "$root/LICENSE" "$stage/"
 sed "s/@VERSION@/$ver/" "$root/scripts/dist-readme.txt" > "$stage/README.txt"
+for n in $(ls "$root/examples" | sed -n 's/\.c$/.exe/p' | grep -v '^nocrt') $(ls "$root/src/mod" | sed -n 's/\.c$//p' | grep -v '^probe$'); do
+  grep -q "^  $n " "$stage/README.txt" || { echo "dist: FAIL, scripts/dist-readme.txt does not name $n" >&2; exit 1; }
+done
 # the examples include ../src/slit_gui.h in the source tree; in the package it is ../include
 sed -i 's|#include "../src/slit_gui.h"|#include "../include/slit_gui.h"|' "$stage/examples/drive.h"
 rm -f "$dist/$name.zip"; rm -rf "$dist/$name"

@@ -1,4 +1,4 @@
-/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/mod/uia.c tests/rec_port.c */
+/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/panel_paint.c src/core/panel_input.c src/mod/uia.c tests/rec_port.c */
 /* M2 uia module (RFC-0001 D12): platform-free name builder and password flag for the single
  * IRawElementProviderSimple. Does not link src/mod/capture.c, proving zero cross-module coupling. */
 #include "t.h"
@@ -35,7 +35,7 @@ static void setup(slit__box *boxes, int n) {
     slit__panel_metrics(&p, 16, 8, 96, 0);
     p.look = &slit__look_light;
     slit__panel_init(&p);
-    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 480, 240 }) == 0, "layout");
+    CHECK((slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 480, 240 }), p.nfrag > 0), "layout");
 }
 
 static int stub_cap_label(const slit__box *b, int active, wchar_t *out, int cap) {

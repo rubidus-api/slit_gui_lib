@@ -13,7 +13,13 @@ static const slit__item BRK = { .kind = SLIT__BREAK }, FIL = { .kind = SLIT__FIL
 static slit__frag F[64]; static int L;
 static int run(const slit__item *it, int n, int width) {
     slit__flow_metrics m = { width, 20, 4, 4, 0, 0 };
-    return slit__flow(&P, it, n, &m, F, 64, &L);
+    return slit__flow(&P, it, n, &m, 0, F, 64, &L);
+}
+static void far_right(void) {        /* RFC-0005 A01: no sum of widths leaves an int */
+    slit__item it[4] = { B(L"a"), B(L"b"), B(L"c"), B(L"d") }; slit__flow_metrics m = { 100, 20, 4, 4, 8, 32 };
+    for (int i = 0; i < 4; i++) it[i].width = 0x7FFFFFFF;
+    int n = slit__flow(&P, it, 4, &m, 1, F, 64, &L);
+    CHECK(n == 4 && L == 1 && F[0].r.r == 0x00FFFFFF && F[3].r.l > 0 && F[3].r.r > F[3].r.l, "endless boxes on one line: %d..%d", F[3].r.l, F[3].r.r);
 }
 static int is(int k, int item, int l, int t, int r, int b) {
     return F[k].item == item && F[k].r.l == l && F[k].r.t == t && F[k].r.r == r && F[k].r.b == b;
@@ -92,8 +98,8 @@ static void long_text(void) {
 static void capacity(void) {
     slit__item it[] = { B(L"a"), B(L"b"), B(L"c") };
     slit__flow_metrics m = { 100, 20, 4, 4, 0, 0 };
-    CHECK(slit__flow(&P, it, 3, &m, F, 2, &L) == -1, "too small a frag array is -1");
-    CHECK(slit__flow(&P, it, 0, &m, F, 2, &L) == 0 && L == 0, "nothing: no lines");
+    CHECK(slit__flow(&P, it, 3, &m, 0, F, 2, &L) == 2 && L == 1, "too small a frag array: what fits");
+    CHECK(slit__flow(&P, it, 0, &m, 0, F, 2, &L) == 0 && L == 0, "nothing: no lines");
 }
 
 static void scrolling(void) {
@@ -130,7 +136,7 @@ static void grid_tabs(void) {
      * "Volume" = 56 -> 60; next starts at align_up(60 + 8, 48) = 96. */
     slit__flow_metrics m = { 240, 24, 4, 8, 12, 48 };
     slit__item it[] = { B(L"Name"), B(L"abc"), BRK, B(L"Volume"), B(L"x"), BRK, B(L"Row"), FIL, B(L"end") };
-    int n = slit__flow(&P, it, 9, &m, F, 64, &L);
+    int n = slit__flow(&P, it, 9, &m, 0, F, 64, &L);
     CHECK(n == 7 && L == 3, "grid_tabs lines: %d frags %d", L, n);
     CHECK(F[0].r.r == 48 && F[1].r.l == 96, "Name rounds to 48, next snaps to 96: r=%d l=%d", F[0].r.r, F[1].r.l);
     CHECK(F[2].r.r == 60 && F[3].r.l == 96, "Volume rounds to 60, next snaps to 96: r=%d l=%d", F[2].r.r, F[3].r.l);
@@ -139,11 +145,11 @@ static void grid_tabs(void) {
     /* fixed width preserved verbatim; wrapping respects tab stop */
     slit__item fx = B(L"a"); fx.width = 25;
     slit__item wrap_it[] = { fx, B(L"123456789012") };   /* fx=25 -> tab 48; 104 px fits in 240-48, fails in 120-48 */
-    n = slit__flow(&P, wrap_it, 2, &(slit__flow_metrics){ 120, 24, 4, 8, 12, 48 }, F, 64, &L);
+    n = slit__flow(&P, wrap_it, 2, &(slit__flow_metrics){ 120, 24, 4, 8, 12, 48 }, 0, F, 64, &L);
     CHECK(n == 2 && L == 2 && F[0].r.r == 25 && F[1].r.l == 0 && F[1].line == 1, "fixed width kept, wrap resets to x=0");
     /* near-width auto box clamps at m.width instead of overflowing past width */
     slit__item full = B(L"1234567890123");   /* 13*8+8 = 112 in width 116 -> align_up(112,12)=120 -> clamped to 116 */
-    n = slit__flow(&P, &full, 1, &(slit__flow_metrics){ 116, 24, 4, 8, 12, 48 }, F, 64, &L);
+    n = slit__flow(&P, &full, 1, &(slit__flow_metrics){ 116, 24, 4, 8, 12, 48 }, 0, F, 64, &L);
     CHECK(n == 1 && L == 1 && F[0].r.r == 116, "near-width clamps to m.width: %d", F[0].r.r);
 }
 
@@ -177,7 +183,7 @@ static void audit_l2_flow(void) {
 static void no_wrap_and_hbar(void) {
     slit__flow_metrics m = { 80, 20, 4, 4, 12, 0 };
     slit__item it[] = { B(L"alpha"), B(L"beta"), FIL, B(L"gamma"), BRK, B(L"longwordoutsideview") };
-    int n = slit__flow_ex(&P, it, 6, &m, 1, F, 64, &L);
+    int n = slit__flow(&P, it, 6, &m, 1, F, 64, &L);
     CHECK(n == 5 && L == 2, "no_wrap preserves explicit lines: n %d lines %d", n, L);
     CHECK(F[0].line == 0 && F[1].line == 0 && F[3].line == 0 && F[3].r.r > 80, "line 0 stays unwrapped: right %d", F[3].r.r);
     CHECK(F[2].r.l == F[2].r.r, "fill collapses to zero on overflowing line: %d..%d", F[2].r.l, F[2].r.r);
@@ -208,6 +214,6 @@ static void no_wrap_and_hbar(void) {
 
 int main(void) {
     P = rec_port_make(&rp, 8, 16);
-    wraps(); breaks(); fills(); fixed_width(); long_text(); capacity(); scrolling(); hits(); grid_tabs(); audit_l2_flow(); no_wrap_and_hbar();
+    wraps(); breaks(); fills(); fixed_width(); long_text(); capacity(); scrolling(); hits(); grid_tabs(); audit_l2_flow(); no_wrap_and_hbar(); far_right();
     return T_END("test_flow");
 }

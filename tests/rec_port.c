@@ -41,12 +41,11 @@ static int fit(void *ctx, const wchar_t *s, int n, int font, int max_px) {
     }
     return i;
 }
-static unsigned clock_ms(void *ctx) { return ((rec_port *)ctx)->now; }
-static void timer(void *ctx, int id, unsigned ms) { rec_port *r = ctx; r->timer_id = id; r->timer_ms = ms; put(ctx, "timer %d %u\n", id, ms); }
 
-static void edit_open(void *ctx, slit__rect q, const wchar_t *s, int n, unsigned flags) {
-    rec_port *r = ctx; char u[512]; int k = 0; u[0] = 0;
+static void edit_open(void *ctx, slit__rect q, const wchar_t *s, int cap, unsigned flags) {
+    rec_port *r = ctx; char u[512]; int k = 0, n = 0; u[0] = 0; r->cap = cap;
     if (s) {
+        while (s[n]) n++;
         k = slit__utf8_from16(u, sizeof u, s, n);
         if (n > 255) n = 255;
         memcpy(r->edit, s, (size_t)n * sizeof *s); r->edit[n] = 0;
@@ -63,6 +62,6 @@ static void edit_close(void *ctx) { ((rec_port *)ctx)->edit_open = 0; put(ctx, "
 
 slit__port rec_port_make(rec_port *r, int unit, int line) {
     memset(r, 0, sizeof *r); r->unit = unit; r->line = line;
-    return (slit__port){ r, fill, text, content, clip, measure, fit, clock_ms, timer, edit_open, edit_text, edit_close };
+    return (slit__port){ r, fill, text, content, clip, measure, fit, edit_open, edit_text, edit_close };
 }
 void rec_port_clear(rec_port *r) { r->len = 0; r->log[0] = 0; }

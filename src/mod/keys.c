@@ -42,7 +42,9 @@ int slit__keys_feed(slit__panel *p, unsigned vk, unsigned ch, unsigned mods, sli
         while (*a && (unsigned)*a != ch) a++;
         if (!*a) return 1;                                                  /* refused: eaten */
     }
-    int room = (ch >= 0xD800u && ch <= 0xDBFFu) ? 2 : 1;                   /* a high surrogate keeps room for its pair */
+    int low = ch >= 0xDC00u && ch <= 0xDFFFu;                              /* the second half goes only after a first */
+    if (low && !(n > 0 && b->buf[n - 1] >= 0xD800u && b->buf[n - 1] <= 0xDBFFu)) return 1;
+    int room = (ch >= 0xD800u && ch <= 0xDBFFu) ? 2 : 1;                   /* a first half keeps room for its second */
     if (n + room > b->cap - 1) return 1;                                    /* full: eaten */
     b->buf[n] = (wchar_t)ch; b->buf[n + 1] = 0;
     return ends(e, b, 0);

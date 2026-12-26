@@ -1,4 +1,4 @@
-/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/mod/hook.c tests/rec_port.c */
+/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/panel_paint.c src/core/panel_input.c src/mod/hook.c tests/rec_port.c */
 /* M2 hook module (RFC-0001 D7): platform-free low-level navigation hook decision state machine
  * (injected pass, Ctrl/Alt/Win pass, disjoint key groups, exact key-down/key-up pairing, reset)
  * and digit-key PRESS box activation. */
@@ -106,7 +106,7 @@ static void digit_routing(void) {
     slit__panel_metrics(&p, 16, 8, 96, 0);
     p.look = &slit__look_light;
     slit__panel_init(&p);
-    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 120 }) == 0, "layout mnemonics");
+    CHECK((slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 120 }), p.nfrag > 0), "layout mnemonics");
 
     CHECK(slit__hook_digit(&p, '1', &e) == 1 && e.kind == SLIT__B_PRESS && e.id == 10 && p.focus == 0,
           "digit '1' triggers &1");
@@ -125,7 +125,7 @@ static void digit_routing(void) {
     slit__panel_metrics(&p, 16, 8, 96, 0);
     p.look = &slit__look_light;
     slit__panel_init(&p);
-    CHECK(slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 120 }) == 0, "layout plain");
+    CHECK((slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 320, 120 }), p.nfrag > 0), "layout plain");
 
     CHECK(slit__hook_digit(&p, '2', &e) == 1 && e.kind == SLIT__B_PRESS && e.id == 101 && p.focus == 1,
           "positional digit '2' hits 2nd PRESS box");

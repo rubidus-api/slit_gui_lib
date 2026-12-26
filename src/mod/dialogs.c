@@ -63,7 +63,8 @@ typedef struct {
     int done, result;
 } dlg;
 
-static void finish(dlg *c, int result) { if (!c->done) { c->done = 1; c->result = result; } }
+/* The empty message wakes the loop: a sent message may have ended the dialog. */
+static void finish(dlg *c, int result) { if (!c->done) { c->done = 1; c->result = result; PostMessageW(NULL, WM_NULL, 0, 0); } }
 /* Before the dialog goes, so that Windows gives the focus back to the owner. */
 static void free_owner(dlg *c) { if (c->owner) EnableWindow(c->owner, TRUE); c->owner = NULL; }
 
@@ -172,12 +173,15 @@ static void dlg_loop(dlg *c, HWND h) {
     }
 }
 
+int slit__dialog_width(const slit_gui_dialog *d, int rows) {
+    return !d->width_dip ? 360 : rows && d->width_dip < 160 ? 160 : d->width_dip;
+}
 int slit__dialog_run(HWND owner, const slit_gui_dialog *d, slit__dialog_rows *x) {
     static const wchar_t *const ok[] = { L"OK" };
     if (!d || d->count < 0 || d->count > 4 || (d->count && !d->buttons) || d->width_dip < 0) return -1;
     dlg c = { .d = d, .title = d->title ? d->title : L"", .text = d->text ? d->text : L"",
               .buttons = d->count ? d->buttons : ok, .count = d->count ? d->count : 1,
-              .width = d->width_dip ? d->width_dip : 360, .x = x, .result = -1 };
+              .width = slit__dialog_width(d, x != NULL), .x = x, .result = -1 };
     c.def = d->def > 0 && d->def < c.count ? d->def : 0;
     c.cancel = slit__dialog_cancel(c.count, c.def, d->cancel);
     int lines = 1, units = 64;
@@ -231,7 +235,7 @@ bool slit_gui_ask_text(HWND owner, const slit_gui_dialog *d, wchar_t *buf, int c
     if (!tmp) return false;
     for (int i = 0; i < cap - 1 && buf[i]; i++) tmp[i] = buf[i];
     int def = d->def > 0 && d->def < d->count ? d->def : 0;
-    ask a = { { .put = ask_put, .event = ask_event, .boxes = 2, .focus = SLIT__DIALOG_ID }, tmp, cap, edit_flags, d->width_dip ? d->width_dip : 360 };
+    ask a = { { .put = ask_put, .event = ask_event, .boxes = 2, .focus = SLIT__DIALOG_ID }, tmp, cap, edit_flags, slit__dialog_width(d, 1) };
     bool yes = slit__dialog_run(owner, d, &a.x) == def;
     if (yes) for (int i = 0; i < cap; i++) buf[i] = tmp[i];
     for (int i = 0; i < cap; i++) ((volatile wchar_t *)tmp)[i] = 0;   /* it may be a password */

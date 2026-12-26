@@ -11,17 +11,14 @@ enum { SLIT_GUI_MOD_SHIFT = 0x00010000u, SLIT_GUI_MOD_CTRL = 0x00020000u,
        SLIT_GUI_MOD_ALT   = 0x00040000u, SLIT_GUI_MOD_WIN  = 0x00080000u };
 int slit_gui_key_name(unsigned vk_mods, wchar_t *out, int cap);
 #endif
+#include "text.h"
 
 typedef struct { wchar_t *o; int cap, n; } kout;
 static void kadd(kout *w, const wchar_t *s) {
     if (!s) return;
     for (int i = 0; s[i]; i++) { if (w->n < w->cap) w->o[w->n] = s[i]; w->n++; }
 }
-static void kadd_u(kout *w, unsigned v) {
-    wchar_t d[12]; int k = 12;
-    do d[--k] = (wchar_t)(L'0' + v % 10u); while (v /= 10u);
-    while (k < 12) { if (w->n < w->cap) w->o[w->n] = d[k]; w->n++; k++; }
-}
+static void kadd_u(kout *w, unsigned v) { wchar_t d[12]; slit__int_text((int)v, d); kadd(w, d); }
 
 static const struct { unsigned short vk; const wchar_t *name; } vk_names[] = {
     { 0x08, L"Backspace" }, { 0x09, L"Tab" }, { 0x0D, L"Enter" },

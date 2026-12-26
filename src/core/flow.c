@@ -38,13 +38,16 @@ static int next_x(const flow *s) {
     return x;
 }
 
+enum { SLIT__FAR = 0x00FFFFFF };       /* no box is wider or starts further right: sums stay in an int */
 static int put(flow *s, int item, int start, int len, int w) {
     if (s->n == s->cap) return 0;
+    if (w > SLIT__FAR) w = SLIT__FAR;
     if (len < 0) {
         if (s->n > s->first) s->x += s->m->gap;
     } else {
         s->x = next_x(s);
     }
+    if (s->x > SLIT__FAR) s->x = SLIT__FAR;
     int t = s->line * s->m->line_h;
     s->f[s->n++] = (slit__frag){ item, start, len, s->line, { s->x, t, s->x + w, t + s->m->line_h } };
     s->x += w;
@@ -64,15 +67,15 @@ static int cut(flow *s, const slit__item *it, int start, int avail, int line_emp
     return (is_high(it->text[start]) && len > 1) ? 2 : 1;   /* nothing fits: one character anyway */
 }
 
-int slit__flow_ex(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
-                  int no_wrap, slit__frag *frags, int cap, int *lines) {
+int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
+               int no_wrap, slit__frag *frags, int cap, int *lines) {
     flow s = { p, m, frags, cap, 0, 0, 0, 0, 0 };
     int any = 0;
     for (int i = 0; i < n; i++) {
         const slit__item *a = &it[i];
         if (a->kind == SLIT__BREAK) { end_line(&s); any = 1; continue; }
         if (a->kind == SLIT__FILL) {
-            if (!put(&s, i, 0, -1, 0)) return -1;
+            if (!put(&s, i, 0, -1, 0)) goto full;
             s.fills++; any = 1; continue;
         }
         int raw = a->width > 0 ? a->width : text_w(&s, a, 0, a->len);
@@ -82,37 +85,33 @@ int slit__flow_ex(const slit__port *p, const slit__item *it, int n, const slit__
             if (!no_wrap && w > m->width) w = m->width;
         }
         if (no_wrap) {
-            if (!put(&s, i, 0, a->len, w)) return -1;
+            if (!put(&s, i, 0, a->len, w)) goto full;
             any = 1; continue;
         }
         int room = m->width - next_x(&s);
         if (w <= room || (s.n == s.first && a->width > 0)) {         /* fits (a fixed box is never cut) */
-            if (!put(&s, i, 0, a->len, w)) return -1;
+            if (!put(&s, i, 0, a->len, w)) goto full;
             any = 1; continue;
         }
         if (w <= m->width || a->width > 0) {                     /* fits a line of its own */
             end_line(&s);
-            if (!put(&s, i, 0, a->len, w)) return -1;
+            if (!put(&s, i, 0, a->len, w)) goto full;
             any = 1; continue;
         }
         for (int start = 0; start < a->len;) {                   /* wider than a line: cut it */
             room = m->width - next_x(&s);
             int k = cut(&s, a, start, room - 2 * m->pad, s.n == s.first);
             if (k == 0) { end_line(&s); continue; }
-            if (!put(&s, i, start, k, text_w(&s, a, start, k))) return -1;
+            if (!put(&s, i, start, k, text_w(&s, a, start, k))) goto full;
             start += k; any = 1;
             if (start < a->len) end_line(&s);
         }
     }
+full:                                            /* no room for more: what fits is shown */
     if (s.n > s.first) end_line(&s);
     else if (!any) s.line = 0;
     *lines = s.line;
     return s.n;
-}
-
-int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
-               slit__frag *frags, int cap, int *lines) {
-    return slit__flow_ex(p, it, n, m, 0, frags, cap, lines);
 }
 
 int slit__scroll_clamp(int top, int lines, int visible) {

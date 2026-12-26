@@ -38,7 +38,6 @@ struct slit__panel {
     int no_wrap;                            /* 1: leave lines unwrapped for horizontal scroll */
     int tight;                              /* 1: pack boxes by gap without 4U tab-stop alignment */
     int framed;                             /* 1: 1 px LINE frame around view (for POPUPs) */
-    int inline_edit;                        /* 1: force EDIT controls in place over their box */
     int docked_edit;                        /* 1: dock EDIT controls in bottom bar unless EDIT_INLINE */
     const slit__look *look;
     const wchar_t *status; int status_len;  /* the idle edit line */
@@ -59,7 +58,7 @@ struct slit__panel {
     int edit_btn_hover, edit_btn_press;     /* 1: commit ok, 2: cancel */
     int drag, drag_off;                     /* 1: v thumb, 2: h thumb, 3: range, 4: edit move, 5: edit resize */
     int hover, hover_sb, hover_hsb;         /* hovered box (-1: none) and scrollbar hits */
-    int pressed, press_inside;              /* held box (-1: none) while pointer is down */
+    int pressed, press_inside, pid, pindex; /* held box (-1: none) while pointer is down, and its identity */
     int press_sb, press_hsb;                /* held scrollbar arrow button */
     int show_keys;                          /* 1 while Alt is held to reveal access keys */
     const slit__capture_ops *cap_ops;       /* optional module hook (src/mod/capture.c) */
@@ -75,15 +74,14 @@ void slit__panel_init(slit__panel *p);
 void slit__panel_metrics(slit__panel *p, int text_h, int cell, int dpi, int touch);
 
 /* After describe: (re)builds labels and the layout for view. Keeps top, clamped; keeps focus if
- * the same id and index is still there (D3), else the next focusable box. Returns -1 if frags
- * or labels are too small (the panel keeps nothing drawn), else 0. */
-int slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view);
+ * the same id and index is still there (D3), else the next focusable box. If frags or
+ * labels are too small, what fits is shown. */
+void slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view);
 void slit__panel_paint(const slit__panel *p, const slit__port *port);
 
 /* The router. Each returns 1 if it consumed the input, 0 to pass it on; *e gets kind 0 unless
  * the program must hear of it. The caller repaints after a consumed input. */
 int slit__panel_key(slit__panel *p, const slit__port *port, unsigned vk, unsigned mods, slit__event *e);
-int slit__panel_click(slit__panel *p, const slit__port *port, int x, int y, slit__event *e);
 int slit__panel_hover(slit__panel *p, int x, int y);
 int slit__panel_hover_leave(slit__panel *p);
 int slit__panel_down(slit__panel *p, const slit__port *port, int x, int y, slit__event *e);
@@ -92,7 +90,6 @@ int slit__panel_up(slit__panel *p, const slit__port *port, int x, int y, slit__e
 int slit__panel_cancel_press(slit__panel *p);
 int slit__panel_drag(slit__panel *p, int y);
 int slit__panel_hdrag(slit__panel *p, int x);
-void slit__panel_drag_end(slit__panel *p);
 int slit__panel_edit_cursor(const slit__panel *p, int x, int y); /* 0: arrow, 1: move, 2: WE, 3: NS, 4: NWSE */
 int slit__panel_wheel(slit__panel *p, int notches);      /* + up; up to 3 lines a notch (clamped to visible) */
 int slit__panel_hwheel(slit__panel *p, int notches);     /* + right */

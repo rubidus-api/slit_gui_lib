@@ -25,15 +25,12 @@ typedef struct {
     int tab;                /* tab-stop step T (0: none); boxes before a fill snap x to tab */
 } slit__flow_metrics;
 
-/* Lays the items out into frags (at most cap). Returns the number of frags, or -1 if cap is too
- * small; *lines gets the line count. A box wider than the line is cut at word boundaries (or,
+/* Lays the items out into frags (at most cap). Returns the number of frags; if cap is too
+ * small, those that fit. *lines gets the line count. A box wider than the line is cut at word boundaries (or,
  * with no space, where it stops fitting; never inside a surrogate pair). Fills share what a line
- * leaves over, so a box after a fill sits at the right. */
+ * leaves over, so a box after a fill sits at the right. no_wrap: lines stay whole, to scroll sideways. */
 int slit__flow(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
-               slit__frag *frags, int cap, int *lines);
-/* Variant with optional no_wrap: leaves lines unwrapped so content can scroll horizontally. */
-int slit__flow_ex(const slit__port *p, const slit__item *it, int n, const slit__flow_metrics *m,
-                  int no_wrap, slit__frag *frags, int cap, int *lines);
+               int no_wrap, slit__frag *frags, int cap, int *lines);
 
 /* Scrolling: the first visible line, clamped so the last page is full. */
 int slit__scroll_clamp(int top, int lines, int visible);

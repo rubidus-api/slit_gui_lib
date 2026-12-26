@@ -217,6 +217,6 @@ typedef struct slit_gui_desc {
 | `slit_gui_put_picture(w, box, p)` | *(선택 `picture` 모듈)* 글자 앞에 작은 정사각형 그림을 붙이는 `slit_gui_put`. 일반 텍스트, `SLIT_GUI_B_PRESS`, `SLIT_GUI_TAB` 상자에 씁니다. `p`에는 아이콘 리소스(`module`, `res`), 아이콘 핸들(`icon`), 알파를 미리 곱한 BGRA 정사각형 픽셀(`px`, `size`) 중 하나를 넣습니다. 픽셀에 `SLIT_GUI_PICTURE_MASK`를 주면 글자색으로 그립니다. `SLIT_GUI_E_SYSTEM`은 그림을 읽지 못해 상자만 놓았다는 뜻입니다. |
 | `slit_gui_values_put(w, id, t, n, label_dip, user)` | *(선택 `values` 모듈)* 표 `t`의 값마다 한 줄을 놓습니다. `id`는 같고 `index`는 표에서의 순서입니다 |
 | `slit_gui_values_event(e, id, t, n, user)` | *(선택 `values` 모듈)* 줄에서 온 이벤트를 그 값의 `set`에 넘깁니다. `true`면 다시 그리면 됩니다. `false`는 이 표의 이벤트가 아니거나, 프로그램이 처리할 색·글꼴 버튼이라는 뜻입니다 |
-| `slit_gui_values_save(t, n, path, user)` | *(선택 `values` 모듈)* `name = value` 줄을 UTF-8로 쓰고 파일을 통째로 바꿉니다. 실패하면 옛 파일이 그대로 남습니다. 읽기 전용 값(`set`이 0)은 쓰지 않습니다 |
+| `slit_gui_values_save(t, n, path, user)` | *(선택 `values` 모듈)* `name = value` 줄을 UTF-8로 쓰고 파일을 통째로 바꿉니다. 실패하면 옛 파일이 그대로 남습니다. 새 파일이므로 접근 권한은 폴더의 것을 따릅니다. 읽기 전용 값(`set`이 0)은 쓰지 않습니다 |
 | `slit_gui_values_load(t, n, path, user)` | *(선택 `values` 모듈)* 알아들은 줄마다 `set`을 부르고 모르는 이름은 건너뜁니다. `SLIT_GUI_E_ARG`: 아는 이름에 잘못된 값이 있었고 나머지는 읽었음. `SLIT_GUI_E_SYSTEM`: 파일을 읽지 못함. `SLIT_GUI_E_FULL`: 1 MB보다 큼 |
 | `slit_gui_values_command(t, n, line, out, cap, user)` | *(선택 `values` 모듈)* `이름 값`은 바꾸고, `이름`은 보여 주고, 빈 줄은 모두 보여 줍니다. 하나로 정해지면 이름의 앞부분만 써도 됩니다. `out`에는 지금 값이, `SLIT_GUI_E_ARG`일 때는 쓸 수 있는 값이나 들어맞는 이름들이 들어갑니다 |

@@ -1,4 +1,4 @@
-/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/win_core.c tests/rec_port.c */
+/* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/panel_paint.c src/core/panel_input.c src/core/win_core.c tests/rec_port.c */
 /* RFC-0003: host ASan+UBSan verification for platform-free L3 core: descriptor normalization,
  * aligned single-block arena binding, box validation, refcounted lifetime (F01/F04/F05),
  * wheel accumulator (F16), and popup auto-fit sizing (F14). */
@@ -96,7 +96,7 @@ static void arena_plan_bind(void) {
     CHECK(((uintptr_t)pan.box & 7u) == 0 && ((uintptr_t)pan.items & 7u) == 0 &&
           ((uintptr_t)pan.frags & 7u) == 0 && ((uintptr_t)pan.labels & 7u) == 0 &&
           ((uintptr_t)txt & 7u) == 0, "all sub-blocks 8-byte aligned");
-    CHECK(pan.frag_cap == 12 && pan.label_cap == 17 + 32 * 3, "capacities match plan");
+    CHECK(pan.frag_cap == 12 + 17 / 16 && pan.label_cap == 17 + 32 * 3, "capacities match plan");
     /* Exercise ends of every slice under ASan to prove no out-of-bounds write */
     memset(win, 0xAA, odd_win_sz);
     memset(pan.box, 0xBB, 3 * sizeof(slit__box));

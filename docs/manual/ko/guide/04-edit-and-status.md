@@ -30,6 +30,11 @@ slit_gui_text(w, L"이름", SLIT_GUI_NORMAL);
 slit_gui_edit(w, 6, name, 64, 0);
 ```
 
+상자에는 `cap - 1`단위까지만 들어가며, 그보다 더 치면 받지 않습니다. SlitGUI는 복사본이 아니라 포인터를
+보관합니다. 그래서 `buf`는 그 상자를 빼고 그린 `describe`가 끝나고, 열려 있었다면 마지막 `EDIT` 이벤트까지
+온 뒤에 해제해야 합니다. 선택 상자의 `choices` 배열과 그 글자들도 다음 `describe`까지 그대로 두어야 합니다.
+다른 상자에 `slit_gui_edit_open`을 부르면 클릭했을 때처럼 열려 있던 상자를 먼저 확정합니다.
+
 `Enter`(또는 `Tab`)로 확정하면 편집한 문자열을 `buf`에 복사한 뒤 편집 줄을 닫고, `on_event`에
 `kind = SLIT_GUI_B_EDIT`, `e->value = 0`, `e->text = buf`를 보냅니다. `Enter`는 항상 이벤트를
 보내고, `Tab`·화살표·다른 곳 클릭으로 빠져나갈 때는 상자를 연 뒤 내용이 바뀐 경우에만 보냅니다. 다른

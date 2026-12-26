@@ -14,6 +14,7 @@ typedef struct slit__dialog_rows {
     unsigned flags;                         /* SLIT_GUI_TIGHT, or 0 */
     int refused;                            /* set by event: Enter in the box must not answer the dialog */
 } slit__dialog_rows;
+int slit__dialog_width(const slit_gui_dialog *d, int rows);   /* DIPs; with rows never too narrow for one */
 /* As slit_gui_ask. */
 int slit__dialog_run(HWND owner, const slit_gui_dialog *d, slit__dialog_rows *x);
 

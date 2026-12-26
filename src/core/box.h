@@ -57,7 +57,6 @@ int slit__box_label(const slit__box *b, int unicode, wchar_t *out, int cap);
 int slit__bar_fill_px(int val, int lo, int hi, int width, int indet, int *l_out, int *r_out);
 /* Overflow-safe pixel x -> snapped value in lo..hi for a RANGE slider bar (no 64-bit divide). */
 int slit__bar_value_at(int x, int width, int lo, int hi, int step);
-int slit__meter_fill_px(int val, int lo, int hi, int width, int *l_out, int *r_out);
 
 /* Focus, pressed, hover: the state's look. has_fill 0 means the panel's background shows. */
 enum { SLIT__ST_FOCUS = 1, SLIT__ST_PRESSED = 2, SLIT__ST_HOVER = 4 };

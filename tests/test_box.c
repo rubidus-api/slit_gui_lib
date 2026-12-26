@@ -182,12 +182,12 @@ static void audit_l2_box(void) {
     c.form = SLIT__PICK_CHOICE; c.choices = ch; c.min = 0x7FFFFFFE; c.max = 0x7FFFFFFF; c.value = 0x7FFFFFFF;
     CHECK(slit__box_label(&c, 0, out, 64) > 0 && eq(out, L"< hi >"), "choice at INT_MAX: %s", u8(out));
 
-    CHECK(slit__meter_fill_px(0, 0, 100, 160, &fl, &fr) == 0 && fl == 0 && fr == 0, "meter 0%% empty");
-    CHECK(slit__meter_fill_px(50, 0, 100, 160, &fl, &fr) == 1 && fl == 0 && fr == 80, "meter 50%%: %d..%d", fl, fr);
-    CHECK(slit__meter_fill_px(100, 0, 100, 160, &fl, &fr) == 1 && fl == 0 && fr == 160, "meter 100%%: %d..%d", fl, fr);
-    CHECK(slit__meter_fill_px(0, (-0x7FFFFFFF - 1), 0x7FFFFFFF, 160, &fl, &fr) == 1 && fl == 0 && fr == 80,
+    CHECK(slit__bar_fill_px(0, 0, 100, 160, 1, &fl, &fr) == 0 && fl == 0 && fr == 0, "meter 0%% empty");
+    CHECK(slit__bar_fill_px(50, 0, 100, 160, 1, &fl, &fr) == 1 && fl == 0 && fr == 80, "meter 50%%: %d..%d", fl, fr);
+    CHECK(slit__bar_fill_px(100, 0, 100, 160, 1, &fl, &fr) == 1 && fl == 0 && fr == 160, "meter 100%%: %d..%d", fl, fr);
+    CHECK(slit__bar_fill_px(0, (-0x7FFFFFFF - 1), 0x7FFFFFFF, 160, 1, &fl, &fr) == 1 && fl == 0 && fr == 80,
           "meter INT_MIN..INT_MAX midpoint: %d..%d", fl, fr);
-    CHECK(slit__meter_fill_px(25, 0, 0, 160, &fl, &fr) == 1 && fl > 0 && (fr - fl) == 40 && fr <= 160,
+    CHECK(slit__bar_fill_px(25, 0, 0, 160, 1, &fl, &fr) == 1 && fl > 0 && (fr - fl) == 40 && fr <= 160,
           "meter indeterminate segment: %d..%d", fl, fr);
 
     /* Masked EDIT box shows bullets (U+2022) in both ASCII and Unicode modes while keeping buf plain;
