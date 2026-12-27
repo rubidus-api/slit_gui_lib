@@ -10,7 +10,7 @@ the auto mode.
 |---|---|
 | `settings.c` | every core behaviour: check, radio, choice, range, one-line and multi-line edit, OK and Cancel, a wrapping note, the scroll bar |
 | `candidates.c` | a Hanja candidate list: numbered boxes that wrap, pages of nine, page arrows, the Unicode glyph set |
-| `palettes.c` | the design guide's palettes (inanis, plain, document), light and dark, on a sample of every look role; a shot per look |
+| `palettes.c` | the design guide's palettes (inanis, plain, document, contrast, tile, catppuccin, gruvbox), light and dark, on a sample of every look role; a shot per look |
 | `swatches.c` | a colour palette: swatch boxes with black or white text, a hex value typed in the edit line |
 | `rows.c` | sixty rows with a switch each: whole-line scrolling, focus kept in view, boxes told apart by index |
 | `popup.c` | an owned `POPUP` and `OVERLAY` shown at an anchor without stealing focus, plus owner-destruction cleanup |

@@ -23,7 +23,7 @@ cp "$root"/examples/*.c "$root"/examples/*.h "$root"/examples/*.rc "$root"/examp
 cp "$root"/examples/expected/*.txt "$stage/examples/expected/"
 for e in "$root"/examples/*.c; do n=$(basename "$e" .c); [ "$n" = nocrt ] || cp "$build/win/$n.exe" "$stage/examples/"; done
 mkdir -p "$stage/resources"; cp "$root/resources/slit_gui.ico" "$stage/resources/"      # for examples/pictures.rc
-cp "$root/LICENSE" "$stage/"
+cp "$root/LICENSE" "$root/THIRD-PARTY.md" "$stage/"
 sed "s/@VERSION@/$ver/" "$root/scripts/dist-readme.txt" > "$stage/README.txt"
 for n in $(ls "$root/examples" | sed -n 's/\.c$/.exe/p' | grep -v '^nocrt') $(ls "$root/src/mod" | sed -n 's/\.c$//p' | grep -v '^probe$'); do
   grep -q "^  $n " "$stage/README.txt" || { echo "dist: FAIL, scripts/dist-readme.txt does not name $n" >&2; exit 1; }

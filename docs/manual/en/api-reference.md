@@ -137,7 +137,8 @@ enum {
     SLIT_GUI_DOCKED_EDIT    = 1024
 };
 typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
-typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT } slit_gui_palette;
+typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT, SLIT_GUI_PALETTE_CONTRAST,
+               SLIT_GUI_PALETTE_TILE, SLIT_GUI_PALETTE_CATPPUCCIN, SLIT_GUI_PALETTE_GRUVBOX } slit_gui_palette;
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -177,7 +178,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | Ask for a fresh `describe` and a repaint. Many calls before the next paint describe once; a hidden window waits until it is shown. The data `describe` reads must live until then |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | Set or clear the bottom idle status text |
 | `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | Override window palette (`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, or `DARK`, including Win32 dark titlebar) |
-| `slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette)` | Choose the window's palette: `INANIS` (default), `PLAIN` (black and white, high contrast) or `DOCUMENT` (neutral, for reading); each has a light and a dark theme. `SLIT_GUI_E_ARG` for an unknown value |
+| `slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette)` | Choose the window's palette: `INANIS` (default), `PLAIN` (black and white), `DOCUMENT` (neutral, for reading), `CONTRAST` (high contrast without glare), `TILE` (flat, one strong accent), `CATPPUCCIN` or `GRUVBOX`; each has a light and a dark theme. `SLIT_GUI_E_ARG` for an unknown value |
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | Open the bottom `EDIT` bar for box `(id, index)` |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | Return underlying Win32 `HWND` |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | Convert DIPs (1/96 in) to pixels for `w`'s current DPI |

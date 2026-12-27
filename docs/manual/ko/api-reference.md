@@ -136,7 +136,8 @@ enum {
     SLIT_GUI_DOCKED_EDIT    = 1024
 };
 typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
-typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT } slit_gui_palette;
+typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT, SLIT_GUI_PALETTE_CONTRAST,
+               SLIT_GUI_PALETTE_TILE, SLIT_GUI_PALETTE_CATPPUCCIN, SLIT_GUI_PALETTE_GRUVBOX } slit_gui_palette;
 
 typedef struct slit_gui_desc {
     slit_gui_kind kind;
@@ -176,7 +177,7 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | 새 `describe` 호출과 다시 그리기 예약. 다음에 그리기 전까지 여러 번 불러도 `describe`는 한 번만 실행됩니다. 숨긴 창은 다시 보일 때 실행됩니다. `describe`가 읽는 데이터는 그때까지 살아 있어야 합니다 |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | 하단 유휴 상태 줄 설정 또는 비우기 |
 | `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | 창 팔레트 설정(`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, `DARK` 및 다크 제목 표시줄 적용) |
-| `slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette)` | 창의 배색 고르기: `INANIS`(기본), `PLAIN`(흑백 고대비), `DOCUMENT`(읽기용 무채색). 배색마다 밝은 판과 어두운 판이 있음. 모르는 값은 `SLIT_GUI_E_ARG` |
+| `slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette)` | 창의 배색 고르기: `INANIS`(기본), `PLAIN`(흑백), `DOCUMENT`(읽기용 무채색), `CONTRAST`(눈이 덜 부신 고대비), `TILE`(평면, 강한 강조 하나), `CATPPUCCIN`, `GRUVBOX`. 배색마다 밝은 판과 어두운 판이 있음. 모르는 값은 `SLIT_GUI_E_ARG` |
 | `slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index)` | `(id, index)` 상자의 하단 `EDIT` 편집 줄 열기 |
 | `HWND slit_gui_hwnd(const slit_gui_win *w)` | 내부 Win32 `HWND` 핸들 반환 |
 | `int slit_gui_px(const slit_gui_win *w, int dip)` | 창 현재 DPI 기준으로 DIP(1/96인치)를 픽셀로 변환 |

@@ -289,6 +289,32 @@ static void paint(void) {
           "idle edit bar restored after Esc");
 }
 
+/* A focused box filled with the ring's own colour (high contrast, plain): the ring goes inside, in the text's colour. */
+static void focus_on_accent(void) {
+    static const char *const nm[] = { "high contrast", "plain light", "plain dark" };
+    slit__look h; for (int i = 0; i < SLIT__C_COUNT; i++) h.c[i] = 0xFFFFFF;
+    h.c[SLIT__C_BG] = h.c[SLIT__C_BG2] = h.c[SLIT__C_BG3] = h.c[SLIT__C_EDIT_BG] = 0x202020;
+    h.c[SLIT__C_ACCENT] = h.c[SLIT__C_SELECT] = h.c[SLIT__C_RING] = 0x8EE3F0; h.c[SLIT__C_ON_ACCENT] = 0x263B50;
+    const slit__look *k[] = { &h, &slit__looks[SLIT__P_PLAIN][0], &slit__looks[SLIT__P_PLAIN][1] };
+    for (int i = 0; i < 3; i++) {
+        setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 400 });
+        p.look = k[i]; p.editing = -1;
+        int f = 15; p.focus = f; p.fid = bx[f].id;
+        slit__rect r; char a[96];
+        CHECK(slit__panel_box_rect(&p, f, &r), "the button is in sight");
+        rec_port_clear(&rp); slit__panel_paint(&p, &P);
+        unsigned on = k[i]->c[SLIT__C_ON_ACCENT];
+        int seen = 0;
+        for (int vy = 0; vy < 3; vy++) {
+            snprintf(a, sizeof a, "fill %d %d %d %d #%06x\n", r.l + 1, r.t + vy + 1, r.r - 1, r.t + vy + 1 + p.ring, on);
+            seen |= strstr(rp.log, a) != 0;
+        }
+        CHECK(seen, "%s: the focused default button has a ring that is seen: %s", nm[i], a);
+        p.focus = -1; rec_port_clear(&rp); slit__panel_paint(&p, &P);
+        CHECK(strstr(rp.log, a) == 0, "%s: no ring without the focus", nm[i]);
+    }
+}
+
 static void metrics(void) {
     slit__panel m; slit__panel_init(&m);
     slit__panel_metrics(&m, 16, 12, 96, 0);
@@ -1216,4 +1242,4 @@ static void limits_and_identity(void) {
     CHECK(q.pressed < 0, "gone: nothing is held");
 }
 
-int main(void) { layout(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); module_content(); limits_and_identity(); return T_END("test_panel"); }
+int main(void) { layout(); focus_on_accent(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); module_content(); limits_and_identity(); return T_END("test_panel"); }

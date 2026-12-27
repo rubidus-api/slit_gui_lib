@@ -24,7 +24,8 @@ enum { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_FG, SLIT__
        SLIT__C_RING, SLIT__C_SUCCESS, SLIT__C_WARN, SLIT__C_COUNT };
 typedef struct { unsigned c[SLIT__C_COUNT]; } slit__look;
 /* Palettes in slit_gui_palette order, each [0] light and [1] dark. */
-enum { SLIT__P_INANIS, SLIT__P_PLAIN, SLIT__P_DOCUMENT, SLIT__P_COUNT };
+enum { SLIT__P_INANIS, SLIT__P_PLAIN, SLIT__P_DOCUMENT, SLIT__P_CONTRAST, SLIT__P_TILE,
+       SLIT__P_CATPPUCCIN, SLIT__P_GRUVBOX, SLIT__P_COUNT };
 extern const slit__look slit__looks[SLIT__P_COUNT][2];
 #define slit__look_light (slit__looks[SLIT__P_INANIS][0])
 #define slit__look_dark (slit__looks[SLIT__P_INANIS][1])

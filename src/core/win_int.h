@@ -56,6 +56,7 @@ void slit__g_edit_close(void *ctx);
 void slit__read_look(slit__win *w);
 void *slit__resolve_proc(void *volatile *slot, const wchar_t *dll, const char *name, int load);
 int slit__dpi_of(HWND h);
+void slit__frame_of(RECT *r, DWORD style, int dpi);   /* a client area to its window, at that window's DPI */
 int slit__dpi_of_monitor(HMONITOR mon);
 void slit__make_fonts(slit__win *w);
 LRESULT CALLBACK slit__edit_proc(HWND h, UINT m, WPARAM wp, LPARAM lp);

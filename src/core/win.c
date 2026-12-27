@@ -853,7 +853,7 @@ slit_gui_status slit_gui_show_at(slit__win *w, RECT anchor) {
     int ow = cw, oh = ch;
     if (w->d.kind == SLIT_GUI_PANEL) {
         RECT adj = { 0, 0, cw, ch };
-        AdjustWindowRectEx(&adj, kinds[0].style, FALSE, 0);
+        slit__frame_of(&adj, kinds[0].style, w->dpi);
         ow = adj.right - adj.left; oh = adj.bottom - adj.top;
     }
     slit__rect pos = slit__place_popup((slit__rect){ anchor.left, anchor.top, anchor.right, anchor.bottom },
@@ -1014,7 +1014,7 @@ slit_gui_status slit_gui_create(const slit_gui_desc *d, slit__win **out) {
     if (dn.kind == SLIT_GUI_PANEL) {
         slit__read_look(w);
         RECT r = { 0, 0, slit__px(dn.width_dip, w->dpi), slit__px(dn.height_dip, w->dpi) };
-        AdjustWindowRectEx(&r, style, FALSE, 0);
+        slit__frame_of(&r, style, w->dpi);
         SetWindowPos(h, NULL, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         sync_surface(w, 1);
         if (slit__life_alive(&w->life) && w->hwnd && !(dn.flags & SLIT_GUI_HIDDEN)) ShowWindow(h, SW_SHOW);

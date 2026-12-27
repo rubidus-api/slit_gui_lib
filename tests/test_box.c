@@ -123,7 +123,7 @@ static void paints(void) {
 }
 
 static void contrast(void) {
-    static const char *const pn[SLIT__P_COUNT] = { "inanis", "plain", "document" };
+    static const char *const pn[SLIT__P_COUNT] = { "inanis", "plain", "document", "contrast", "tile", "catppuccin", "gruvbox" };
     for (int q = 0; q < 2 * SLIT__P_COUNT; q++) {
         int i = q % 2;
         const unsigned *c = slit__looks[q / 2][i].c;
@@ -134,6 +134,11 @@ static void contrast(void) {
         CHECK(slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG]) >= 450 && slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]) >= 700,
               "%s N-C3 accent %d, on accent %d", nm, slit__contrast100(c[SLIT__C_ACCENT], c[SLIT__C_BG]), slit__contrast100(c[SLIT__C_ON_ACCENT], c[SLIT__C_ACCENT]));
         CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG]) >= 300, "%s N-C3 line-strong %d", nm, slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG]));
+        if (q / 2 == SLIT__P_CONTRAST) {         /* N-C10 */
+            const int strong[] = { SLIT__C_ACCENT, SLIT__C_RING, SLIT__C_DANGER, SLIT__C_SUCCESS, SLIT__C_WARN };
+            for (int k = 0; k < 5; k++) CHECK(slit__contrast100(c[strong[k]], c[SLIT__C_BG]) >= 700, "%s N-C10 role %d", nm, strong[k]);
+            CHECK(slit__contrast100(c[SLIT__C_LINE], c[SLIT__C_BG]) >= 450 && c[SLIT__C_BG] != 0xFFFFFF && c[SLIT__C_BG] != 0, "%s N-C10 line, page", nm);
+        }
         const int text_on[] = { SLIT__C_BG, SLIT__C_BG2, SLIT__C_BG3, SLIT__C_EDIT_BG, SLIT__C_SELECT };
         for (int k = 0; k < 5; k++)
             CHECK(slit__contrast100(c[SLIT__C_FG], c[text_on[k]]) >= 450, "%s fg on role %d: %d", nm, text_on[k], slit__contrast100(c[SLIT__C_FG], c[text_on[k]]));

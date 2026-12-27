@@ -8,6 +8,12 @@ static void ring(const slit__port *port, slit__rect r, int w, unsigned rgb) {
     fill_r(port, r.r - w, r.t + w, r.r,     r.b - w, rgb);
 }
 
+/* A box's ring. On a fill of its own colour (high contrast, plain) it goes 1 px inside, in the text's colour. */
+static void ring_on(const slit__port *port, slit__rect r, int w, unsigned rgb, const slit__paint *s) {
+    if (s->has_fill && s->fill == rgb) { r.l++; r.t++; r.r--; r.b--; rgb = s->fg; }
+    ring(port, r, w, rgb);
+}
+
 /* Draws a geometric triangle centered in r: dir 0=up, 1=down, 2=left, 3=right. */
 static void draw_arrow(const slit__port *port, slit__rect r, int dir, unsigned rgb) {
     int rw = r.r - r.l, rh = r.b - r.t;
@@ -280,8 +286,8 @@ void slit__panel_paint(const slit__panel *p, const slit__port *port) {
                 ul_r = ul_l + tw;
             }
         }
-        if (is_press) ring(port, br, p->ring, k->c[SLIT__C_ACCENT]);
-        else if ((st & SLIT__ST_FOCUS) || live) ring(port, br, p->ring, k->c[SLIT__C_RING]);
+        if (is_press) ring_on(port, br, p->ring, k->c[SLIT__C_ACCENT], &s);
+        else if ((st & SLIT__ST_FOCUS) || live) ring_on(port, br, p->ring, k->c[SLIT__C_RING], &s);
         else if (is_hover && bh != SLIT__B_RANGE) {
             if (!is_menu_row) ring(port, br, 1, k->c[SLIT__C_LINE]);
             int uh = clamp_i(p->ring > 2 ? p->ring : 2, 0, br.b - br.t);

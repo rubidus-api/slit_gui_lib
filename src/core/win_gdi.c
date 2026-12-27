@@ -214,6 +214,12 @@ int slit__dpi_of(HWND h) {
     if (dc) ReleaseDC(NULL, dc);
     return d > 0 ? d : 96;
 }
+void slit__frame_of(RECT *r, DWORD style, int dpi) {
+    typedef BOOL (WINAPI *fn_t)(RECT *, DWORD, BOOL, DWORD, UINT);
+    static void *volatile slot;                  /* Windows 10 1607 and later; else the system's DPI */
+    fn_t fn = (fn_t)slit__resolve_proc(&slot, L"user32.dll", "AdjustWindowRectExForDpi", 0);
+    if (!fn || !fn(r, style, FALSE, 0, (UINT)dpi)) AdjustWindowRectEx(r, style, FALSE, 0);
+}
 int slit__dpi_of_monitor(HMONITOR mon) {
     typedef HRESULT (WINAPI *fn_t)(HMONITOR, int, UINT *, UINT *);
     static void *volatile slot;

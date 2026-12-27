@@ -99,10 +99,20 @@ slit_gui_edit(w, 6, name, 64, 0);
 경우 시스템 고대비 색상이 우선합니다).
 
 밝은 판과 어두운 판을 어느 배색에서 가져올지는 `slit_gui_set_palette(w, palette)`(만들 때는
-`slit_gui_desc.palette`)로 고릅니다. `SLIT_GUI_PALETTE_INANIS`(기본: 보라 바탕, 주황 초점),
-`SLIT_GUI_PALETTE_PLAIN`(흰 바탕 검은 글자와 그 반전, 흑백 화면·인쇄용으로 뜻은 색이 아니라 글자와
-기호로 전함), `SLIT_GUI_PALETTE_DOCUMENT`(읽기용 무채색 바탕에 파란 강조) 가운데 하나입니다. 값은
-작업공간 디자인 가이드의 것이며, `examples/palettes.c`에서 여섯 가지 모양을 모두 볼 수 있습니다.
+`slit_gui_desc.palette`)로 고릅니다.
+
+| 배색 | 모양 |
+|---|---|
+| `SLIT_GUI_PALETTE_INANIS` | 기본: 보라 바탕, 주황 초점 |
+| `SLIT_GUI_PALETTE_PLAIN` | 흰 바탕 검은 글자와 그 반전. 흑백 화면·인쇄용으로, 뜻은 색이 아니라 글자와 기호로 전함 |
+| `SLIT_GUI_PALETTE_DOCUMENT` | 읽기용 무채색 바탕에 파란 강조 |
+| `SLIT_GUI_PALETTE_CONTRAST` | 눈이 덜 부신 고대비: 글자와 상태 색이 모두 7:1 이상, 순백·순흑 바탕은 쓰지 않음 |
+| `SLIT_GUI_PALETTE_TILE` | 평면적인 흰색 또는 검정 계열에 강한 파랑 하나 |
+| `SLIT_GUI_PALETTE_CATPPUCCIN` | Catppuccin의 Latte와 Mocha를 따름 |
+| `SLIT_GUI_PALETTE_GRUVBOX` | Gruvbox의 라이트와 다크를 따름 |
+
+값은 작업공간 디자인 가이드의 것이며, 마지막 두 배색은 글자가 잘 읽히도록 일부 색의 밝기를 옮겼습니다.
+`examples/palettes.c`에서 모든 모양을 볼 수 있고, 원본의 저작권 표시는 `THIRD-PARTY.md`에 있습니다.
 
 ## 코드에서 편집 모드 직접 열기
 

@@ -61,7 +61,8 @@ enum { SLIT_GUI_UNICODE_GLYPHS = 1, SLIT_GUI_UNOWNED = 2, SLIT_GUI_COMPACT = 4, 
        SLIT_GUI_DOCKED_EDIT = 1024 };
 typedef enum { SLIT_GUI_THEME_SYSTEM, SLIT_GUI_THEME_LIGHT, SLIT_GUI_THEME_DARK } slit_gui_theme;
 /* Built-in palettes, each with a light and a dark theme; new ones are appended. */
-typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT } slit_gui_palette;
+typedef enum { SLIT_GUI_PALETTE_INANIS, SLIT_GUI_PALETTE_PLAIN, SLIT_GUI_PALETTE_DOCUMENT, SLIT_GUI_PALETTE_CONTRAST,
+               SLIT_GUI_PALETTE_TILE, SLIT_GUI_PALETTE_CATPPUCCIN, SLIT_GUI_PALETTE_GRUVBOX } slit_gui_palette;
 /* Key-code modifier masks for SLIT_GUI_B_CAPTURE / slit_gui_key_name (low 16 bits hold Win32 VK). */
 enum { SLIT_GUI_MOD_SHIFT = 0x00010000u, SLIT_GUI_MOD_CTRL = 0x00020000u,
        SLIT_GUI_MOD_ALT   = 0x00040000u, SLIT_GUI_MOD_WIN  = 0x00080000u };
@@ -150,7 +151,7 @@ slit_gui_status slit_gui_close(slit_gui_win *w);       /* on_close runs; w is go
 slit_gui_status slit_gui_invalidate(slit_gui_win *w);  /* state changed elsewhere: describe once, before the next paint */
 slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text);   /* the idle edit line */
 slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme);   /* system, light or dark */
-slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette);   /* inanis, plain, document */
+slit_gui_status slit_gui_set_palette(slit_gui_win *w, slit_gui_palette palette);
 slit_gui_status slit_gui_edit_open(slit_gui_win *w, int id, int index);      /* as a click on it */
 HWND slit_gui_hwnd(const slit_gui_win *w);
 int  slit_gui_px(const slit_gui_win *w, int dip);      /* the one DIP conversion (D11) */

@@ -1,4 +1,4 @@
-/* palettes: the design guide's palettes (inanis, plain, document), each light and dark, on one sample of
+/* palettes: the design guide's palettes (slit_gui_palette's, in its order), each light and dark, on one sample of
  * every role: text, muted, heading, states, a check, radio buttons, a range, an edit box and the
  * accent button. "palettes.exe auto <log>" runs it as a test and pauses for a shot of each look. */
 #include "drive.h"
@@ -7,12 +7,12 @@ static int palette, theme;                               /* theme: 0 light, 1 da
 static bool check_on = true;
 static int pick = 2, level = 60;
 static wchar_t name[32] = L"RubraKey";
-static const wchar_t *const palettes[] = { L"inanis", L"plain", L"document" };
+static const wchar_t *const palettes[] = { L"inanis", L"plain", L"document", L"contrast", L"tile", L"catppuccin", L"gruvbox" };
 static const wchar_t *const themes[] = { L"light", L"dark" };
 
 static void describe(slit_gui_win *w, void *u) {
     (void)u;
-    slit_gui_text(w, L"Palette", SLIT_GUI_NORMAL); slit_gui_choice(w, 1, palettes, 3, palette);
+    slit_gui_text(w, L"Palette", SLIT_GUI_NORMAL); slit_gui_choice(w, 1, palettes, 7, palette);
     slit_gui_text(w, L"Theme", SLIT_GUI_NORMAL); slit_gui_choice(w, 2, themes, 2, theme); slit_gui_break(w);
     slit_gui_text(w, L"Roles", SLIT_GUI_HEADING); slit_gui_break(w);
     slit_gui_check(w, 3, L"A check box", check_on);
@@ -53,6 +53,15 @@ static void script(void) {
     ex_step(L"Tab, Right: plain light"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
     ex_step(L"Shift+Tab, Right: document light"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
     ex_step(L"Tab, Right: document dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Shift+Tab, Right: contrast dark"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Tab, Right: contrast light"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Shift+Tab, Right: tile light"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Tab, Right: tile dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Shift+Tab, Right: catppuccin dark"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Tab, Right: catppuccin light"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Shift+Tab, Right: gruvbox light"); ex_chord(VK_SHIFT, VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"Tab, Right: gruvbox dark"); ex_tap(VK_TAB); ex_tap(VK_RIGHT); ex_shot();
+    ex_step(L"to the accent button: its ring"); for (int i = 0; i < 6 ; i++) ex_tap(VK_TAB); ex_shot();
     ex_step(L"Esc: the cancel box"); ex_tap(VK_ESCAPE);
 }
 

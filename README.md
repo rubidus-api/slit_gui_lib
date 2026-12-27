@@ -1,4 +1,4 @@
-[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.19** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.19/slit_gui-0.0.19-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.19/slit-gui-manual-0.0.19-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.19/slit-gui-manual-0.0.19-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
+[한국어](README.ko.md) | **English** — **Slit GUI Library v0.0.20** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.20/slit_gui-0.0.20-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.20/slit-gui-manual-0.0.20-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.20/slit-gui-manual-0.0.20-ko.pdf) · [HTML(en)](https://rubidus-api.github.io/slit_gui_lib/en/manual/)
 
 # Slit GUI Library
 
@@ -111,7 +111,8 @@ library. It does not decode image files.
 
 A preview of milestone M1, the core: windows (`PANEL`, `CHILD`, `POPUP`, `OVERLAY`, or attached to
 your own `WndProc`), the boxes (text, check, radio, choice, range, press, edit, tabs), the edit line,
-whole-line scrolling, touch, light and dark palettes (`inanis`, `plain`, `document`),
+whole-line scrolling, touch, light and dark palettes (`inanis`, `plain`,
+`document`, `contrast`, `tile`, `catppuccin`, `gruvbox`),
 `SLIT_GUI_EDIT_MASKED`, and the modules `capture`, `keys`, `hook` (navigation keys without the
 focus), `uia` (screen readers), `native` (dark mode for ordinary Win32 windows) and `dialogs`
 (message, question and text-input windows), `values` (settings from one table: rows, a file, typed
@@ -146,3 +147,4 @@ Needs `x86_64-w64-mingw32-gcc` and a host C compiler; Python 3 for some checks.
 Copyright (c) 2026 rubidus <rubidus [at] gmail.com>
 
 MIT: use, copy, change and share it freely, keeping the notice. See [LICENSE](LICENSE).
+Two palettes follow Catppuccin and Gruvbox: [THIRD-PARTY.md](THIRD-PARTY.md).

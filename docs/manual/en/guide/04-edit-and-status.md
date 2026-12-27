@@ -107,11 +107,20 @@ palette (updating top-level Win32 titlebars via `DwmSetWindowAttribute` when sup
 Contrast colors still take precedence automatically.
 
 `slit_gui_set_palette(w, palette)` (or `slit_gui_desc.palette` at creation) picks which palette
-the light and dark themes come from: `SLIT_GUI_PALETTE_INANIS` (the default: purple surfaces,
-orange focus), `SLIT_GUI_PALETTE_PLAIN` (black on white and its inverse, for monochrome screens
-and print; meaning is carried by text and symbols, not colour) or `SLIT_GUI_PALETTE_DOCUMENT`
-(neutral surfaces with a blue accent, for reading). The values are the workspace design guide's;
-`examples/palettes.c` shows all six looks.
+the light and dark themes come from:
+
+| Palette | Look |
+|---|---|
+| `SLIT_GUI_PALETTE_INANIS` | the default: purple surfaces, orange focus |
+| `SLIT_GUI_PALETTE_PLAIN` | black on white and its inverse, for monochrome screens and print; meaning is carried by text and symbols, not colour |
+| `SLIT_GUI_PALETTE_DOCUMENT` | neutral surfaces with a blue accent, for reading |
+| `SLIT_GUI_PALETTE_CONTRAST` | high contrast without glare: every text and state colour at least 7:1, no pure white or black page |
+| `SLIT_GUI_PALETTE_TILE` | flat white or near-black with one strong blue |
+| `SLIT_GUI_PALETTE_CATPPUCCIN` | after Catppuccin Latte and Mocha |
+| `SLIT_GUI_PALETTE_GRUVBOX` | after Gruvbox light and dark |
+
+The values are the workspace design guide's, which moved some shades of the last two to keep text readable;
+`examples/palettes.c` shows every look. `THIRD-PARTY.md` has the notices of the originals.
 
 ## Opening edit mode programmatically
 

@@ -3,7 +3,7 @@
 #include "flow.h"
 
 #define RGB_(r, g, b) ((unsigned)(r) << 16 | (unsigned)(g) << 8 | (unsigned)(b))
-/* Built-in palettes (N-C2, N-C6, N-C9), generated into palettes.inc: never edit by hand. */
+/* Built-in palettes (N-C2, N-C6, N-C9 to N-C12), generated into palettes.inc: never edit by hand. */
 const slit__look slit__looks[SLIT__P_COUNT][2] = {
 #include "palettes.inc"
 };

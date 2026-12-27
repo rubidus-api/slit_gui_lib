@@ -102,3 +102,139 @@
         [SLIT__C_WARN] = 0xF2B04Au,   /* warn = casablanca */
     } },
 },
+[SLIT__P_CONTRAST] = {
+    { { /* contrast light */
+        [SLIT__C_BG] = 0xF7F7F2u,   /* bg = spring_wood */
+        [SLIT__C_BG2] = 0xEAEAE2u,   /* bg2 = green_white */
+        [SLIT__C_BG3] = 0xD9D9CFu,   /* bg3 = celeste */
+        [SLIT__C_EDIT_BG] = 0xF7F7F2u,   /* bg = spring_wood */
+        [SLIT__C_FG] = 0x101418u,   /* fg = blue_charcoal */
+        [SLIT__C_MUTED] = 0x3A4148u,   /* muted = limed_spruce */
+        [SLIT__C_LINE] = 0x4A5056u,   /* line-strong = abbey */
+        [SLIT__C_ACCENT] = 0x17406Du,   /* accent = regal_blue */
+        [SLIT__C_ON_ACCENT] = 0xFFFFFFu,   /* accent-fg = white */
+        [SLIT__C_SELECT] = 0xC3D3E6u,   /* select = spindle */
+        [SLIT__C_DANGER] = 0x8F1424u,   /* danger = burgundy */
+        [SLIT__C_RING] = 0x8A3B00u,   /* accent2 = peru_tan */
+        [SLIT__C_SUCCESS] = 0x14572Bu,   /* ok = parsley */
+        [SLIT__C_WARN] = 0x6B4300u,   /* warn = cafe_royale */
+    } },
+    { { /* contrast dark */
+        [SLIT__C_BG] = 0x14171Au,   /* bg = cinder */
+        [SLIT__C_BG2] = 0x1F2428u,   /* bg2 = charade */
+        [SLIT__C_BG3] = 0x30373Du,   /* bg3 = outer_space */
+        [SLIT__C_EDIT_BG] = 0x14171Au,   /* bg = cinder */
+        [SLIT__C_FG] = 0xF1F1EAu,   /* fg = cararra */
+        [SLIT__C_MUTED] = 0xC9CDD0u,   /* muted = loblolly */
+        [SLIT__C_LINE] = 0xA3ABB1u,   /* line-strong = gray_chateau */
+        [SLIT__C_ACCENT] = 0xF0DC9Au,   /* accent = chalky */
+        [SLIT__C_ON_ACCENT] = 0x14171Au,   /* accent-fg = cinder */
+        [SLIT__C_SELECT] = 0x3D4C5Cu,   /* select = river_bed */
+        [SLIT__C_DANGER] = 0xFFA8A8u,   /* danger = sweet_pink */
+        [SLIT__C_RING] = 0x8CC8F0u,   /* accent2 = malibu */
+        [SLIT__C_SUCCESS] = 0x9BE0AEu,   /* ok = celadon */
+        [SLIT__C_WARN] = 0xF0C05Au,   /* warn = saffron_mango */
+    } },
+},
+[SLIT__P_TILE] = {
+    { { /* tile light */
+        [SLIT__C_BG] = 0xFAFAFAu,   /* bg = alabaster */
+        [SLIT__C_BG2] = 0xEFEFEFu,   /* bg2 = seashell */
+        [SLIT__C_BG3] = 0xDEDEDEu,   /* bg3 = iron */
+        [SLIT__C_EDIT_BG] = 0xFAFAFAu,   /* bg = alabaster */
+        [SLIT__C_FG] = 0x1A1A1Au,   /* fg = marshland */
+        [SLIT__C_MUTED] = 0x505050u,   /* muted = cape_cod */
+        [SLIT__C_LINE] = 0x808080u,   /* line-strong = gray */
+        [SLIT__C_ACCENT] = 0x005A9Eu,   /* accent = endeavour */
+        [SLIT__C_ON_ACCENT] = 0xFFFFFFu,   /* accent-fg = white */
+        [SLIT__C_SELECT] = 0xBFDDF5u,   /* select = tropical_blue */
+        [SLIT__C_DANGER] = 0xB3141Du,   /* danger = mexican_red */
+        [SLIT__C_RING] = 0xA83A00u,   /* accent2 = fire */
+        [SLIT__C_SUCCESS] = 0x0F6B0Fu,   /* ok = japanese_laurel */
+        [SLIT__C_WARN] = 0x805300u,   /* warn = antique_bronze */
+    } },
+    { { /* tile dark */
+        [SLIT__C_BG] = 0x171717u,   /* bg = asphalt */
+        [SLIT__C_BG2] = 0x222222u,   /* bg2 = rangoon_green */
+        [SLIT__C_BG3] = 0x333333u,   /* bg3 = dune */
+        [SLIT__C_EDIT_BG] = 0x171717u,   /* bg = asphalt */
+        [SLIT__C_FG] = 0xF2F2F2u,   /* fg = wild_sand */
+        [SLIT__C_MUTED] = 0xB0B0B0u,   /* muted = nobel */
+        [SLIT__C_LINE] = 0x7A7A7Au,   /* line-strong = concord */
+        [SLIT__C_ACCENT] = 0x6CB8F0u,   /* accent = picton_blue */
+        [SLIT__C_ON_ACCENT] = 0x171717u,   /* accent-fg = asphalt */
+        [SLIT__C_SELECT] = 0x1F4460u,   /* select = astronaut_blue */
+        [SLIT__C_DANGER] = 0xFF8A8Au,   /* danger = geraldine */
+        [SLIT__C_RING] = 0xFF9A57u,   /* accent2 = tan_hide */
+        [SLIT__C_SUCCESS] = 0x6CCB5Fu,   /* ok = mantis */
+        [SLIT__C_WARN] = 0xFFC83Du,   /* warn = sunglow */
+    } },
+},
+[SLIT__P_CATPPUCCIN] = {
+    { { /* catppuccin light */
+        [SLIT__C_BG] = 0xEFF1F5u,   /* bg = zircon */
+        [SLIT__C_BG2] = 0xE6E9EFu,   /* bg2 = zumthor */
+        [SLIT__C_BG3] = 0xCCD0DAu,   /* bg3 = mischka */
+        [SLIT__C_EDIT_BG] = 0xEFF1F5u,   /* bg = zircon */
+        [SLIT__C_FG] = 0x4C4F69u,   /* fg = scarpa_flow */
+        [SLIT__C_MUTED] = 0x4C4F69u,   /* muted = scarpa_flow */
+        [SLIT__C_LINE] = 0x828597u,   /* line-strong = manatee */
+        [SLIT__C_ACCENT] = 0x771DDAu,   /* accent = purple_heart */
+        [SLIT__C_ON_ACCENT] = 0xFFFFFFu,   /* accent-fg = white */
+        [SLIT__C_SELECT] = 0xCDD3EAu,   /* select = periwinkle_gray */
+        [SLIT__C_DANGER] = 0xD10D38u,   /* danger = cardinal */
+        [SLIT__C_RING] = 0xB64401u,   /* accent2 = rock_spray */
+        [SLIT__C_SUCCESS] = 0x1F7901u,   /* ok = bilbao */
+        [SLIT__C_WARN] = 0x965C04u,   /* warn = reno_sand */
+    } },
+    { { /* catppuccin dark */
+        [SLIT__C_BG] = 0x1E1E2Eu,   /* bg = ebony_clay */
+        [SLIT__C_BG2] = 0x181825u,   /* bg2 = mirage */
+        [SLIT__C_BG3] = 0x313244u,   /* bg3 = tuna */
+        [SLIT__C_EDIT_BG] = 0x1E1E2Eu,   /* bg = ebony_clay */
+        [SLIT__C_FG] = 0xCDD6F4u,   /* fg = hawkes_blue */
+        [SLIT__C_MUTED] = 0xBAC2DEu,   /* muted = pigeon_post */
+        [SLIT__C_LINE] = 0x7F849Cu,   /* line-strong = waterloo */
+        [SLIT__C_ACCENT] = 0xCBA6F7u,   /* accent = mauve */
+        [SLIT__C_ON_ACCENT] = 0x1E1E2Eu,   /* accent-fg = ebony_clay */
+        [SLIT__C_SELECT] = 0x45475Au,   /* select = gun_powder */
+        [SLIT__C_DANGER] = 0xF38BA8u,   /* danger = mauvelous */
+        [SLIT__C_RING] = 0xFAB387u,   /* accent2 = hit_pink */
+        [SLIT__C_SUCCESS] = 0xA6E3A1u,   /* ok = granny_smith_apple */
+        [SLIT__C_WARN] = 0xF9E2AFu,   /* warn = peach */
+    } },
+},
+[SLIT__P_GRUVBOX] = {
+    { { /* gruvbox light */
+        [SLIT__C_BG] = 0xFBF1C7u,   /* bg = beeswax */
+        [SLIT__C_BG2] = 0xEBDBB2u,   /* bg2 = chamois */
+        [SLIT__C_BG3] = 0xD5C4A1u,   /* bg3 = akaroa */
+        [SLIT__C_EDIT_BG] = 0xFBF1C7u,   /* bg = beeswax */
+        [SLIT__C_FG] = 0x3C3836u,   /* fg = merlin */
+        [SLIT__C_MUTED] = 0x504945u,   /* muted = tundora */
+        [SLIT__C_LINE] = 0x7C6F64u,   /* line-strong = sandstone */
+        [SLIT__C_ACCENT] = 0x036273u,   /* accent = casal */
+        [SLIT__C_ON_ACCENT] = 0xFFFFFFu,   /* accent-fg = white */
+        [SLIT__C_SELECT] = 0xD5C4A1u,   /* select = akaroa */
+        [SLIT__C_DANGER] = 0x9D0006u,   /* danger = tamarillo */
+        [SLIT__C_RING] = 0xAE3902u,   /* accent2 = rust */
+        [SLIT__C_SUCCESS] = 0x686302u,   /* ok = spicy_mustard */
+        [SLIT__C_WARN] = 0x885602u,   /* warn = kumera */
+    } },
+    { { /* gruvbox dark */
+        [SLIT__C_BG] = 0x282828u,   /* bg = zeus */
+        [SLIT__C_BG2] = 0x3C3836u,   /* bg2 = merlin */
+        [SLIT__C_BG3] = 0x504945u,   /* bg3 = tundora */
+        [SLIT__C_EDIT_BG] = 0x282828u,   /* bg = zeus */
+        [SLIT__C_FG] = 0xEBDBB2u,   /* fg = chamois */
+        [SLIT__C_MUTED] = 0xD5C4A1u,   /* muted = akaroa */
+        [SLIT__C_LINE] = 0xA89984u,   /* line-strong = donkey_brown */
+        [SLIT__C_ACCENT] = 0x8EB1A4u,   /* accent = summer_green */
+        [SLIT__C_ON_ACCENT] = 0x1D2021u,   /* accent-fg = gordons_green */
+        [SLIT__C_SELECT] = 0x504945u,   /* select = tundora */
+        [SLIT__C_DANGER] = 0xFE7A66u,   /* danger = bittersweet */
+        [SLIT__C_RING] = 0xFE8019u,   /* accent2 = flamenco */
+        [SLIT__C_SUCCESS] = 0xB8BB26u,   /* ok = la_rioja */
+        [SLIT__C_WARN] = 0xFABD2Fu,   /* warn = lightning_yellow */
+    } },
+},

@@ -6,6 +6,20 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.20] - 2026-12-27
+
+### Added
+
+- Four palettes, each light and dark: `SLIT_GUI_PALETTE_CONTRAST` (high contrast without glare), `SLIT_GUI_PALETTE_TILE`
+  (flat, one strong accent), `SLIT_GUI_PALETTE_CATPPUCCIN` and `SLIT_GUI_PALETTE_GRUVBOX`. `THIRD-PARTY.md` has the
+  notices of the last two.
+
+### Fixed
+
+- The focus ring on the default button is seen in high contrast and in the `plain` palette; ring and button were one
+  colour. The ring is now drawn inside the button in the colour of its text, also on a chosen tab in high contrast.
+- A new `PANEL` on a monitor whose scale is not the system's has the client size it asked for (Windows 10 1607 and later).
+
 ## [0.0.19] - 2026-12-26
 
 ### Security

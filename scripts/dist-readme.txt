@@ -35,7 +35,7 @@ Examples:
   rk_cleanup.exe    RubraKey cleanup tool shell: item checklist, backup toggle, Clean/Close
   winapi_mix.exe    Host WndProc mixing WM_TIMER, WM_APP+1, GWLP_USERDATA, and slit_gui_attach
   native.exe        ordinary Win32 controls in dark mode with slit_gui_native_attach
-  palettes.exe      the palettes (inanis, plain, document), light and dark, on every look role
+  palettes.exe      the seven palettes, light and dark, on every look role
   dialogs.exe       modal messages, questions and text input, light and dark
   values.exe        a settings window from one table: rows, save and load, typed commands
   choosers.exe      the colour chooser and the font chooser
@@ -58,4 +58,4 @@ pictures.c and native.c also have a resource file: run x86_64-w64-mingw32-windre
 examples/ and add the object to the command.
 
 Not in this preview: list and menu modules.
-MIT license (LICENSE).
+MIT license (LICENSE); two palettes follow others' work (THIRD-PARTY.md).

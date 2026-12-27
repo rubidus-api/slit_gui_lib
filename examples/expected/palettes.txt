@@ -3,4 +3,12 @@ PICK id 1 value 1
 PICK id 2 value 0
 PICK id 1 value 2
 PICK id 2 value 1
+PICK id 1 value 3
+PICK id 2 value 0
+PICK id 1 value 4
+PICK id 2 value 1
+PICK id 1 value 5
+PICK id 2 value 0
+PICK id 1 value 6
+PICK id 2 value 1
 PRESS id 9 value 0
