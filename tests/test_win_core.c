@@ -243,6 +243,8 @@ static void edit_commit_on_rebuild(void) {
     CHECK(slit__edit_commit_if_gone(&p, &was, 1, &P, &e) == 1 && e.kind == SLIT__B_EDIT &&
           e.id == 10 && e.index == 0 && eb1[0] == L'u' && eb1[6] == L'd',
           "disappeared EDIT box commits native text on rebuild");
+    p.n = 2; bx[0] = was; bx[0].flags |= SLIT__BF_DISABLED;
+    CHECK(slit__edit_commit_if_gone(&p, &was, 1, &P, &e) == 1 && e.id == 10, "a box that is disabled now commits too");
     /* 3. Not open or zero cap -> no commit */
     CHECK(slit__edit_commit_if_gone(&p, &was, 0, &P, &e) == 0 && e.kind == 0, "closed edit emits nothing");
     was.cap = 0;

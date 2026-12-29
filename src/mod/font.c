@@ -200,7 +200,7 @@ bool slit_gui_ask_font(HWND owner, const slit_gui_dialog *d, wchar_t *face, int 
     list(&c);
     for (int i = 0; i < c.count; i++) if (!lstrcmpiW(c.name[i], c.face)) c.sel = i;
     if (c.sel >= 0) { c.top = c.sel - 3; c.x.focus = FACE; c.x.focus_index = c.sel; }
-    bool yes = slit__dialog_run(owner, d, &c.x) == (d->def > 0 && d->def < d->count ? d->def : 0);
+    bool yes = slit__dialog_run(owner, d, &c.x) == slit__dialog_def(d);
     if (yes) { copy(face, c.face); *points = c.points; }
     if (c.name) HeapFree(GetProcessHeap(), 0, c.name);
     return yes;

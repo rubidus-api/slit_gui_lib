@@ -147,7 +147,7 @@ static const wchar_t *const filter_opts[] = { L"All", L"Running", L"Stopped" };
 static void describe(slit_gui_win *w, void *u) {
     table_app *a = u;
     slit_gui_text(w, L"Services", SLIT_GUI_HEADING);
-    slit_gui_choice(w, ID_FILTER, filter_opts, 3, a->filter);
+    slit_gui_choice(w, ID_FILTER, L"Filter", filter_opts, 3, a->filter);
     slit_gui_break(w);
 
     slit_gui_put(w, &(slit_gui_box){ .text = L"Service", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 140 });

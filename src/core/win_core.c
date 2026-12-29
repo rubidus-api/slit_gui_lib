@@ -130,10 +130,7 @@ int slit__edit_commit_if_gone(const slit__panel *p, const slit__box *was, int wa
     if (!e) return 0;
     *e = (slit__event){ 0, 0, 0, 0, 0 };
     if (!was_open || !p || !was) return 0;
-    for (int i = 0; i < p->n; i++) {
-        if (p->box[i].behaviour == SLIT__B_EDIT && p->box[i].id == was->id && p->box[i].index == was->index)
-            return 0;
-    }
+    if (slit__panel_find_on(p, was->id, was->index, SLIT__B_EDIT) >= 0) return 0;
     if (was->buf && was->cap > 0 && port && port->edit_text) {
         port->edit_text(port->ctx, was->buf, was->cap);
         *e = (slit__event){ SLIT__B_EDIT, was->id, was->index, 0, was->buf };

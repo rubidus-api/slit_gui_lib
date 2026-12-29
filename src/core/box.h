@@ -42,6 +42,7 @@ typedef struct {
     wchar_t *buf; int cap;                  /* EDIT, KEYS: the program's buffer */
     const wchar_t *accept;                  /* KEYS: the characters it takes; 0: any printable */
     int width;                              /* px; 0: content */
+    const wchar_t *name; int name_len;      /* told to screen readers in place of the text */
     const void *content;                    /* a module's (NONE, PRESS and tabs), or 0; the box then stays on one line */
 } slit__box;
 

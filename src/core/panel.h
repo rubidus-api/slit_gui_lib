@@ -106,6 +106,12 @@ int slit__panel_edit_end(slit__panel *p, const slit__port *port, int commit, sli
 int slit__panel_capture_key(slit__panel *p, unsigned vk, unsigned mods, int is_up, int extended, slit__event *e);
 void slit__panel_capture_cancel(slit__panel *p);
 
+/* What a screen reader calls box b: its name, a label just before it, its text (a button, a check box or
+ * a tab: its text first). 0 if it has none: a control that takes the focus is then marked on the screen. */
+const wchar_t *slit__panel_name(const slit__panel *p, int b, int *len);
+/* A box with a behaviour (0: any) by its identity, -1 if there is none; _on: and not disabled. */
+int slit__panel_find(const slit__panel *p, int id, int index, int behaviour);
+int slit__panel_find_on(const slit__panel *p, int id, int index, int behaviour);
 /* Scroll so box b's lines and horizontal span are visible. */
 void slit__panel_reveal(slit__panel *p, int b);
 /* Computes box b's on-screen client rect (first fragment). Returns 1 if visible, 0 otherwise. */

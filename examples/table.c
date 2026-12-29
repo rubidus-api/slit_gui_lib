@@ -18,7 +18,7 @@ static const wchar_t *const filters[] = { L"All", L"Running", L"Stopped" };
 static void describe(slit_gui_win *w, void *u) {
     (void)u;
     slit_gui_text(w, L"Services", SLIT_GUI_HEADING);
-    slit_gui_choice(w, FILTER, filters, 3, filter);
+    slit_gui_choice(w, FILTER, L"Filter", filters, 3, filter);
     slit_gui_break(w);
 
     slit_gui_put(w, &(slit_gui_box){ .text = L"Service", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 136 });
@@ -36,7 +36,7 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_put(w, &(slit_gui_box){ .text = st_txt[svc[i].state], .len = -1,
                                          .flags = SLIT_GUI_SWATCH, .swatch = st_rgb[svc[i].state], .width = 56 });
         wchar_t lt[16]; int ln = ex_int(lt, 0, svc[i].load); lt[ln++] = L'%'; lt[ln] = 0;
-        slit_gui_put(w, &(slit_gui_box){ .id = LOAD, .index = i, .text = lt, .len = -1, .behaviour = SLIT_GUI_B_RANGE,
+        slit_gui_put(w, &(slit_gui_box){ .id = LOAD, .index = i, .name = svc[i].name, .text = lt, .len = -1, .behaviour = SLIT_GUI_B_RANGE,
                                          .value = svc[i].load, .min = 0, .max = 100, .step = 20, .width = 148 });
         slit_gui_put(w, &(slit_gui_box){ .id = ACT, .index = i, .text = svc[i].state == ST_RUN ? L"Stop" : L"Start",
                                          .len = -1, .behaviour = SLIT_GUI_B_PRESS, .width = 64 });

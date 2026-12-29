@@ -27,7 +27,7 @@ SlitGUI 창은 클라이언트 영역 맨 아래에 고정된 **단 하나의** 
 static wchar_t name[64] = L"SlitGUI";
 
 slit_gui_text(w, L"이름", SLIT_GUI_NORMAL);
-slit_gui_edit(w, 6, name, 64, 0);
+slit_gui_edit(w, 6, 0, name, 64, 0);
 ```
 
 상자에는 `cap - 1`단위까지만 들어가며, 그보다 더 치면 받지 않습니다. SlitGUI는 복사본이 아니라 포인터를
@@ -158,11 +158,11 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_break(w);
 
     slit_gui_text(w, L"제목", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 10, a->title, 64, 0);
+    slit_gui_edit(w, 10, 0, a->title, 64, 0);
     slit_gui_break(w);
 
     slit_gui_text(w, L"메모", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 11, a->notes, 512, SLIT_GUI_MULTILINE);
+    slit_gui_edit(w, 11, 0, a->notes, 512, SLIT_GUI_MULTILINE);
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {

@@ -10,7 +10,7 @@ Modules, all in lib/libslit.a; one is linked only when the program calls it:
   capture           a box that takes a key combination
   keys              a box fed with keys, for a window that never takes the focus
   hook              navigation keys for a popup that is not active
-  uia               the focused box told to screen readers (UI Automation)
+  uia               the focused box told to screen readers (in every program, unless SLIT_GUI_NO_UIA)
   native            dark mode for ordinary Win32 controls
   dialogs           message, question and text input windows
   values            a table of settings: rows, a text file, typed commands

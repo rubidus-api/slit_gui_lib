@@ -86,16 +86,16 @@ static void describe_main(slit_gui_win *w, void *u) {
     (void)u;
     slit_gui_text(w, L"RubraKey IME 껍데기", SLIT_GUI_HEADING); slit_gui_break(w);
     slit_gui_button(w, CAND_BTN, L"후보창", 0);
-    slit_gui_choice(w, LAYOUT_CH, layouts, 2, layout_mode);
-    slit_gui_range(w, PAGE_RG, page_no, 1, 3, 1);
+    slit_gui_choice(w, LAYOUT_CH, L"배치", layouts, 2, layout_mode);
+    slit_gui_range(w, PAGE_RG, L"쪽", page_no, 1, 3, 1);
     slit_gui_break(w);
 
     slit_gui_button(w, CHIP_BTN, L"조합 칩", 0);
-    slit_gui_choice(w, CHIP_CH, chips, 3, chip_idx);
+    slit_gui_choice(w, CHIP_CH, L"조합 글자", chips, 3, chip_idx);
     slit_gui_break(w);
 
     slit_gui_button(w, CODE_BTN, L"코드 입력", 0);
-    slit_gui_choice(w, CODE_CH, codes, 3, code_idx);
+    slit_gui_choice(w, CODE_CH, L"코드", codes, 3, code_idx);
     slit_gui_break(w);
 
     slit_gui_check(w, UNOWN_TG, L"표시 도우미 (UNOWNED)", unowned_mode);

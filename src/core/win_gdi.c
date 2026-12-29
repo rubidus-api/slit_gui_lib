@@ -90,6 +90,7 @@ void slit__g_edit_open(void *ctx, slit__rect r, const wchar_t *s, int cap, unsig
         slit__edit_drop(w);
     }
     if (!w->edit) {
+        if (!s && !saved) return;                /* never one without its text: a commit would wipe the program's */
         DWORD st = WS_CHILD | WS_VISIBLE;
         if (flags & SLIT__EDIT_MULTILINE) {
             st |= ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL;
@@ -133,6 +134,12 @@ done:
         HeapFree(GetProcessHeap(), 0, saved);
     }
 }
+int slit__edit_read(HWND e, wchar_t *buf, int cap) {
+    buf[0] = 0;
+    int n = GetWindowTextW(e, buf, cap);
+    if (n > 0 && (buf[n - 1] & 0xFC00) == 0xD800) buf[--n] = 0;   /* at its limit it takes half a character (U1) */
+    return n;
+}
 int slit__g_edit_text(void *ctx, wchar_t *buf, int cap) {
     slit__win *w = ctx;
     if (cap <= 0 || !buf) return 0;
@@ -147,8 +154,7 @@ int slit__g_edit_text(void *ctx, wchar_t *buf, int cap) {
     }
     w->committing--;
     if (w->life.destroyed || !IsWindow(e)) return 0;
-    buf[0] = 0;
-    return GetWindowTextW(e, buf, cap);
+    return slit__edit_read(e, buf, cap);
 }
 void slit__g_edit_close(void *ctx) { slit__edit_drop(ctx); }
 void slit__dwm_dark(void *hwnd, int dark) {

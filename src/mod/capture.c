@@ -13,13 +13,6 @@ int slit_gui_key_name(unsigned vk_mods, wchar_t *out, int cap);
 #endif
 #include "text.h"
 
-typedef struct { wchar_t *o; int cap, n; } kout;
-static void kadd(kout *w, const wchar_t *s) {
-    if (!s) return;
-    for (int i = 0; s[i]; i++) { if (w->n < w->cap) w->o[w->n] = s[i]; w->n++; }
-}
-static void kadd_u(kout *w, unsigned v) { wchar_t d[12]; slit__int_text((int)v, d); kadd(w, d); }
-
 static const struct { unsigned short vk; const wchar_t *name; } vk_names[] = {
     { 0x08, L"Backspace" }, { 0x09, L"Tab" }, { 0x0D, L"Enter" },
     { 0x10, L"Shift" }, { 0x11, L"Ctrl" }, { 0x12, L"Alt" },
@@ -42,43 +35,42 @@ static const struct { unsigned short vk; const wchar_t *name; } vk_names[] = {
 
 int slit_gui_key_name(unsigned vk_mods, wchar_t *out, int cap) {
     if (!out || cap < 1) return -1;
-    kout w = { out, cap - 1, 0 };
+    slit__out w = { out, cap, 0 };
     unsigned vk = vk_mods & 0xFFFFu;
     if (!vk) {
-        kadd(&w, L"(None)");
+        slit__out_add(&w, L"(None)");
     } else {
         int is_shift = (vk == 0x10u || vk == 0xA0u || vk == 0xA1u);
         int is_ctrl  = (vk == 0x11u || vk == 0xA2u || vk == 0xA3u);
         int is_alt   = (vk == 0x12u || vk == 0xA4u || vk == 0xA5u);
         int is_win   = (vk == 0x5Bu || vk == 0x5Cu);
-        if ((vk_mods & SLIT_GUI_MOD_CTRL)  && !is_ctrl)  kadd(&w, L"Ctrl+");
-        if ((vk_mods & SLIT_GUI_MOD_SHIFT) && !is_shift) kadd(&w, L"Shift+");
-        if ((vk_mods & SLIT_GUI_MOD_ALT)   && !is_alt)   kadd(&w, L"Alt+");
-        if ((vk_mods & SLIT_GUI_MOD_WIN)   && !is_win)   kadd(&w, L"Win+");
+        if ((vk_mods & SLIT_GUI_MOD_CTRL)  && !is_ctrl)  slit__out_add(&w, L"Ctrl+");
+        if ((vk_mods & SLIT_GUI_MOD_SHIFT) && !is_shift) slit__out_add(&w, L"Shift+");
+        if ((vk_mods & SLIT_GUI_MOD_ALT)   && !is_alt)   slit__out_add(&w, L"Alt+");
+        if ((vk_mods & SLIT_GUI_MOD_WIN)   && !is_win)   slit__out_add(&w, L"Win+");
 
         if ((vk >= L'0' && vk <= L'9') || (vk >= L'A' && vk <= L'Z')) {
             wchar_t ch[2] = { (wchar_t)vk, 0 };
-            kadd(&w, ch);
+            slit__out_add(&w, ch);
         } else if (vk >= 0x60u && vk <= 0x69u) {
-            kadd(&w, L"Num"); kadd_u(&w, vk - 0x60u);
+            slit__out_add(&w, L"Num"); slit__out_int(&w, (int)(vk - 0x60u));
         } else if (vk >= 0x70u && vk <= 0x87u) {
-            kadd(&w, L"F"); kadd_u(&w, vk - 0x70u + 1u);
+            slit__out_add(&w, L"F"); slit__out_int(&w, (int)(vk - 0x70u + 1u));
         } else {
             const wchar_t *found = 0;
             for (unsigned i = 0; i < sizeof vk_names / sizeof *vk_names; i++) {
                 if (vk_names[i].vk == vk) { found = vk_names[i].name; break; }
             }
             if (found) {
-                kadd(&w, found);
+                slit__out_add(&w, found);
             } else {
                 static const wchar_t hex[] = L"0123456789ABCDEF";
                 wchar_t h[7] = { L'V', L'K', L'_', L'0', L'x', hex[(vk >> 4) & 15u], hex[vk & 15u] };
-                for (int i = 0; i < 7; i++) { if (w.n < w.cap) w.o[w.n] = h[i]; w.n++; }
+                for (int i = 0; i < 7; i++) slit__out_put(&w, h[i]);
             }
         }
     }
-    out[w.n <= w.cap ? w.n : w.cap] = 0;
-    return w.n > w.cap ? -1 : w.n;
+    return slit__out_end(&w);
 }
 
 static int is_mod_vk(unsigned vk) {
@@ -167,10 +159,10 @@ static const slit__capture_ops capture_ops = {
 const slit__capture_ops *slit__capture_ops_get(void) { return &capture_ops; }
 
 #ifdef _WIN32
-slit_gui_status slit_gui_capture(slit_gui_win *w, int id, unsigned vk_mods, unsigned flags) {
+slit_gui_status slit_gui_capture(slit_gui_win *w, int id, const wchar_t *name, unsigned vk_mods, unsigned flags) {
     slit__panel *p = slit__win_panel(w);
     if (p) p->cap_ops = &capture_ops;
-    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_CAPTURE, .flags = flags, .value = (int)vk_mods };
+    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_CAPTURE, .name = name, .flags = flags, .value = (int)vk_mods };
     return slit_gui_put(w, &b);
 }
 #endif

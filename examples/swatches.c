@@ -33,7 +33,7 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_box sw = { .text = t, .len = 7, .flags = SLIT_GUI_SWATCH, .swatch = chosen, .style = SLIT_GUI_KEY, .width = 90 };
     slit_gui_put(w, &sw); slit_gui_break(w);
     to_hex(chosen, hex);
-    slit_gui_text(w, L"Hex", SLIT_GUI_NORMAL); slit_gui_edit(w, HEX, hex, 16, 0); slit_gui_break(w);
+    slit_gui_text(w, L"Hex", SLIT_GUI_NORMAL); slit_gui_edit(w, HEX, 0, hex, 16, 0); slit_gui_break(w);
     slit_gui_fill(w); slit_gui_button(w, CLOSE, L"Close", SLIT_GUI_CANCEL);
 }
 

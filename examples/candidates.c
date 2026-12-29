@@ -20,8 +20,8 @@ static void describe(slit_gui_win *w, void *u) {
     }
     slit_gui_break(w);
     wchar_t pg[16]; int m = ex_int(pg, 0, page + 1); pg[m++] = L'/'; m = ex_int(pg, m, pages); pg[m] = 0;
-    slit_gui_box prev = { .id = PREV, .text = L"\x25C0", .len = 1, .behaviour = SLIT_GUI_B_PRESS, .flags = page ? 0 : SLIT_GUI_DISABLED };
-    slit_gui_box next = { .id = NEXT, .text = L"\x25B6", .len = 1, .behaviour = SLIT_GUI_B_PRESS, .flags = page + 1 < pages ? 0 : SLIT_GUI_DISABLED };
+    slit_gui_box prev = { .id = PREV, .name = L"Previous page", .text = L"\x25C0", .len = 1, .behaviour = SLIT_GUI_B_PRESS, .flags = page ? 0 : SLIT_GUI_DISABLED };
+    slit_gui_box next = { .id = NEXT, .name = L"Next page", .text = L"\x25B6", .len = 1, .behaviour = SLIT_GUI_B_PRESS, .flags = page + 1 < pages ? 0 : SLIT_GUI_DISABLED };
     slit_gui_fill(w); slit_gui_put(w, &prev); slit_gui_text(w, pg, SLIT_GUI_MUTED); slit_gui_put(w, &next); slit_gui_fill(w);
 }
 

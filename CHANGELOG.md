@@ -6,6 +6,35 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.21] - 2026-12-29
+
+### Changed
+
+- **Sources must change:** `slit_gui_choice`, `slit_gui_range`, `slit_gui_slider`, `slit_gui_edit`, `slit_gui_capture` and
+  `slit_gui_keys` take a `name` after `id`: what a screen reader calls the box. Pass 0 where a label stands just before it.
+- Screen reader support is on in every window, dialogs and choosers included; a program no longer calls
+  `slit_gui_uia_enable`. Programs grow by about 6 KB; `SLIT_GUI_NO_UIA` before the header leaves it out.
+- A screen reader hears the label of a slider and its text ("Volume, 60%"), not the text and the bare number.
+
+### Added
+
+- `name` in `slit_gui_box`, for a box whose text is not enough.
+- A control that can take the focus and has no name is marked with a frame and a "?" on the screen.
+
+### Fixed
+
+- Reads of memory that is gone: `describe` could run after `on_close`; the hidden list of a `CHOICE` kept the texts of an older
+  `describe`; a paint while an edit box closes used the old layout; the keyboard hook switched off inside `describe`.
+- A DLL loaded again at the address of an unloaded one no longer gets the window procedure of the old one.
+- A screen reader's name is read no further than the `cap` of a buffer without an end.
+- A `CHOICE` in a `FOCUSABLE` popup opens its list without hiding the popup.
+- The list of a `CHOICE` has room for long texts; before, 100 choices of 60 characters showed only 68.
+- What is typed is not lost: when Windows cannot make the edit box at once, and when Enter comes while `describe` runs.
+- A click that closes an edit box and brings up a dialog no longer leaves a button pressed.
+- An edit box whose control becomes disabled is committed and closed; half a character at the limit is dropped.
+- `slit_gui_show`, `slit_gui_show_at` and `slit_gui_edit_open` return `SLIT_GUI_E_STATE` while an edit box is being committed.
+- `examples/drive.h` ran `on_close` twice.
+
 ## [0.0.20] - 2026-12-27
 
 ### Added

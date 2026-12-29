@@ -117,7 +117,7 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_text(w, L"Layer 1: slit_gui_create", SLIT_GUI_HEADING);
     slit_gui_break(w);
     slit_gui_text(w, L"Name", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 1, a->name, 64, 0);
+    slit_gui_edit(w, 1, 0, a->name, 64, 0);
     slit_gui_break(w);
     slit_gui_check(w, 2, L"Keep confirmation active", a->compact_note);
     slit_gui_break(w);

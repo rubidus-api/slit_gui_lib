@@ -96,13 +96,15 @@ typedef struct {
     slit__hook_state st;
 } slit__hook_slot;
 
+/* One hook in the process. Its thread is taken first and given back last; only that thread uses the slot. */
+static volatile LONG g_hook_thread;
 static slit__hook_slot *volatile g_hook;
 
 static void hook_uninstall(slit__hook_slot *s) {
-    if (!s) return;
-    if (s->hhook) { UnhookWindowsHookEx(s->hhook); s->hhook = NULL; }
-    InterlockedCompareExchangePointer((PVOID volatile *)&g_hook, NULL, s);
-    slit__hook_reset(&s->st);
+    if (!s || !s->hhook) return;
+    UnhookWindowsHookEx(s->hhook); s->hhook = NULL;
+    g_hook = NULL;
+    InterlockedExchange(&g_hook_thread, 0);
 }
 
 static LRESULT CALLBACK hook_proc(int nCode, WPARAM wp, LPARAM lp) {
@@ -126,23 +128,18 @@ static LRESULT CALLBACK hook_proc(int nCode, WPARAM wp, LPARAM lp) {
 
 static slit_gui_status hook_install(slit__hook_slot *s) {
     if (s->hhook) return SLIT_GUI_OK;
-    slit__hook_slot *cur = g_hook;
-    if (cur && cur != s) {
-        if (cur->thread != s->thread) return SLIT_GUI_E_STATE;
-        hook_uninstall(cur);
+    LONG has;
+    while ((has = InterlockedCompareExchange(&g_hook_thread, (LONG)s->thread, 0)) != 0) {
+        if (has != (LONG)s->thread) return SLIT_GUI_E_STATE;
+        hook_uninstall(g_hook);                  /* another window of this thread had it */
     }
-    if (InterlockedCompareExchangePointer((PVOID volatile *)&g_hook, s, NULL) != NULL)
-        return SLIT_GUI_E_STATE;
     HMODULE hm = NULL;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        (LPCWSTR)(const void *)hook_proc, &hm);
-    HHOOK hh = SetWindowsHookExW(WH_KEYBOARD_LL, hook_proc, hm, 0);
-    if (!hh) {
-        InterlockedCompareExchangePointer((PVOID volatile *)&g_hook, NULL, s);
-        return SLIT_GUI_E_SYSTEM;
-    }
     slit__hook_reset(&s->st);
-    s->hhook = hh;
+    s->hhook = SetWindowsHookExW(WH_KEYBOARD_LL, hook_proc, hm, 0);
+    if (!s->hhook) { InterlockedExchange(&g_hook_thread, 0); return SLIT_GUI_E_SYSTEM; }
+    g_hook = s;
     return SLIT_GUI_OK;
 }
 
@@ -151,12 +148,13 @@ static int hook_msg(void *ctx, unsigned m, uintptr_t wp, intptr_t lp) {
     slit__hook_slot *s = ctx;
     if (!s || !s->win || !s->hwnd || !s->mask || !IsWindowVisible(s->hwnd)) return 1;
     unsigned vk = (unsigned)wp, mods = (unsigned)lp;
+    slit_gui_win *w = s->win;                    /* the program may switch the hook off in there: s is gone then */
     if ((s->mask & SLIT_GUI_HOOK_DIGITS) && ((vk >= '0' && vk <= '9') || (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9))) {
-        slit__panel *p = slit__win_idle_panel(s->win);
+        slit__panel *p = slit__win_idle_panel(w);
         slit__event e;
-        if (slit__hook_digit(p, vk, &e)) slit__win_after(s->win, &e);
+        if (slit__hook_digit(p, vk, &e)) slit__win_after(w, &e);
     } else {
-        slit__win_route_key(s->win, vk, mods);
+        slit__win_route_key(w, vk, mods);
     }
     return 1;
 }

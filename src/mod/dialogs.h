@@ -15,6 +15,7 @@ typedef struct slit__dialog_rows {
     int refused;                            /* set by event: Enter in the box must not answer the dialog */
 } slit__dialog_rows;
 int slit__dialog_width(const slit_gui_dialog *d, int rows);   /* DIPs; with rows never too narrow for one */
+static inline int slit__dialog_def(const slit_gui_dialog *d) { return d->def > 0 && d->def < d->count ? d->def : 0; }   /* the default button */
 /* As slit_gui_ask. */
 int slit__dialog_run(HWND owner, const slit_gui_dialog *d, slit__dialog_rows *x);
 

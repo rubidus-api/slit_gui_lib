@@ -30,7 +30,7 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_text(w, L"Startup", SLIT_GUI_HEADING); slit_gui_break(w);
         slit_gui_check(w, 10, L"Start automatically", autostart); slit_gui_break(w);
         slit_gui_text(w, L"Theme", SLIT_GUI_NORMAL);
-        slit_gui_choice(w, 11, themes, 3, theme); slit_gui_break(w);
+        slit_gui_choice(w, 11, 0, themes, 3, theme); slit_gui_break(w);
         slit_gui_text(w, L"Keys", SLIT_GUI_MUTED);
         slit_gui_text(w, L"Tab", SLIT_GUI_KEY);
         slit_gui_text(w, L"Left/Right", SLIT_GUI_KEY);
@@ -40,8 +40,8 @@ static void describe(slit_gui_win *w, void *u) {
     } else if (tab == 1) {
         bool ok = port_valid();
         slit_gui_text(w, L"Endpoint", SLIT_GUI_HEADING); slit_gui_break(w);
-        slit_gui_text(w, L"Host", SLIT_GUI_NORMAL); slit_gui_edit(w, 20, host, 64, 0); slit_gui_break(w);
-        slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port_s, 16, 0); slit_gui_break(w);
+        slit_gui_text(w, L"Host", SLIT_GUI_NORMAL); slit_gui_edit(w, 20, 0, host, 64, 0); slit_gui_break(w);
+        slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, 0, port_s, 16, 0); slit_gui_break(w);
         if (!ok) slit_gui_text(w, L"Port must be 1..65535", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
         else slit_gui_text(w, L"Endpoint valid", SLIT_GUI_MUTED);
         slit_gui_break(w);

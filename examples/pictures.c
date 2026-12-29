@@ -27,7 +27,7 @@ static void describe(slit_gui_win *w, void *u) {
     int bad = PIC(&add, .id = OPEN, .text = L"Add", .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = SLIT_GUI_DEFAULT) |
               PIC(&add, .id = SAVE, .text = L"Add", .len = -1, .behaviour = SLIT_GUI_B_PRESS, .flags = dis) |
               PIC(&dot, .id = SAVE, .index = 1, .text = L"Dot", .len = -1, .behaviour = SLIT_GUI_B_PRESS) |
-              PIC(&add, .id = SAVE, .index = 2, .behaviour = SLIT_GUI_B_PRESS);
+              PIC(&add, .id = SAVE, .index = 2, .name = L"Add", .behaviour = SLIT_GUI_B_PRESS);
     slit_gui_break(w);
     bad |= PIC(&dot, .id = TAB_, .text = L"One", .len = -1, .behaviour = SLIT_GUI_B_PICK, .form = SLIT_GUI_TAB, .group = 1, .value = tab == 0) |
            PIC(&add, .id = TAB_, .index = 1, .text = L"Two", .len = -1, .behaviour = SLIT_GUI_B_PICK, .form = SLIT_GUI_TAB, .group = 1, .value = tab == 1);

@@ -4,6 +4,7 @@
 #include "dialogs.h"
 #endif
 #include "../core/mod_api.h"
+#include "text.h"
 
 /* The line of s[0..len) that starts at from: returns its length and sets *next to the line after. */
 int slit__dialog_line(const wchar_t *s, int from, int len, int *next) {
@@ -24,30 +25,27 @@ slit__rect slit__dialog_place(slit__rect over, int w, int h, slit__rect work) {
     if (y < work.t) y = work.t;
     return (slit__rect){ x, y, x + w, y + h };
 }
-typedef struct { wchar_t *o; int cap, n; } dout;
-static void dadd(dout *d, const wchar_t *s, int n) {
-    for (int i = 0; n < 0 ? s[i] != 0 : i < n; i++) { if (d->n < d->cap - 1) d->o[d->n] = s[i]; d->n++; }
-}
 /* Title, text and buttons for the clipboard; returns the length needed without the ending 0. */
 int slit__dialog_copy(const wchar_t *title, const wchar_t *text, int len,
                       const wchar_t *const *buttons, int count, wchar_t *out, int cap) {
-    dout d = { out, cap, 0 };
-    dadd(&d, title, -1); dadd(&d, L"\r\n\r\n", 4);
+    slit__out d = { out, cap, 0 };
+    slit__out_add(&d, title); slit__out_add(&d, L"\r\n\r\n");
     for (int at = 0, nx; at < len; at = nx) {
         int n = slit__dialog_line(text, at, len, &nx);
-        dadd(&d, text + at, n); dadd(&d, L"\r\n", 2);
+        for (int i = 0; i < n; i++) slit__out_put(&d, text[at + i]);
+        slit__out_add(&d, L"\r\n");
     }
-    dadd(&d, L"\r\n", 2);
+    slit__out_add(&d, L"\r\n");
     for (int k = 0; k < count; k++) {
-        if (k) dadd(&d, L"   ", 3);
+        if (k) slit__out_add(&d, L"   ");
         for (const wchar_t *s = buttons[k]; *s; s++) {
             wchar_t x = s[1];                    /* the access key's mark goes; "&&" is one & */
             if (*s == L'&' && (x == L'&' || (x >= L'0' && x <= L'9') || (x >= L'A' && x <= L'Z') || (x >= L'a' && x <= L'z'))) s++;
-            dadd(&d, s, 1);
+            slit__out_put(&d, *s);
         }
     }
-    dadd(&d, L"\r\n", 2);
-    if (cap > 0) out[d.n < cap ? d.n : cap - 1] = 0;
+    slit__out_add(&d, L"\r\n");
+    slit__out_end(&d);
     return d.n;
 }
 
@@ -182,7 +180,7 @@ int slit__dialog_run(HWND owner, const slit_gui_dialog *d, slit__dialog_rows *x)
     dlg c = { .d = d, .title = d->title ? d->title : L"", .text = d->text ? d->text : L"",
               .buttons = d->count ? d->buttons : ok, .count = d->count ? d->count : 1,
               .width = slit__dialog_width(d, x != NULL), .x = x, .result = -1 };
-    c.def = d->def > 0 && d->def < c.count ? d->def : 0;
+    c.def = slit__dialog_def(d);
     c.cancel = slit__dialog_cancel(c.count, c.def, d->cancel);
     int lines = 1, units = 64;
     while (c.len < TEXT_MAX && c.text[c.len]) lines += c.text[c.len++] == L'\n';
@@ -221,10 +219,10 @@ int slit__dialog_run(HWND owner, const slit_gui_dialog *d, slit__dialog_rows *x)
 
 int slit_gui_ask(HWND owner, const slit_gui_dialog *d) { return slit__dialog_run(owner, d, NULL); }
 
-typedef struct { slit__dialog_rows x; wchar_t *buf; int cap; unsigned flags; int width; } ask;
+typedef struct { slit__dialog_rows x; const wchar_t *name; wchar_t *buf; int cap; unsigned flags; int width; } ask;
 static void ask_put(slit_gui_win *w, slit__dialog_rows *x) {
     ask *a = (ask *)x;
-    slit_gui_put(w, &(slit_gui_box){ .id = SLIT__DIALOG_ID, .behaviour = SLIT_GUI_B_EDIT, .buf = a->buf, .cap = a->cap,
+    slit_gui_put(w, &(slit_gui_box){ .id = SLIT__DIALOG_ID, .behaviour = SLIT_GUI_B_EDIT, .name = a->name, .buf = a->buf, .cap = a->cap,
                                      .flags = a->flags | SLIT_GUI_EDIT_INLINE, .width = a->width - 32 });
     slit_gui_break(w);
 }
@@ -234,9 +232,9 @@ bool slit_gui_ask_text(HWND owner, const slit_gui_dialog *d, wchar_t *buf, int c
     wchar_t *tmp = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (SIZE_T)cap * sizeof *tmp);
     if (!tmp) return false;
     for (int i = 0; i < cap - 1 && buf[i]; i++) tmp[i] = buf[i];
-    int def = d->def > 0 && d->def < d->count ? d->def : 0;
-    ask a = { { .put = ask_put, .event = ask_event, .boxes = 2, .focus = SLIT__DIALOG_ID }, tmp, cap, edit_flags, slit__dialog_width(d, 1) };
-    bool yes = slit__dialog_run(owner, d, &a.x) == def;
+    ask a = { { .put = ask_put, .event = ask_event, .boxes = 2, .focus = SLIT__DIALOG_ID }, d->title && *d->title ? d->title : d->text, tmp, cap, edit_flags, slit__dialog_width(d, 1) };
+    while (a.name && a.x.units < TEXT_MAX && a.name[a.x.units]) a.x.units++;
+    bool yes = slit__dialog_run(owner, d, &a.x) == slit__dialog_def(d);
     if (yes) for (int i = 0; i < cap; i++) buf[i] = tmp[i];
     for (int i = 0; i < cap; i++) ((volatile wchar_t *)tmp)[i] = 0;   /* it may be a password */
     HeapFree(GetProcessHeap(), 0, tmp);

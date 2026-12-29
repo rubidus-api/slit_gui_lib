@@ -5,6 +5,7 @@
 #include "../src/core/mod_api.h"
 #include "rec_port.h"
 #include <string.h>
+#include <stdlib.h>
 
 int slit__uia_name(const slit__panel *p, wchar_t *out, int cap);
 int slit__uia_is_password(const slit__panel *p);
@@ -154,6 +155,43 @@ static void roles_and_states(void) {
           "disabled box: %s", u8(out));
 }
 
+/* A name from the program, else the label before, else the box's own text; else it says so. */
+static void names(void) {
+    wchar_t out[256], buf[16] = L"abc", none[4] = { 0 };
+    const wchar_t *const ch[] = { L"Red", L"Blue" };
+    slit__box b[9] = {
+        { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .name = L"Mute", .name_len = 4 },
+        { .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE, .text = L"60%", .len = 3, .value = 60, .max = 100, .name = L"Volume", .name_len = 6 },
+        { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Gain", .len = 4 },
+        { .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE, .text = L"7 dB", .len = 4, .value = 7, .max = 9 },
+        { .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_CHOICE, .choices = ch, .max = 1, .value = 1 },
+        { .id = 5, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = buf, .cap = 16, .name = L"City", .name_len = 4 },
+        { .id = 6, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = none, .cap = 4 },
+        { .id = 7, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"X", .len = 1, .name = L"Close", .name_len = 5 },
+        { .id = 8, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS },
+    };
+    setup(b, 9);
+    static const struct { int f; const wchar_t *want; } t[] = {
+        { 0, L"Mute, button, 1 of 8" }, { 1, L"Volume, 60%, slider, 2 of 8" }, { 3, L"Gain, 7 dB, slider, 3 of 8" },
+        { 4, L"unnamed, Blue, combo box, 2 of 2" }, { 5, L"City, abc, edit, 5 of 8" }, { 6, L"unnamed, edit, 6 of 8" },
+        { 7, L"Close, button, 7 of 8" }, { 8, L"unnamed, button, 8 of 8" } };
+    for (unsigned i = 0; i < sizeof t / sizeof *t; i++) {
+        p.focus = t[i].f; int n = 0; slit__uia_name(&p, out, 256);
+        while (t[i].want[n]) n++;
+        CHECK(memcmp(out, t[i].want, ((unsigned)n + 1) * sizeof *out) == 0, "name of box %d: %s", t[i].f, u8(out));
+    }
+}
+
+/* "Row 1 ........ [ ]": the label counts over a fill, but not over the end of the line. */
+static void label_over_fill(void) {
+    wchar_t out[64];
+    slit__box b[3] = { { .kind = SLIT__BOX, .text = L"Row 1", .len = 5 }, { .kind = SLIT__FILL }, { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE } };
+    setup(b, 3); p.focus = 2; slit__uia_name(&p, out, 64);
+    CHECK(has(out, L"Row 1, check box"), "label over a fill: %s", u8(out));
+    b[1].kind = SLIT__BREAK; setup(b, 3); p.focus = 2; slit__uia_name(&p, out, 64);
+    CHECK(has(out, L"unnamed, check box"), "not over a break: %s", u8(out));
+}
+
 static void masked_edit_privacy(void) {
     wchar_t out[256];
     wchar_t sec1[32] = L"S3cr3t!Pass99";
@@ -199,10 +237,23 @@ static void truncation(void) {
     CHECK(slit__uia_name(&p, out, 16) == 15 && out[15] == 0, "cap 16");
 }
 
+/* The core reads a buffer no further than its cap; so does the name (RFC-0008 B05). */
+static void a_buffer_without_its_end(void) {
+    wchar_t out[256], *buf = malloc(4 * sizeof *buf);
+    for (int i = 0; i < 4; i++) buf[i] = L'z';
+    slit__box b[1] = { { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = buf, .cap = 4 } };
+    setup(b, 1);
+    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"zzzz, edit"), "cap units: %s", u8(out));
+    free(buf);
+}
+
 int main(void) {
     guards_and_empty();
     roles_and_states();
+    names();
+    label_over_fill();
     masked_edit_privacy();
     truncation();
+    a_buffer_without_its_end();
     return T_END("test_uia");
 }

@@ -1,6 +1,6 @@
 /* M2 uia module (RFC-0001 D12): optional single-provider UI Automation bridge loaded on demand
  * on the first WM_GETOBJECT(UiaRootObjectId). Platform-free name builder; Win32 COM provider
- * active on _WIN32 builds. Linked only when slit_gui_uia_enable is called. No CRT. */
+ * active on _WIN32 builds. Linked by slit_gui_create and slit_gui_attach. No CRT. */
 #ifdef _WIN32
 #include "../slit_gui.h"
 #include <uiautomationcore.h>
@@ -32,11 +32,10 @@ static void uadd_strip(uout *w, const wchar_t *s, int len) {
         uput(w, (s[i] == L'\r' || s[i] == L'\n') ? L' ' : s[i]);
     }
 }
-static void uadd_flat(uout *w, const wchar_t *s) {
-    if (!s) return;
-    for (int i = 0; s[i] && w->n < w->cap; i++) {
+static void uadd_flat(uout *w, const wchar_t *s, int cap) {   /* a program's buffer: it may have no 0 at its end */
+    for (int i = 0; i < cap && s[i] && w->n < w->cap; i++) {
         wchar_t c = s[i];
-        if (c == L'\r') { uput(w, L' '); if (s[i + 1] == L'\n') i++; }
+        if (c == L'\r') { uput(w, L' '); if (i + 1 < cap && s[i + 1] == L'\n') i++; }
         else if (c == L'\n') uput(w, L' ');
         else uput(w, c);
     }
@@ -50,20 +49,6 @@ static void uadd_pos(uout *w, int pos, int total) {
 
 static int box_is_focusable(const slit__box *b) {
     return b && b->kind == SLIT__BOX && slit__box_focusable(b);
-}
-static const slit__box *prev_label(const slit__panel *p, int idx) {
-    if (idx <= 0) return 0;
-    const slit__box *pr = &p->box[idx - 1];
-    if (pr->kind == SLIT__BOX && pr->behaviour == SLIT__B_NONE && pr->style != SLIT__S_HEADING &&
-        pr->text && pr->len > 0) return pr;
-    return 0;
-}
-static void add_prev_or_own(uout *w, const slit__panel *p, int idx, const slit__box *b) {
-    if (b->text && b->len > 0) uadd_strip(w, b->text, b->len);
-    else {
-        const slit__box *pr = prev_label(p, idx);
-        if (pr) uadd_strip(w, pr->text, pr->len);
-    }
 }
 static void group_pos(const slit__panel *p, int idx, int form, int group, int *pos, int *tot) {
     int k = 0, t = 0;
@@ -100,96 +85,54 @@ int slit__uia_name(const slit__panel *p, wchar_t *out, int cap) {
     uout w = { out, cap - 1, 0 };
     int pos = 0, tot = 0, has_pos = 0;
 
+    int nl;
+    const wchar_t *nm = slit__panel_name(p, p->focus, &nl);
+    const wchar_t *own = nm != b->text && b->len > 0 ? b->text : 0;     /* the text, if the name is another */
+    if (nm) uadd_strip(&w, nm, nl); else uadd(&w, L"unnamed");
+
     switch (b->behaviour) {
     case SLIT__B_PRESS:
-        uadd_strip(&w, b->text, b->len);
         uadd_sep(&w, L"button");
         break;
     case SLIT__B_TOGGLE:
-        uadd_strip(&w, b->text, b->len);
         uadd_sep(&w, b->value ? L"check box, checked" : L"check box, not checked");
         break;
     case SLIT__B_PICK:
-        if (b->form == SLIT__PICK_RADIO) {
-            uadd_strip(&w, b->text, b->len);
-            uadd_sep(&w, b->value ? L"radio button, selected" : L"radio button, not selected");
-            group_pos(p, p->focus, SLIT__PICK_RADIO, b->group, &pos, &tot);
-            has_pos = 1;
-        } else if (b->form == SLIT__PICK_TAB) {
-            uadd_strip(&w, b->text, b->len);
-            uadd_sep(&w, b->value ? L"tab, selected" : L"tab");
-            group_pos(p, p->focus, SLIT__PICK_TAB, b->group, &pos, &tot);
-            has_pos = 1;
-        } else {
-            add_prev_or_own(&w, p, p->focus, b);
+        has_pos = 1;
+        if (b->form == SLIT__PICK_CHOICE) {
             if (b->choices && b->max >= b->min && b->value >= b->min && b->value <= b->max) {
                 unsigned idx = (unsigned)b->value - (unsigned)b->min;
-                unsigned cnt = (unsigned)b->max - (unsigned)b->min + 1u;
                 uadd_sep(&w, b->choices[idx]);
-                pos = (int)idx + 1; tot = (int)cnt;
+                pos = (int)idx + 1; tot = (int)((unsigned)b->max - (unsigned)b->min + 1u);
             }
             uadd_sep(&w, L"combo box");
-            has_pos = 1;
+            break;
         }
+        if (b->form == SLIT__PICK_RADIO) uadd_sep(&w, b->value ? L"radio button, selected" : L"radio button, not selected");
+        else uadd_sep(&w, b->value ? L"tab, selected" : L"tab");
+        group_pos(p, p->focus, b->form, b->group, &pos, &tot);
         break;
-    case SLIT__B_RANGE:
-        add_prev_or_own(&w, p, p->focus, b);
-        if (w.n > 0) uadd(&w, L", ");
-        uadd_int(&w, b->value);
+    case SLIT__B_RANGE:                          /* "60%" says more than 60 */
+        uadd(&w, L", ");
+        if (own) uadd_strip(&w, own, b->len); else uadd_int(&w, b->value);
         uadd_sep(&w, L"slider");
         break;
-    case SLIT__B_EDIT:
-        if (b->flags & SLIT__BF_EDIT_MASKED) {
-            /* Privacy invariant: never read b->buf for a masked edit box. */
-            add_prev_or_own(&w, p, p->focus, b);
-            uadd_sep(&w, L"password edit");
-        } else {
-            const slit__box *pr = prev_label(p, p->focus);
-            if (pr) uadd_strip(&w, pr->text, pr->len);
-            if (b->buf && b->buf[0]) {
-                if (w.n > 0) uadd(&w, L", ");
-                uadd_flat(&w, b->buf);
-            } else if (b->text && b->len > 0) {
-                if (w.n > 0) uadd(&w, L", ");
-                uadd_strip(&w, b->text, b->len);
-            }
-            uadd_sep(&w, L"edit");
+    case SLIT__B_EDIT: case SLIT__B_KEYS:
+        if (b->behaviour == SLIT__B_EDIT && (b->flags & SLIT__BF_EDIT_MASKED)) {
+            uadd_sep(&w, L"password edit");      /* privacy: never read b->buf of a masked box */
+            break;
         }
+        if (b->buf && b->cap > 0 && b->buf[0]) { uadd(&w, L", "); uadd_flat(&w, b->buf, b->cap); }
+        else if (own) { uadd(&w, L", "); uadd_strip(&w, own, b->len); }
+        uadd_sep(&w, b->behaviour == SLIT__B_EDIT ? L"edit" : L"key input");
         break;
-    case SLIT__B_CAPTURE: {
-        const slit__box *pr = prev_label(p, p->focus);
-        if (pr) uadd_strip(&w, pr->text, pr->len);
-        if (p->capturing == p->focus) {
-            uadd_sep(&w, L"Press key...");
-            uadd_sep(&w, L"key capture");
-        } else if (p->cap_ops && p->cap_ops->label) {
+    case SLIT__B_CAPTURE:
+        if (p->capturing == p->focus) { uadd_sep(&w, L"Press key..., key capture"); break; }
+        if (p->cap_ops && p->cap_ops->label) {
             wchar_t tmp[64] = { 0 };
-            if (p->cap_ops->label(b, 0, tmp, 64) >= 0 && tmp[0]) uadd_sep(&w, tmp);
-            uadd_sep(&w, L"hotkey");
-        } else {
-            if (b->text && b->len > 0) {
-                if (w.n > 0) uadd(&w, L", ");
-                uadd_strip(&w, b->text, b->len);
-            }
-            uadd_sep(&w, L"hotkey");
-        }
-        break;
-    }
-    case SLIT__B_KEYS: {
-        const slit__box *pr = prev_label(p, p->focus);
-        if (pr) uadd_strip(&w, pr->text, pr->len);
-        if (b->buf && b->buf[0]) {
-            if (w.n > 0) uadd(&w, L", ");
-            uadd_flat(&w, b->buf);
-        } else if (b->text && b->len > 0) {
-            if (w.n > 0) uadd(&w, L", ");
-            uadd_strip(&w, b->text, b->len);
-        }
-        uadd_sep(&w, L"key input");
-        break;
-    }
-    default:
-        uadd_strip(&w, b->text, b->len);
+            if (p->cap_ops->label(b, 0, tmp, 64) >= 0) uadd_sep(&w, tmp);
+        } else if (own) { uadd(&w, L", "); uadd_strip(&w, own, b->len); }
+        uadd_sep(&w, L"hotkey");
         break;
     }
 
@@ -244,12 +187,13 @@ static int wcopy(wchar_t *dst, const wchar_t *src, int n) {
     dst[n] = 0;
     return n;
 }
+static LONG uia_state(void) { return InterlockedCompareExchange(&g_uia_state, 0, 0); }   /* a barrier: 2 is seen after g_uia is */
 static int uia_load(void) {
-    LONG st = g_uia_state;
+    LONG st = uia_state();
     if (st == 2) return 1;
     if (st == -1) return 0;
     if (InterlockedCompareExchange(&g_uia_state, 1, 0) != 0) {
-        while ((st = g_uia_state) == 1) Sleep(0);
+        while ((st = uia_state()) == 1) Sleep(0);
         return st == 2;
     }
     HMODULE dll = LoadLibraryExW(L"UIAutomationCore.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -318,7 +262,7 @@ static HRESULT STDMETHODCALLTYPE uia_property(IRawElementProviderSimple *t, PROP
     slit__uia_prov *p = (slit__uia_prov *)t;
     if (!v) return E_POINTER;
     *v = (VARIANT){ 0 };
-    slit__panel *pan = GetCurrentThreadId() == p->thread && p->win && p->hwnd ? slit__win_panel(p->win) : NULL;
+    slit__panel *pan = GetCurrentThreadId() == p->thread && p->win && p->hwnd ? slit__win_idle_panel(p->win) : NULL;
     if (!pan) return (HRESULT)UIA_E_ELEMENTNOTAVAILABLE;
     switch (id) {
     case UIA_NamePropertyId: {
@@ -386,7 +330,7 @@ static int uia_getobject(void *ctx, void *hwnd, uintptr_t wp, intptr_t lp, intpt
 }
 static void uia_notify(void *ctx) {
     slit__uia_prov *p = ctx;
-    if (!p || !p->served || !p->win || !p->hwnd || g_uia_state != 2) return;
+    if (!p || !p->served || !p->win || !p->hwnd || uia_state() != 2) return;
     if (g_uia.listening && !g_uia.listening()) return;
     slit__panel *pan = slit__win_panel(p->win);
     if (!pan) return;
@@ -415,7 +359,7 @@ static void uia_destroy(void *ctx, void *hwnd) {
     if (!p) return;
     HWND h = hwnd ? (HWND)hwnd : p->hwnd;
     p->win = NULL; p->hwnd = NULL;
-    if (p->served && g_uia_state == 2) {
+    if (p->served && uia_state() == 2) {
         if (h && g_uia.ret) g_uia.ret(h, 0, 0, NULL);
         if (g_uia.disconnect) g_uia.disconnect(&p->iface);
     }

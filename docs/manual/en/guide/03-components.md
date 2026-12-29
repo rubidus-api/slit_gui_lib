@@ -80,7 +80,7 @@ slit_gui_break(w);
 slit_gui_radio(w, 2, 1, L"Left hand", hand == 2);
 slit_gui_radio(w, 3, 1, L"Right hand", hand == 3);
 
-slit_gui_choice(w, 11, themes, 3, theme_idx);
+slit_gui_choice(w, 11, 0, themes, 3, theme_idx);
 ```
 
 ## Text alignment inside boxes (`SLIT_GUI_ALIGN_*`)
@@ -111,7 +111,7 @@ numeric columns).
 
 ```c
 slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
-slit_gui_slider(w, 5, L"50%", volume, 0, 100, 10, 160);
+slit_gui_slider(w, 5, 0, L"50%", volume, 0, 100, 10, 160);
 
 slit_gui_put(w, &(slit_gui_box){
     .text = L"42%  2.4 / 5.7 MB", .len = -1, .behaviour = SLIT_GUI_B_METER,
@@ -146,6 +146,28 @@ slit_gui_put_picture(w, &(slit_gui_box){ .id = ID_OPEN, .text = L"Open", .len = 
   takes the text's colour, so it follows light, dark, high contrast and disabled boxes.
 - SlitGUI decodes no image files. A box with a picture stays on one line and ends in dots if it is too
   long. Give a button some text: a picture alone tells a screen reader nothing.
+
+## Names for screen readers
+
+Every window tells screen readers which box has the focus. A box is called by the first of these that it has:
+
+1. `name` in `slit_gui_box`, or the `name` argument of `slit_gui_choice`, `_range`, `_slider`, `_edit`, `_capture` and `_keys`;
+2. a label (plain text, not a heading) put just before it, a fill between them allowed; not for a button;
+3. its own text. For a button, a check box, a radio button and a tab this comes before the label.
+
+```c
+slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
+slit_gui_slider(w, 5, 0, L"50%", volume, 0, 100, 10, 160);           /* 0: the label is its name */
+slit_gui_choice(w, 6, L"Filter", filters, 3, filter);                /* no label: the name is needed */
+slit_gui_put(w, &(slit_gui_box){ .id = 7, .text = L"\x00D7", .len = 1, .name = L"Close", .behaviour = SLIT_GUI_B_PRESS });
+```
+
+A control that can take the focus and has none of them is drawn with a frame and a "?" in the danger colour, so you see
+it the first time you run the program. It still works. Give a name to text that says little by itself, such as "X" or
+"50%" without a label: SlitGUI can see that a name is there, not that it is a good one.
+
+A program that must do without screen reader support, such as a tool for a recovery system, defines `SLIT_GUI_NO_UIA`
+before it includes `slit_gui.h`. That saves about 6 KB. Windows of `slit_gui_ask` and the choosers keep it.
 
 ## Hover, press feedback, keyboard & `Alt` access keys
 
@@ -218,9 +240,9 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_radio(w, 11, 2, L"Left hand", a->hand == 0);
         slit_gui_radio(w, 12, 2, L"Right hand", a->hand == 1); slit_gui_break(w);
         slit_gui_text(w, L"Layout", SLIT_GUI_NORMAL);
-        slit_gui_choice(w, 13, layouts, 3, a->layout); slit_gui_break(w);
+        slit_gui_choice(w, 13, 0, layouts, 3, a->layout); slit_gui_break(w);
         slit_gui_text(w, L"Volume", SLIT_GUI_NORMAL);
-        slit_gui_range(w, 14, a->volume, 0, 100, 10); slit_gui_break(w);
+        slit_gui_range(w, 14, 0, a->volume, 0, 100, 10); slit_gui_break(w);
         slit_gui_text(w, L"Accent", SLIT_GUI_NORMAL);
         slit_gui_put(w, &(slit_gui_box){ .text = L"#9B1B30", .len = -1, .style = SLIT_GUI_KEY,
                                          .flags = SLIT_GUI_SWATCH, .swatch = RGB(155, 27, 48) });
@@ -228,7 +250,7 @@ static void describe(slit_gui_win *w, void *u) {
     } else {
         bool valid = a->name[0] != 0;
         slit_gui_text(w, L"Name", SLIT_GUI_NORMAL);
-        slit_gui_edit(w, 20, a->name, 64, 0); slit_gui_break(w);
+        slit_gui_edit(w, 20, 0, a->name, 64, 0); slit_gui_break(w);
         if (!valid) slit_gui_text(w, L"Name cannot be empty", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
         else slit_gui_text(w, L"Press Enter on OK to apply", SLIT_GUI_MUTED);
         slit_gui_break(w);

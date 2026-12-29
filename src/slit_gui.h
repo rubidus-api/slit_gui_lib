@@ -45,6 +45,8 @@ typedef struct slit_gui_box {
                                        that box's last EDIT event, are over */
     int width;                      /* DIPs; 0: the text's width. Fixed widths make columns */
     const wchar_t *accept;          /* KEYS: the characters it takes (kept, not copied); 0: any printable */
+    const wchar_t *name;            /* what a screen reader says when the text is not enough (a picture alone, "60%"); copied. 0: a
+                                       label just before the box, or its text. A control without any is marked "?" on the screen */
 } slit_gui_box;
 
 typedef struct slit_gui_event {
@@ -84,10 +86,27 @@ typedef struct slit_gui_desc {
 } slit_gui_desc;
 
 /* ---- windows ---- */
-slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out); /* bind to caller HWND (GWLP_USERDATA untouched) */
+/* Both switch on screen reader support (the uia module). A program that must do without defines
+ * SLIT_GUI_NO_UIA before it includes this header. slit__attach and slit__create are not for programs. */
+slit_gui_status slit__attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out);
+slit_gui_status slit__create(const slit_gui_desc *d, slit_gui_win **out);
+slit_gui_status slit_gui_uia_enable(slit_gui_win *w);
+static inline slit_gui_status slit__told(slit_gui_status st, slit_gui_win **w) {
+#ifndef SLIT_GUI_NO_UIA
+    if (st == SLIT_GUI_OK) slit_gui_uia_enable(*w);   /* without memory for it the window still works */
+#else
+    (void)w;
+#endif
+    return st;
+}
+static inline slit_gui_status slit_gui_attach(HWND hwnd, const slit_gui_desc *d, slit_gui_win **out) { /* bind to caller HWND (GWLP_USERDATA untouched) */
+    return slit__told(slit__attach(hwnd, d, out), out);
+}
+static inline slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out) { /* PANEL/CHILD shown unless HIDDEN; POPUP/OVERLAY hidden */
+    return slit__told(slit__create(d, out), out);
+}
 bool            slit_gui_handle_msg(slit_gui_win *w, HWND h, UINT msg, WPARAM wp, LPARAM lp, LRESULT *out);
 slit_gui_status slit_gui_detach(slit_gui_win *w);
-slit_gui_status slit_gui_create(const slit_gui_desc *d, slit_gui_win **out);   /* convenience wrapper: PANEL/CHILD shown unless HIDDEN; POPUP/OVERLAY hidden */
 
 /* Symmetric 4-role syntactic sugar over slit_gui_create. */
 static inline slit_gui_status slit_gui_create_panel(
@@ -162,7 +181,7 @@ slit_gui_status slit_gui_put(slit_gui_win *w, const slit_gui_box *b);   /* copie
 slit_gui_status slit_gui_break(slit_gui_win *w);       /* ends the line */
 slit_gui_status slit_gui_fill(slit_gui_win *w);        /* takes the rest of the line */
 
-/* One-line conveniences, each a single put. */
+/* One-line conveniences, each a single put. name: as in slit_gui_box; 0 where a label stands just before. */
 static inline slit_gui_status slit_gui_text(slit_gui_win *w, const wchar_t *text, int style) {
     slit_gui_box b = { .text = text, .len = -1, .style = style }; return slit_gui_put(w, &b);
 }
@@ -180,22 +199,22 @@ static inline slit_gui_status slit_gui_tab(slit_gui_win *w, int id, int group, c
     slit_gui_box b = { .id = id, .text = label, .len = -1, .behaviour = SLIT_GUI_B_PICK, .form = SLIT_GUI_TAB, .group = group, .value = on };
     return slit_gui_put(w, &b);
 }
-static inline slit_gui_status slit_gui_choice(slit_gui_win *w, int id, const wchar_t *const *choices, int n, int value) {
-    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_PICK, .form = SLIT_GUI_CHOICE, .choices = choices, .max = n - 1, .value = value };
+static inline slit_gui_status slit_gui_choice(slit_gui_win *w, int id, const wchar_t *name, const wchar_t *const *choices, int n, int value) {
+    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_PICK, .form = SLIT_GUI_CHOICE, .name = name, .choices = choices, .max = n - 1, .value = value };
     return slit_gui_put(w, &b);
 }
-static inline slit_gui_status slit_gui_range(slit_gui_win *w, int id, int value, int lo, int hi, int step) {
-    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_RANGE, .value = value, .min = lo, .max = hi, .step = step };
+static inline slit_gui_status slit_gui_range(slit_gui_win *w, int id, const wchar_t *name, int value, int lo, int hi, int step) {
+    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_RANGE, .name = name, .value = value, .min = lo, .max = hi, .step = step };
     return slit_gui_put(w, &b);
 }
-static inline slit_gui_status slit_gui_slider(slit_gui_win *w, int id, const wchar_t *text,
+static inline slit_gui_status slit_gui_slider(slit_gui_win *w, int id, const wchar_t *name, const wchar_t *text,
                                               int value, int lo, int hi, int step, int width_dip) {
-    slit_gui_box b = { .id = id, .text = text, .len = -1, .behaviour = SLIT_GUI_B_RANGE,
+    slit_gui_box b = { .id = id, .text = text, .len = -1, .behaviour = SLIT_GUI_B_RANGE, .name = name,
                        .value = value, .min = lo, .max = hi, .step = step, .width = width_dip };
     return slit_gui_put(w, &b);
 }
-static inline slit_gui_status slit_gui_edit(slit_gui_win *w, int id, wchar_t *buf, int cap, unsigned flags) {
-    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_EDIT, .buf = buf, .cap = cap, .flags = flags }; return slit_gui_put(w, &b);
+static inline slit_gui_status slit_gui_edit(slit_gui_win *w, int id, const wchar_t *name, wchar_t *buf, int cap, unsigned flags) {
+    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_EDIT, .name = name, .buf = buf, .cap = cap, .flags = flags }; return slit_gui_put(w, &b);
 }
 static inline slit_gui_status slit_gui_meter(slit_gui_win *w, const wchar_t *text, int value, int max, int width_dip) {
     slit_gui_box b = { .text = text, .len = -1, .behaviour = SLIT_GUI_B_METER, .value = value, .max = max, .width = width_dip };
@@ -203,7 +222,7 @@ static inline slit_gui_status slit_gui_meter(slit_gui_win *w, const wchar_t *tex
 }
 
 /* ---- capture module (src/mod/capture.c; linked only when called) ---- */
-slit_gui_status slit_gui_capture(slit_gui_win *w, int id, unsigned vk_mods, unsigned flags);
+slit_gui_status slit_gui_capture(slit_gui_win *w, int id, const wchar_t *name, unsigned vk_mods, unsigned flags);
 int             slit_gui_key_name(unsigned vk_mods, wchar_t *out, int cap);
 
 /* ---- keys module (src/mod/keys.c; linked only when called) ----
@@ -213,19 +232,18 @@ int             slit_gui_key_name(unsigned vk_mods, wchar_t *out, int cap);
  * A key held with Ctrl, Alt or Win (SLIT_GUI_MOD_*), any other key, and a window with no KEYS box
  * give SLIT_GUI_PASS. */
 enum { SLIT_GUI_PASS = 0, SLIT_GUI_CONSUMED = 1 };
-static inline slit_gui_status slit_gui_keys(slit_gui_win *w, int id, wchar_t *buf, int cap,
+static inline slit_gui_status slit_gui_keys(slit_gui_win *w, int id, const wchar_t *name, wchar_t *buf, int cap,
                                             const wchar_t *accept, unsigned flags) {
-    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_KEYS, .buf = buf, .cap = cap, .accept = accept, .flags = flags };
+    slit_gui_box b = { .id = id, .behaviour = SLIT_GUI_B_KEYS, .name = name, .buf = buf, .cap = cap, .accept = accept, .flags = flags };
     return slit_gui_put(w, &b);
 }
 int slit_gui_feed_char(slit_gui_win *w, wchar_t ch);
 int slit_gui_feed_key(slit_gui_win *w, unsigned vk, unsigned mods);
 
-/* ---- uia module (src/mod/uia.c; linked only when called) ----
- * Optional UI Automation provider (RFC-0001 D12): answers WM_GETOBJECT(UiaRootObjectId) with
- * one IRawElementProviderSimple describing the focused box, loading UIAutomationCore.dll and
- * oleaut32.dll on demand on the first client query. Idempotent on a window. */
-slit_gui_status slit_gui_uia_enable(slit_gui_win *w);
+/* ---- uia module (src/mod/uia.c; linked by slit_gui_create and slit_gui_attach) ----
+ * UI Automation for screen readers (RFC-0001 D12): the window is one element that tells the focused box.
+ * slit_gui_uia_enable is for a window of a program built with SLIT_GUI_NO_UIA; again on a window it does
+ * nothing. UIAutomationCore.dll and oleaut32.dll are loaded when a reader first asks, not before. */
 
 /* ---- hook module (src/mod/hook.c; linked only when called) ----
  * Optional low-level navigation hook (RFC-0001 D7, WH_KEYBOARD_LL, off by default): while w is

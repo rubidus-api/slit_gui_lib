@@ -73,7 +73,7 @@ static void paint_arrow_btn(const slit__port *port, slit__rect r, int dir, int a
     port->fill(port->ctx, r, bg);
     draw_arrow(port, r, dir, k->c[bg == k->c[SLIT__C_ACCENT] ? SLIT__C_ON_ACCENT : SLIT__C_FG]);
 }
-static void paint_scrollbar(const slit__port *port, slit__rect bar, slit__rect track, slit__rect thumb,
+[[gnu::noinline]] static void paint_scrollbar(const slit__port *port, slit__rect bar, slit__rect track, slit__rect thumb,
                             slit__rect a0, slit__rect a1, int h, int bar_w, int drag, int idle,
                             int ps, int hs, const slit__look *k) {
     int ins = bar_w >= 24 ? 4 : 3;
@@ -88,61 +88,7 @@ static void paint_scrollbar(const slit__port *port, slit__rect bar, slit__rect t
     paint_arrow_btn(port, a1, h ? 3 : 1, ps == SLIT__HIT_DOWN, idle && hs == SLIT__HIT_DOWN, k);
     if (h ? a0.r > a0.l : a0.b > a0.t) fill_r(port, h ? a0.r - 1 : a0.l, h ? a0.t : a0.b - 1, a0.r, a0.b, k->c[SLIT__C_BG2]);
 }
-static void paint_bar(const slit__panel *p, const slit__port *port, const slit__box *b, const slit__item *it,
-                      slit__rect br, slit__rect tr, const slit__paint *s, unsigned tflags,
-                      int is_hover, int is_press, int is_slider, const slit__look *k) {
-    int bh_px = br.b - br.t;
-    int dy = is_slider ? (bh_px >= 20 ? 3 : (bh_px >= 12 ? 2 : 0)) : 0;
-    slit__rect track = { br.l, br.t + dy, br.r, br.b - dy };
-    slit__rect ir = { track.l + 1, track.t + 1, track.r - 1, track.b - 1 };
-    if (s->has_fill) port->fill(port->ctx, track, s->fill);
-    int sb = b->style & 0x0F;
-    unsigned fc = k->c[SLIT__C_ACCENT];
-    if (b->flags & SLIT__BF_DISABLED) fc = k->c[SLIT__C_LINE];
-    else if (b->flags & SLIT__BF_RGB) fc = b->rgb;
-    else if (sb == SLIT__S_SUCCESS) fc = k->c[SLIT__C_SUCCESS];
-    else if (sb == SLIT__S_WARN) fc = k->c[SLIT__C_WARN];
-    else if (sb == SLIT__S_ERROR) fc = k->c[SLIT__C_DANGER];
-    unsigned fill_fg = (fc == k->c[SLIT__C_ACCENT]) ? k->c[SLIT__C_ON_ACCENT] : slit__text_on(fc);
-    slit__rect mt = { tr.l + p->m.pad, track.t, tr.r - p->m.pad, track.b };
-    if (it->len > 0 && mt.r > mt.l) port->text(port->ctx, mt, it->text, it->len, s->font, s->fg, tflags);
-    int fl = 0, fr = 0;
-    int has_fill = (ir.r > ir.l && ir.b > ir.t) &&
-                   slit__bar_fill_px(b->value, b->min, b->max, ir.r - ir.l, !is_slider, &fl, &fr);
-    slit__rect frect = { ir.l + fl, ir.t, ir.l + fr, ir.b };
-    if (has_fill) port->fill(port->ctx, frect, fc);
-    ring(port, track, 1, k->c[(is_slider && is_hover && !is_press) ? SLIT__C_ACCENT : SLIT__C_LINE]);
-    slit__rect mark = { 0, 0, 0, 0 };
-    if (is_slider && br.r > br.l) {
-        int mw = p->ring * 2;
-        if (mw < 3) mw = 3;
-        if (mw > br.r - br.l) mw = br.r - br.l;
-        int bx = (ir.r > ir.l) ? (ir.l + (has_fill ? fr : 0)) : br.l;
-        int ml = clamp_i(bx - mw / 2, br.l, br.r - mw);
-        mark = (slit__rect){ ml, br.t, ml + mw, br.b };
-        port->fill(port->ctx, mark, fc);
-    }
-    if (it->len > 0 && mt.r > mt.l && port->clip && (has_fill || is_slider)) {
-        slit__rect fz = has_fill ? frect : (slit__rect){ mark.l, ir.t, mark.r, ir.b };
-        if (is_slider) {
-            if (mark.l < fz.l) fz.l = mark.l;
-            if (mark.r > fz.r) fz.r = mark.r;
-        }
-        slit__rect cr = {
-            fz.l > p->content.l ? fz.l : p->content.l,
-            fz.t > p->content.t ? fz.t : p->content.t,
-            fz.r < p->content.r ? fz.r : p->content.r,
-            fz.b < p->content.b ? fz.b : p->content.b,
-        };
-        if (cr.r > cr.l && cr.b > cr.t) {
-            port->clip(port->ctx, &cr);
-            port->text(port->ctx, mt, it->text, it->len, s->font, fill_fg, tflags);
-            port->clip(port->ctx, 0);
-            port->clip(port->ctx, &p->content);
-        }
-    }
-}
-static void paint_edit_area(const slit__panel *p, const slit__port *port, const slit__look *k) {
+[[gnu::noinline]] static void paint_edit_area(const slit__panel *p, const slit__port *port, const slit__look *k) {
     int active = p->editing >= 0 && !slit__panel_is_inline_edit(p, p->editing);
     int vp = slit__panel_edit_vpad(p);
     if (active && p->edit_hdr.r > p->edit_hdr.l) {
@@ -191,134 +137,206 @@ static unsigned box_align(const slit__box *b) {
     return 0;
 }
 
+/* One line of a box while it is painted. br: the drawn face; tr: where its text goes; ul_*: what a toggle underlines.
+ * Its parts are not inlined: all in one stack frame they take 0.8 KB more. */
+typedef struct {
+    const slit__panel *p; const slit__port *port; const slit__look *k;
+    const slit__box *b; const slit__item *it; const slit__frag *f;
+    slit__rect r, br, tr; slit__paint s; unsigned tflags, align;
+    int bh, focus, press, hover, live, key, choice, tab, mark, menu_row, ul_l, ul_r;
+} face;
+
+[[gnu::noinline]] static void paint_mark(face *d) {                /* a toggle or a radio at the left: its glyph, then the text */
+    const slit__panel *p = d->p; const slit__port *port = d->port; const slit__box *b = d->b;
+    int g1 = d->bh == SLIT__B_TOGGLE ? SLIT__G_ON : SLIT__G_RADIO_ON, g2 = d->bh == SLIT__B_TOGGLE ? SLIT__G_OFF : SLIT__G_RADIO_OFF;
+    int gw = slit__panel_max_glyph_w(port, p->unicode, g1, g2, d->s.font, 0), x = d->tr.l + p->m.pad, end = d->tr.r - p->m.pad;
+    const wchar_t *g = slit__glyph(p->unicode, b->value ? g1 : g2);
+    text_r(port, x, d->tr.t, x + gw, d->tr.b, g, slit__panel_wlen(g), d->s.font,
+           d->k->c[!(b->flags & SLIT__BF_DISABLED) && b->value ? SLIT__C_ACCENT : SLIT__C_LINE], SLIT__TEXT_CENTER);
+    d->ul_l = x; d->ul_r = x + gw;
+    if (b->text && b->len > 0) {
+        int tx = x + gw + port->measure(port->ctx, L" ", 1, d->s.font, 0);
+        text_r(port, tx, d->tr.t, end, d->tr.b, b->text, b->len, d->s.font, d->s.fg, d->tflags);
+        d->ul_r = tx + port->measure(port->ctx, b->text, b->len, d->s.font, 0);
+    }
+    if (d->ul_r > end) d->ul_r = end;
+}
+[[gnu::noinline]] static void paint_choice(const face *d) {        /* the chosen text, and the arrow of its list */
+    const slit__box *b = d->b; slit__rect br = d->br; int pad = d->p->m.pad;
+    const wchar_t *ct = (b->choices && b->max >= b->min && b->value >= b->min && b->value <= b->max)
+                        ? b->choices[(unsigned)b->value - (unsigned)b->min] : L"";
+    int cw = (br.b - br.t) >= 16 ? (br.b - br.t) : 16;
+    if (cw > (br.r - br.l) / 3) cw = (br.r - br.l) / 3;
+    int right_t = d->tr.r - cw - 2;
+    if (right_t < d->tr.l + pad) right_t = d->tr.l + pad;
+    text_r(d->port, d->tr.l + pad, d->tr.t, right_t, d->tr.b, ct, slit__panel_wlen(ct), d->s.font, d->s.fg, d->tflags);
+    if (cw >= 10) {
+        slit__rect ar = { br.r - cw, br.t, br.r, br.b };
+        fill_r(d->port, ar.l, br.t + 3, ar.l + 1, br.b - 3, d->k->c[SLIT__C_BG3]);
+        draw_arrow(d->port, ar, 1, d->s.fg);
+    }
+}
+[[gnu::noinline]] static void paint_bar(const face *d) {         /* a meter or a slider: its text twice, over the fill in another colour */
+    const slit__panel *p = d->p; const slit__port *port = d->port; const slit__look *k = d->k;
+    const slit__box *b = d->b; const slit__item *it = d->it; const slit__paint *s = &d->s;
+    slit__rect br = d->br, tr = d->tr; int is_slider = d->bh == SLIT__B_RANGE;
+    int bh_px = br.b - br.t;
+    int dy = is_slider ? (bh_px >= 20 ? 3 : (bh_px >= 12 ? 2 : 0)) : 0;
+    slit__rect track = { br.l, br.t + dy, br.r, br.b - dy };
+    slit__rect ir = { track.l + 1, track.t + 1, track.r - 1, track.b - 1 };
+    if (s->has_fill) port->fill(port->ctx, track, s->fill);
+    int sb = b->style & 0x0F;
+    unsigned fc = k->c[SLIT__C_ACCENT];
+    if (b->flags & SLIT__BF_DISABLED) fc = k->c[SLIT__C_LINE];
+    else if (b->flags & SLIT__BF_RGB) fc = b->rgb;
+    else if (sb == SLIT__S_SUCCESS) fc = k->c[SLIT__C_SUCCESS];
+    else if (sb == SLIT__S_WARN) fc = k->c[SLIT__C_WARN];
+    else if (sb == SLIT__S_ERROR) fc = k->c[SLIT__C_DANGER];
+    unsigned fill_fg = (fc == k->c[SLIT__C_ACCENT]) ? k->c[SLIT__C_ON_ACCENT] : slit__text_on(fc);
+    slit__rect mt = { tr.l + p->m.pad, track.t, tr.r - p->m.pad, track.b };
+    if (it->len > 0 && mt.r > mt.l) port->text(port->ctx, mt, it->text, it->len, s->font, s->fg, d->tflags);
+    int fl = 0, fr = 0;
+    int has_fill = (ir.r > ir.l && ir.b > ir.t) &&
+                   slit__bar_fill_px(b->value, b->min, b->max, ir.r - ir.l, !is_slider, &fl, &fr);
+    slit__rect frect = { ir.l + fl, ir.t, ir.l + fr, ir.b };
+    if (has_fill) port->fill(port->ctx, frect, fc);
+    ring(port, track, 1, k->c[(is_slider && d->hover && !d->press) ? SLIT__C_ACCENT : SLIT__C_LINE]);
+    slit__rect mark = { 0, 0, 0, 0 };
+    if (is_slider && br.r > br.l) {
+        int mw = p->ring * 2;
+        if (mw < 3) mw = 3;
+        if (mw > br.r - br.l) mw = br.r - br.l;
+        int bx = (ir.r > ir.l) ? (ir.l + (has_fill ? fr : 0)) : br.l;
+        int ml = clamp_i(bx - mw / 2, br.l, br.r - mw);
+        mark = (slit__rect){ ml, br.t, ml + mw, br.b };
+        port->fill(port->ctx, mark, fc);
+    }
+    if (it->len > 0 && mt.r > mt.l && port->clip && (has_fill || is_slider)) {
+        slit__rect fz = has_fill ? frect : (slit__rect){ mark.l, ir.t, mark.r, ir.b };
+        if (is_slider) {
+            if (mark.l < fz.l) fz.l = mark.l;
+            if (mark.r > fz.r) fz.r = mark.r;
+        }
+        slit__rect cr = {
+            fz.l > p->content.l ? fz.l : p->content.l,
+            fz.t > p->content.t ? fz.t : p->content.t,
+            fz.r < p->content.r ? fz.r : p->content.r,
+            fz.b < p->content.b ? fz.b : p->content.b,
+        };
+        if (cr.r > cr.l && cr.b > cr.t) {
+            port->clip(port->ctx, &cr);
+            port->text(port->ctx, mt, it->text, it->len, s->font, fill_fg, d->tflags);
+            port->clip(port->ctx, 0);
+            port->clip(port->ctx, &p->content);
+        }
+    }
+}
+[[gnu::noinline]] static void paint_text(face *d) {
+    const slit__port *port = d->port; const slit__box *b = d->b; const slit__item *it = d->it; const slit__frag *f = d->f;
+    slit__rect cr = { d->tr.l + d->p->m.pad, d->tr.t, d->tr.r - d->p->m.pad, d->tr.b };
+    int avail = cr.r - cr.l, left = cr.l;
+    if (!b->content || !port->content || !port->content(port->ctx, b->content, &cr, it->text, it->len, d->s.fg, d->tflags))
+        port->text(port->ctx, cr, it->text + f->start, f->len, d->s.font, d->s.fg, d->tflags);
+    if (!d->mark) return;
+    int tw = port->measure(port->ctx, it->text + f->start, f->len, d->s.font, 0);
+    if (avail < 0) avail = 0;
+    if (tw > avail) tw = avail;
+    d->ul_l = left + (d->align == SLIT__TEXT_CENTER ? (avail - tw) / 2 : d->align == SLIT__TEXT_RIGHT ? avail - tw : 0);
+    d->ul_r = d->ul_l + tw;
+}
+[[gnu::noinline]] static void paint_edge(const face *d) {          /* the ring or the line that tells its state and its kind */
+    const slit__port *port = d->port; const slit__look *k = d->k; const slit__box *b = d->b;
+    slit__rect br = d->br; int px = d->p->ring, h = br.b - br.t, def = b->flags & SLIT__BF_DEFAULT;
+    if (d->press) ring_on(port, br, px, k->c[SLIT__C_ACCENT], &d->s);
+    else if (d->focus || d->live) ring_on(port, br, px, k->c[SLIT__C_RING], &d->s);
+    else if (d->hover && d->bh != SLIT__B_RANGE) {
+        if (!d->menu_row) ring(port, br, 1, k->c[SLIT__C_LINE]);
+        fill_r(port, br.l, br.b - clamp_i(px > 2 ? px : 2, 0, h), br.r, br.b, k->c[def ? SLIT__C_RING : SLIT__C_ACCENT]);
+    } else if (d->menu_row && !def && d->f->line + 1 < d->p->lines && h > 1)
+        fill_r(port, br.l, br.b - 1, br.r, br.b, k->c[SLIT__C_BG3]);
+    else if (d->tab)
+        fill_r(port, br.l, br.b - clamp_i(b->value ? (px > 2 ? px : 3) : 1, 0, h), br.r, br.b, k->c[b->value ? SLIT__C_ACCENT : SLIT__C_BG3]);
+    else if (d->choice || d->bh == SLIT__B_EDIT || d->key || (d->bh == SLIT__B_PRESS && !def)) {
+        ring(port, br, 1, k->c[SLIT__C_LINE]);
+        if (d->bh == SLIT__B_EDIT && h >= 4) fill_r(port, br.l + 1, br.b - 2, br.r - 1, br.b - 1, k->c[SLIT__C_LINE]);
+    } else if (d->bh == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_HEADING && d->r.b > d->r.t + 2)
+        fill_r(port, d->r.l, d->r.b - 1, d->r.r, d->r.b, k->c[SLIT__C_BG3]);
+    else if (d->mark && !(b->flags & SLIT__BF_DISABLED) && b->text && b->len > 0 && d->ul_r > d->ul_l && h > 2) {
+        int uy = h >= 4 ? br.b - 2 : br.b - 1;
+        fill_r(port, d->ul_l, uy, d->ul_r, uy + 1, k->c[SLIT__C_ACCENT]);
+    }
+}
+[[gnu::noinline]] static void paint_nameless(const face *d) {      /* the program forgot its name: seen at once */
+    unsigned dc = d->k->c[SLIT__C_DANGER]; slit__rect br = d->br; int q = br.r - d->p->m.line_h / 2;
+    if (!d->focus) ring(d->port, br, d->p->ring, dc);
+    if (q < br.l) q = br.l;
+    fill_r(d->port, q, br.t, br.r, br.b, dc);
+    text_r(d->port, q, br.t, br.r, br.b, L"?", 1, SLIT__FONT_BOLD, slit__text_on(dc), SLIT__TEXT_CENTER);
+}
+[[gnu::noinline]] static void paint_key_tag(const face *d) {       /* its access key, while Alt shows them */
+    slit__rect br = d->br; int h = br.b - br.t, kh = h - 2;
+    int min_kw = d->p->m.cell > 0 ? d->p->m.cell + 4 : (d->p->m.line_h * 2) / 3;
+    if (kh > min_kw) kh = min_kw;
+    if (kh < 10) kh = h;
+    int kw = kh > br.r - br.l ? br.r - br.l : kh;
+    if (kw <= 0 || kh <= 0) return;
+    int bt = br.t + (h - kh) / 2, kr_r = br.l + 1 + kw > br.r ? br.r : br.l + 1 + kw;
+    wchar_t kc = (wchar_t)d->it->key;
+    fill_r(d->port, br.l + 1, bt, kr_r, bt + kh, d->k->c[(d->b->flags & SLIT__BF_DEFAULT) ? SLIT__C_RING : SLIT__C_ACCENT]);
+    text_r(d->port, br.l + 1, bt, kr_r, bt + kh, &kc, 1, SLIT__FONT_KEY, d->k->c[SLIT__C_ON_ACCENT], SLIT__TEXT_CENTER);
+}
+[[gnu::noinline]] static void paint_frag(const slit__panel *p, const slit__port *port, const slit__frag *f, int hints) {
+    const slit__look *k = p->look; const slit__box *b = &p->box[f->item]; const slit__item *it = &p->items[f->item];
+    int bh = b->behaviour, pick = bh == SLIT__B_PICK, focusable = slit__box_focusable(b), nl;
+    face d = { .p = p, .port = port, .k = k, .b = b, .it = it, .f = f, .bh = bh, .r = slit__panel_on_screen(p, f->r) };
+    d.focus = f->item == p->focus;
+    d.press = focusable && f->item == p->pressed && p->press_inside;
+    d.hover = focusable && f->item == p->hover && p->pressed < 0;
+    d.key = bh == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_KEY;
+    d.choice = pick && b->form == SLIT__PICK_CHOICE;
+    d.tab = pick && b->form == SLIT__PICK_TAB;
+    d.mark = bh == SLIT__B_TOGGLE || (pick && b->form == SLIT__PICK_RADIO);
+    d.menu_row = p->framed && bh == SLIT__B_PRESS;
+    d.live = (bh == SLIT__B_CAPTURE && f->item == p->capturing) || f->item == p->keys_live;
+    int styled = bh == SLIT__B_PRESS || bh == SLIT__B_EDIT || bh == SLIT__B_KEYS || bh == SLIT__B_METER || bh == SLIT__B_RANGE ||
+                 bh == SLIT__B_CAPTURE || d.choice || d.tab || (b->flags & SLIT__BF_RGB) || d.key;
+    int vy = (!d.menu_row && styled && (d.r.b - d.r.t) >= 21) ? ((d.r.b - d.r.t) >= 24 ? 2 : 1) : 0;
+    d.br = d.r; d.br.t += vy; d.br.b -= vy;
+    d.s = slit__box_paint(b, (d.focus ? SLIT__ST_FOCUS : 0) | (d.press ? SLIT__ST_PRESSED : d.hover ? SLIT__ST_HOVER : 0), k);
+    if (d.live) {                                /* KEYS keeps its muted placeholder */
+        d.s.has_fill = 1; d.s.fill = k->c[SLIT__C_EDIT_BG];
+        if (bh == SLIT__B_CAPTURE) d.s.fg = k->c[SLIT__C_FG];
+    }
+    if (d.menu_row && !d.press && !d.hover && !(b->flags & (SLIT__BF_DEFAULT | SLIT__BF_RGB | SLIT__BF_DISABLED))) {
+        d.s.has_fill = d.focus;
+        d.s.fill = k->c[SLIT__C_BG2];
+    }
+    int bar = bh == SLIT__B_METER || bh == SLIT__B_RANGE;
+    if (d.s.has_fill && !bar) port->fill(port->ctx, d.br, d.s.fill);
+    else if (d.key) port->fill(port->ctx, d.br, k->c[SLIT__C_BG2]);
+    d.tr = d.br;
+    if (d.press && bh != SLIT__B_RANGE) { d.tr.t++; d.tr.b++; }
+    d.align = box_align(b);
+    d.tflags = (b->width > 0 || b->content ? SLIT__TEXT_ELLIPSIS : 0) | d.align;
+    if (it->key_explicit) d.tflags |= (hints && it->key_explicit == 1) ? SLIT__TEXT_SHOWPREFIX : SLIT__TEXT_HIDEPREFIX;
+    int single = f->start == 0 && f->len == it->len;
+    if (single && d.align == 0 && d.mark) paint_mark(&d);
+    else if (single && d.choice) paint_choice(&d);
+    else if (single && bar) paint_bar(&d);
+    else paint_text(&d);
+    paint_edge(&d);
+    if (focusable && !slit__panel_name(p, f->item, &nl)) paint_nameless(&d);
+    if (hints && f->start == 0 && it->key && focusable) paint_key_tag(&d);
+}
+
 void slit__panel_paint(const slit__panel *p, const slit__port *port) {
     const slit__look *k = p->look;
-    int hints = p->show_keys && p->editing < 0;
     port->fill(port->ctx, (slit__rect){ p->view.l, p->view.t, p->view.r, p->edit_area.t }, k->c[SLIT__C_BG]);
     if (port->clip) port->clip(port->ctx, &p->content);
     for (int i = 0; i < p->nfrag; i++) {
         const slit__frag *f = &p->frags[i];
-        if (f->line < p->top || f->line >= p->top + p->visible) continue;
-        const slit__box *b = &p->box[f->item];
-        if (b->kind != SLIT__BOX) continue;
-        slit__rect r = slit__panel_on_screen(p, f->r);
-        int bh = b->behaviour;
-        int focusable = slit__box_focusable(b);
-        int is_press = focusable && f->item == p->pressed && p->press_inside;
-        int is_hover = focusable && f->item == p->hover && p->pressed < 0;
-        int is_key = (bh == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_KEY);
-        int is_choice = (bh == SLIT__B_PICK && b->form == SLIT__PICK_CHOICE);
-        int is_tab = (bh == SLIT__B_PICK && b->form == SLIT__PICK_TAB);
-        int styled = bh == SLIT__B_PRESS || bh == SLIT__B_EDIT || bh == SLIT__B_KEYS ||
-                     bh == SLIT__B_METER || bh == SLIT__B_RANGE || bh == SLIT__B_CAPTURE ||
-                     is_choice || is_tab || (b->flags & SLIT__BF_RGB) || is_key;
-        int is_menu_row = (p->framed && bh == SLIT__B_PRESS);
-        int vy = (!is_menu_row && styled && (r.b - r.t) >= 21) ? ((r.b - r.t) >= 24 ? 2 : 1) : 0;
-        slit__rect br = { r.l, r.t + vy, r.r, r.b - vy };
-        unsigned st = (f->item == p->focus ? SLIT__ST_FOCUS : 0) |
-                      (is_press ? SLIT__ST_PRESSED : is_hover ? SLIT__ST_HOVER : 0);
-        slit__paint s = slit__box_paint(b, st, k);
-        int live = (bh == SLIT__B_CAPTURE && f->item == p->capturing) || f->item == p->keys_live;
-        if (live) {                              /* KEYS keeps its muted placeholder */
-            s.has_fill = 1; s.fill = k->c[SLIT__C_EDIT_BG];
-            if (bh == SLIT__B_CAPTURE) s.fg = k->c[SLIT__C_FG];
-        }
-        if (is_menu_row && !is_press && !is_hover &&
-            !(b->flags & (SLIT__BF_DEFAULT | SLIT__BF_RGB | SLIT__BF_DISABLED))) {
-            s.has_fill = (st & SLIT__ST_FOCUS) != 0;
-            s.fill = k->c[SLIT__C_BG2];
-        }
-        if (s.has_fill && bh != SLIT__B_METER && bh != SLIT__B_RANGE) port->fill(port->ctx, br, s.fill);
-        else if (is_key) port->fill(port->ctx, br, k->c[SLIT__C_BG2]);
-        const slit__item *it = &p->items[f->item];
-        slit__rect tr = br;
-        if (is_press && bh != SLIT__B_RANGE) { tr.t++; tr.b++; }
-        unsigned af = box_align(b);
-        unsigned tflags = (b->width > 0 || b->content ? SLIT__TEXT_ELLIPSIS : 0) | af;
-        if (it->key_explicit) tflags |= (hints && it->key_explicit == 1) ? SLIT__TEXT_SHOWPREFIX : SLIT__TEXT_HIDEPREFIX;
-        int single = (f->start == 0 && f->len == it->len), drawn = 0;
-        int is_toggle_radio = (bh == SLIT__B_TOGGLE || (bh == SLIT__B_PICK && b->form == SLIT__PICK_RADIO));
-        int ul_l = 0, ul_r = 0;
-        if (single && af == 0 && is_toggle_radio) {
-            int g1 = bh == SLIT__B_TOGGLE ? SLIT__G_ON : SLIT__G_RADIO_ON;
-            int g2 = bh == SLIT__B_TOGGLE ? SLIT__G_OFF : SLIT__G_RADIO_OFF;
-            int gw = slit__panel_max_glyph_w(port, p->unicode, g1, g2, s.font, 0);
-            const wchar_t *g = slit__glyph(p->unicode, b->value ? g1 : g2);
-            unsigned gc = k->c[(b->flags & SLIT__BF_DISABLED) ? SLIT__C_LINE : b->value ? SLIT__C_ACCENT : SLIT__C_LINE];
-            int x = tr.l + p->m.pad;
-            text_r(port, x, tr.t, x + gw, tr.b, g, slit__panel_wlen(g), s.font, gc, SLIT__TEXT_CENTER);
-            ul_l = x; ul_r = x + gw;
-            if (b->text && b->len > 0) {
-                int tx = x + gw + port->measure(port->ctx, L" ", 1, s.font, 0);
-                text_r(port, tx, tr.t, tr.r - p->m.pad, tr.b, b->text, b->len, s.font, s.fg, tflags);
-                ul_r = tx + port->measure(port->ctx, b->text, b->len, s.font, 0);
-            }
-            if (ul_r > tr.r - p->m.pad) ul_r = tr.r - p->m.pad;
-            drawn = 1;
-        } else if (single && is_choice) {
-            const wchar_t *ct = (b->choices && b->max >= b->min && b->value >= b->min && b->value <= b->max)
-                                ? b->choices[(unsigned)b->value - (unsigned)b->min] : L"";
-            int cw = (br.b - br.t) >= 16 ? (br.b - br.t) : 16;
-            if (cw > (br.r - br.l) / 3) cw = (br.r - br.l) / 3;
-            int right_t = tr.r - cw - 2;
-            if (right_t < tr.l + p->m.pad) right_t = tr.l + p->m.pad;
-            text_r(port, tr.l + p->m.pad, tr.t, right_t, tr.b, ct, slit__panel_wlen(ct), s.font, s.fg, tflags);
-            if (cw >= 10) {
-                slit__rect ar = { br.r - cw, br.t, br.r, br.b };
-                fill_r(port, ar.l, br.t + 3, ar.l + 1, br.b - 3, k->c[SLIT__C_BG3]);
-                draw_arrow(port, ar, 1, s.fg);
-            }
-            drawn = 1;
-        } else if (single && (bh == SLIT__B_RANGE || bh == SLIT__B_METER)) {
-            paint_bar(p, port, b, it, br, tr, &s, tflags, is_hover, is_press, bh == SLIT__B_RANGE, k);
-            drawn = 1;
-        }
-        if (!drawn) {
-            slit__rect cr = { tr.l + p->m.pad, tr.t, tr.r - p->m.pad, tr.b };
-            if (!b->content || !port->content || !port->content(port->ctx, b->content, &cr, it->text, it->len, s.fg, tflags))
-                port->text(port->ctx, cr, it->text + f->start, f->len, s.font, s.fg, tflags);
-            if (is_toggle_radio) {
-                int tw = port->measure(port->ctx, it->text + f->start, f->len, s.font, 0);
-                int avail = (tr.r - p->m.pad) - (tr.l + p->m.pad);
-                if (avail < 0) avail = 0;
-                if (tw > avail) tw = avail;
-                ul_l = tr.l + p->m.pad + (af == SLIT__TEXT_CENTER ? (avail - tw) / 2 : af == SLIT__TEXT_RIGHT ? avail - tw : 0);
-                ul_r = ul_l + tw;
-            }
-        }
-        if (is_press) ring_on(port, br, p->ring, k->c[SLIT__C_ACCENT], &s);
-        else if ((st & SLIT__ST_FOCUS) || live) ring_on(port, br, p->ring, k->c[SLIT__C_RING], &s);
-        else if (is_hover && bh != SLIT__B_RANGE) {
-            if (!is_menu_row) ring(port, br, 1, k->c[SLIT__C_LINE]);
-            int uh = clamp_i(p->ring > 2 ? p->ring : 2, 0, br.b - br.t);
-            fill_r(port, br.l, br.b - uh, br.r, br.b, k->c[(b->flags & SLIT__BF_DEFAULT) ? SLIT__C_RING : SLIT__C_ACCENT]);
-        } else if (is_menu_row && !(b->flags & SLIT__BF_DEFAULT) && f->line + 1 < p->lines && br.b > br.t + 1)
-            fill_r(port, br.l, br.b - 1, br.r, br.b, k->c[SLIT__C_BG3]);
-        else if (is_tab) {
-            int th = clamp_i(b->value ? (p->ring > 2 ? p->ring : 3) : 1, 0, br.b - br.t);
-            fill_r(port, br.l, br.b - th, br.r, br.b, k->c[b->value ? SLIT__C_ACCENT : SLIT__C_BG3]);
-        } else if (is_choice || bh == SLIT__B_EDIT || is_key || (bh == SLIT__B_PRESS && !(b->flags & SLIT__BF_DEFAULT))) {
-            ring(port, br, 1, k->c[SLIT__C_LINE]);
-            if (bh == SLIT__B_EDIT && br.b - br.t >= 4) fill_r(port, br.l + 1, br.b - 2, br.r - 1, br.b - 1, k->c[SLIT__C_LINE]);
-        } else if (bh == SLIT__B_NONE && (b->style & 0x0F) == SLIT__S_HEADING && r.b > r.t + 2)
-            fill_r(port, r.l, r.b - 1, r.r, r.b, k->c[SLIT__C_BG3]);
-        else if (is_toggle_radio && !(b->flags & SLIT__BF_DISABLED) && b->text && b->len > 0 && ul_r > ul_l && br.b > br.t + 2) {
-            int uy = br.b - br.t >= 4 ? br.b - 2 : br.b - 1;
-            fill_r(port, ul_l, uy, ul_r, uy + 1, k->c[SLIT__C_ACCENT]);
-        }
-        if (hints && f->start == 0 && it->key && focusable) {
-            int kh = (br.b - br.t) - 2;
-            int min_kw = p->m.cell > 0 ? p->m.cell + 4 : (p->m.line_h * 2) / 3;
-            if (kh > min_kw) kh = min_kw;
-            if (kh < 10) kh = br.b - br.t;
-            int kw = kh > br.r - br.l ? br.r - br.l : kh;
-            if (kw > 0 && kh > 0) {
-                int bt = br.t + ((br.b - br.t) - kh) / 2, kr_r = br.l + 1 + kw > br.r ? br.r : br.l + 1 + kw;
-                wchar_t kc = (wchar_t)it->key;
-                fill_r(port, br.l + 1, bt, kr_r, bt + kh, k->c[(b->flags & SLIT__BF_DEFAULT) ? SLIT__C_RING : SLIT__C_ACCENT]);
-                text_r(port, br.l + 1, bt, kr_r, bt + kh, &kc, 1, SLIT__FONT_KEY, k->c[SLIT__C_ON_ACCENT], SLIT__TEXT_CENTER);
-            }
-        }
+        if (f->line >= p->top && f->line < p->top + p->visible && p->box[f->item].kind == SLIT__BOX)
+            paint_frag(p, port, f, p->show_keys && p->editing < 0);
     }
     if (port->clip) port->clip(port->ctx, 0);
     int idle = p->pressed < 0 && !p->drag;

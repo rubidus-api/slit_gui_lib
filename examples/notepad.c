@@ -37,7 +37,7 @@ static void describe(slit_gui_win *w, void *u) {
     }
 
     slit_gui_text(w, L"Document", SLIT_GUI_MUTED);
-    slit_gui_edit(w, 10, doc, 1024, SLIT_GUI_MULTILINE);
+    slit_gui_edit(w, 10, 0, doc, 1024, SLIT_GUI_MULTILINE);
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {

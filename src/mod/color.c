@@ -49,7 +49,7 @@ static void pick_put(slit_gui_win *w, slit__dialog_rows *x) {
         slit_gui_break(w);
     }
     slit__rgb_text(p->rgb, p->hex);
-    slit_gui_put(w, &(slit_gui_box){ .id = HEX, .behaviour = SLIT_GUI_B_EDIT, .buf = p->hex, .cap = 12, .flags = SLIT_GUI_EDIT_INLINE, .width = 92 });
+    slit_gui_put(w, &(slit_gui_box){ .id = HEX, .behaviour = SLIT_GUI_B_EDIT, .name = L"#rrggbb", .buf = p->hex, .cap = 12, .flags = SLIT_GUI_EDIT_INLINE, .width = 92 });
     swatch(w, &(slit_gui_box){ 0 }, p->rgb);
     slit_gui_break(w);
 }
@@ -68,7 +68,7 @@ bool slit_gui_ask_color(HWND owner, const slit_gui_dialog *d, COLORREF *rgb) {
     slit_gui_dialog my = *d;
     pick p = { .x = { .put = pick_put, .event = pick_event, .boxes = 40, .units = 180, .flags = SLIT_GUI_TIGHT }, .rgb = *rgb & 0xFFFFFFu };
     if (!my.width_dip) my.width_dip = 408;
-    if (slit__dialog_run(owner, &my, &p.x) != (d->def > 0 && d->def < d->count ? d->def : 0)) return false;
+    if (slit__dialog_run(owner, &my, &p.x) != slit__dialog_def(d)) return false;
     *rgb = p.rgb;
     return true;
 }

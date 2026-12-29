@@ -82,8 +82,10 @@ static int load(pics *c, entry *e, const slit_gui_picture *p, int px) {
     if (p->icon) { e->icon = p->icon; return 1; }
     int k = slit__picture_pick(p->size, px), n = p->size[k];
     BITMAPINFO bi = { .bmiHeader = { .biSize = sizeof(BITMAPINFOHEADER), .biWidth = n, .biHeight = -n, .biPlanes = 1, .biBitCount = 32 } };
-    e->dib = CreateDIBSection(c->dc, &bi, DIB_RGB_COLORS, (void **)&e->bits, NULL, 0);
+    void *bits = NULL;
+    e->dib = CreateDIBSection(c->dc, &bi, DIB_RGB_COLORS, &bits, NULL, 0);
     if (!e->dib) return 0;
+    e->bits = bits;
     for (int i = 0; i < n * n; i++) e->bits[i] = ((const uint32_t *)p->px[k])[i];
     e->n = n; e->tint = ~0u;
     return 1;

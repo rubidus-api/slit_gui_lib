@@ -22,8 +22,8 @@
 덕분에 별도 너비를 계산하지 않아도 연속한 줄의 입력 칸이 일정한 탭 위치에 맞춰집니다:
 
 ```c
-slit_gui_text(w, L"Host", SLIT_GUI_NORMAL); slit_gui_edit(w, 20, host, 64, 0); slit_gui_break(w);
-slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); slit_gui_break(w);
+slit_gui_text(w, L"Host", SLIT_GUI_NORMAL); slit_gui_edit(w, 20, 0, host, 64, 0); slit_gui_break(w);
+slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, 0, port, 16, 0); slit_gui_break(w);
 ```
 
 `Host`와 `Port`가 모두 같은 `4U` 경계까지 커서를 밀어 두므로 두 `EDIT` 상자는 정확히 같은 세로선에
@@ -96,10 +96,10 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_text(w, L"연결 (4U 정렬)", SLIT_GUI_HEADING);
     slit_gui_break(w);
     slit_gui_text(w, L"Host", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 1, a->host, 64, 0);
+    slit_gui_edit(w, 1, 0, a->host, 64, 0);
     slit_gui_break(w);
     slit_gui_text(w, L"Port", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 2, a->port, 16, 0);
+    slit_gui_edit(w, 2, 0, a->port, 16, 0);
     slit_gui_break(w);
 
     slit_gui_put(w, &(slit_gui_box){ .text = L"작업자 이름 (넘치면 말줄임표 표시)", .len = -1,

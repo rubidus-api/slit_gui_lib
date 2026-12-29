@@ -7,16 +7,6 @@
 
 enum { CAP = SLIT_GUI_VALUE_CAP, NAME_CAP = 64 };
 
-typedef struct { wchar_t *o; int cap, n; } vout;
-static void vadd(vout *d, const wchar_t *s) {
-    for (; s && *s; s++) { if (d->n < d->cap - 1) d->o[d->n] = *s; d->n++; }
-}
-static int vend(vout *d) {                       /* the length, or -1 if it did not fit */
-    if (d->cap < 1) return -1;
-    d->o[d->n < d->cap ? d->n : d->cap - 1] = 0;
-    return d->n < d->cap ? d->n : -1;
-}
-static void vint(vout *d, int v) { wchar_t s[12]; slit__int_text(v, s); vadd(d, s); }
 static int blank(wchar_t c) { return c == L' ' || c == L'\t'; }
 static wchar_t low(wchar_t c) { return c >= L'A' && c <= L'Z' ? (wchar_t)(c + 32) : c; }
 static int begins(const wchar_t *s, const wchar_t *with, int n) {   /* how far s goes on after with, or -1 */
@@ -33,21 +23,21 @@ static void trim(const wchar_t **s, int *n) {
 
 /* A value in words. Returns its length, or -1: out is too small, or iv is no value of v. */
 int slit__value_text(const slit_gui_value *v, int iv, const wchar_t *tv, wchar_t *out, int cap) {
-    vout d = { out, cap, 0 };
+    slit__out d = { out, cap, 0 };
     switch (v->kind) {
-    case SLIT_GUI_V_BOOL: vadd(&d, iv ? L"on" : L"off"); break;
-    case SLIT_GUI_V_INT: vint(&d, iv); break;
+    case SLIT_GUI_V_BOOL: slit__out_add(&d, iv ? L"on" : L"off"); break;
+    case SLIT_GUI_V_INT: slit__out_int(&d, iv); break;
     case SLIT_GUI_V_CHOICE:
         if (!v->choices || iv < 0 || iv >= v->choice_count) return -1;
-        vadd(&d, v->choices[iv]); break;
-    case SLIT_GUI_V_TEXT: vadd(&d, tv); break;
+        slit__out_add(&d, v->choices[iv]); break;
+    case SLIT_GUI_V_TEXT: slit__out_add(&d, tv); break;
     case SLIT_GUI_V_COLOR: {
-        wchar_t s[8]; slit__rgb_text((unsigned)iv, s); vadd(&d, s); break;
+        wchar_t s[8]; slit__rgb_text((unsigned)iv, s); slit__out_add(&d, s); break;
     }
-    case SLIT_GUI_V_FONT: vadd(&d, tv); vadd(&d, L", "); vint(&d, iv); vadd(&d, L" pt"); break;
+    case SLIT_GUI_V_FONT: slit__out_add(&d, tv); slit__out_add(&d, L", "); slit__out_int(&d, iv); slit__out_add(&d, L" pt"); break;
     default: return -1;
     }
-    return vend(&d);
+    return slit__out_end(&d);
 }
 
 static int number(const wchar_t *s, int n, const wchar_t *unit, int lo, int hi, int *iv) {   /* hi <= lo: any */
@@ -153,9 +143,9 @@ int slit__value_line(const slit_gui_value *v, char *out, int cap, void *user) {
     if (n < 0 || !v->set) return 0;              /* a read-only value could not be loaded again */
     for (int k = 0; k < n; k++) if ((unsigned)s[k] < 32u && s[k] != L'\t') return -1;
     const wchar_t *q = n && (blank(s[0]) || blank(s[n - 1]) || s[0] == L'"') ? L"\"" : 0;
-    vout d = { line, NAME_CAP + CAP + 32, 0 };
-    vadd(&d, v->name); vadd(&d, L" = "); vadd(&d, q); vadd(&d, s); vadd(&d, q);
-    n = vend(&d);
+    slit__out d = { line, NAME_CAP + CAP + 32, 0 };
+    slit__out_add(&d, v->name); slit__out_add(&d, L" = "); slit__out_add(&d, q); slit__out_add(&d, s); slit__out_add(&d, q);
+    n = slit__out_end(&d);
     return n < 0 ? -1 : slit__utf8_from16(out, cap, line, n);
 }
 static void unquote(const wchar_t **s, int *n) {
@@ -187,20 +177,20 @@ slit_gui_status slit__values_read(const slit_gui_value *t, int n, const char *b,
 }
 
 /* "name = value unit": the value now, or with allowed the values it may have. */
-static __attribute__((noinline)) void answer(vout *d, const slit_gui_value *v, int allowed, void *user) {
+static __attribute__((noinline)) void answer(slit__out *d, const slit_gui_value *v, int allowed, void *user) {
     static const wchar_t *const words[] = { L"on | off", L"0", 0, L"...", L"#rrggbb", L"Segoe UI, 12 pt" };
     wchar_t s[CAP + 16]; int iv;
-    vadd(d, v->name); vadd(d, L" = ");
-    if (!allowed) { if (get_words(v, s, CAP + 16, &iv, user) < 0) return; vadd(d, s); }
+    slit__out_add(d, v->name); slit__out_add(d, L" = ");
+    if (!allowed) { if (get_words(v, s, CAP + 16, &iv, user) < 0) return; slit__out_add(d, s); }
     else if (v->kind == SLIT_GUI_V_CHOICE)
-        for (int k = 0; v->choices && k < v->choice_count; k++) { if (k) vadd(d, L" | "); vadd(d, v->choices[k]); }
-    else if (v->kind == SLIT_GUI_V_INT && v->max > v->min) { vint(d, v->min); vadd(d, L" .. "); vint(d, v->max); }
-    else if ((unsigned)v->kind <= SLIT_GUI_V_FONT) vadd(d, words[v->kind]);
-    if (v->unit) { vadd(d, L" "); vadd(d, v->unit); }
+        for (int k = 0; v->choices && k < v->choice_count; k++) { if (k) slit__out_add(d, L" | "); slit__out_add(d, v->choices[k]); }
+    else if (v->kind == SLIT_GUI_V_INT && v->max > v->min) { slit__out_int(d, v->min); slit__out_add(d, L" .. "); slit__out_int(d, v->max); }
+    else if ((unsigned)v->kind <= SLIT_GUI_V_FONT) slit__out_add(d, words[v->kind]);
+    if (v->unit) { slit__out_add(d, L" "); slit__out_add(d, v->unit); }
 }
 slit_gui_status slit_gui_values_command(const slit_gui_value *t, int n, const wchar_t *line, wchar_t *out, int cap, void *user) {
     if (!t || n < 0 || !line || !out || cap < 1) return SLIT_GUI_E_ARG;
-    vout d = { out, cap, 0 };
+    slit__out d = { out, cap, 0 };
     slit_gui_status st = SLIT_GUI_OK;
     int len = 0, more = 0, eq = 0;
     while (blank(*line)) line++;
@@ -210,18 +200,18 @@ slit_gui_status slit_gui_values_command(const slit_gui_value *t, int n, const wc
     while (s[more]) more++;
     int k = slit__value_find(t, n, line, len, 0);
     if (!len && !eq) {
-        for (k = 0; k < n; k++) { if (k) vadd(&d, L"\r\n"); answer(&d, &t[k], 0, user); }
+        for (k = 0; k < n; k++) { if (k) slit__out_add(&d, L"\r\n"); answer(&d, &t[k], 0, user); }
     } else if (k < 0) {
         st = SLIT_GUI_E_ARG;
         for (int i = 0; k == -2 && i < n; i++)
-            if (t[i].name && begins(t[i].name, line, len) >= 0) { if (d.n) vadd(&d, L" "); vadd(&d, t[i].name); }
+            if (t[i].name && begins(t[i].name, line, len) >= 0) { if (d.n) slit__out_add(&d, L" "); slit__out_add(&d, t[i].name); }
     } else {
         int did = 1;
         if (more || eq) { unquote(&s, &more); did = set_words(&t[k], s, more, user); }
         answer(&d, &t[k], !did, user);
         if (did < 1) st = did ? SLIT_GUI_E_STATE : SLIT_GUI_E_ARG;
     }
-    return vend(&d) < 0 && !st ? SLIT_GUI_E_FULL : st;
+    return slit__out_end(&d) < 0 && !st ? SLIT_GUI_E_FULL : st;
 }
 
 static void say(slit_gui_win *w, const wchar_t *text, int style, int width, slit_gui_status *st) {
@@ -248,7 +238,7 @@ slit_gui_status slit_gui_values_put(slit_gui_win *w, int id, const slit_gui_valu
             b.choices = v->choices; b.max = v->choice_count - 1; break;
         case SLIT_GUI_V_INT:
             if (v->unit) {                       /* on the slider itself */
-                vout d = { s + len, 32, 0 }; vadd(&d, L" "); vadd(&d, v->unit); vend(&d);
+                slit__out d = { s + len, 32, 0 }; slit__out_add(&d, L" "); slit__out_add(&d, v->unit); slit__out_end(&d);
             }
             if (v->max > v->min) { b.behaviour = SLIT_GUI_B_RANGE; b.min = v->min; b.max = v->max; b.step = v->step; }
             break;
@@ -289,8 +279,8 @@ slit_gui_status slit_gui_values_save(const slit_gui_value *t, int n, const wchar
     int len = 0; while (path[len]) len++;
     wchar_t *tmp = HeapAlloc(GetProcessHeap(), 0, ((SIZE_T)len + 10) * sizeof *tmp);
     if (!tmp) return SLIT_GUI_E_SYSTEM;
-    vout d = { tmp, len + 10, 0 };
-    vadd(&d, path); vadd(&d, L".slit-new"); vend(&d);
+    slit__out d = { tmp, len + 10, 0 };
+    slit__out_add(&d, path); slit__out_add(&d, L".slit-new"); slit__out_end(&d);
     slit_gui_status st = SLIT_GUI_E_SYSTEM;
     HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (f != INVALID_HANDLE_VALUE) {

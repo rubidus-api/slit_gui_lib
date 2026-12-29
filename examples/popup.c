@@ -20,7 +20,7 @@ static void describe_pop(slit_gui_win *w, void *u) {
     slit_gui_text(w, L"1 \x97D3", SLIT_GUI_NORMAL);
     slit_gui_text(w, L"2 \x6F22", SLIT_GUI_NORMAL);
     slit_gui_text(w, L"3 \x5BD2", SLIT_GUI_NORMAL);
-    slit_gui_button(w, 1, L"\x00D7", 0);
+    slit_gui_put(w, &(slit_gui_box){ .id = 1, .text = L"\x00D7", .len = 1, .name = L"Close", .behaviour = SLIT_GUI_B_PRESS });
 }
 
 static void describe_ov(slit_gui_win *w, void *u) {

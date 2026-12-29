@@ -143,7 +143,7 @@ static const wchar_t *const filter_opts[] = { L"전체", L"실행 중", L"중지
 static void describe(slit_gui_win *w, void *u) {
     table_app *a = u;
     slit_gui_text(w, L"서비스", SLIT_GUI_HEADING);
-    slit_gui_choice(w, ID_FILTER, filter_opts, 3, a->filter);
+    slit_gui_choice(w, ID_FILTER, L"거르기", filter_opts, 3, a->filter);
     slit_gui_break(w);
 
     slit_gui_put(w, &(slit_gui_box){ .text = L"서비스", .len = -1, .style = SLIT_GUI_MUTED | SLIT_GUI_BOLD, .width = 140 });

@@ -13,8 +13,7 @@ static wchar_t ex_path[MAX_PATH];         /* the log's path; shots go beside it 
 static HWND ex_h;
 static slit_gui_win *ex_w;
 static int ex_code;
-static void (*ex_on_close_cb)(slit_gui_win *w, void *user);
-static void *ex_on_close_user;
+static bool ex_on_close;                /* the window has one, and it ends the program */
 static bool (*ex_on_msg)(HWND h, UINT m, WPARAM wp, LPARAM lp, LRESULT *out);
 
 EX_ int ex_find(const wchar_t *s, const wchar_t *t) {
@@ -170,8 +169,7 @@ static LRESULT CALLBACK ex_wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     if (m == WM_KEYDOWN && wp == VK_ESCAPE) { PostMessageW(h, WM_CLOSE, 0, 0); return 0; }
     if (m == WM_CLOSE) { DestroyWindow(h); return 0; }
     if (m == WM_DESTROY) {
-        if (ex_on_close_cb) ex_on_close_cb(ex_w, ex_on_close_user);
-        else PostQuitMessage(ex_code);
+        if (!ex_on_close) PostQuitMessage(ex_code);   /* on_close has run by now, in slit_gui_handle_msg */
         return 0;
     }
     return DefWindowProcW(h, m, wp, lp);
@@ -186,8 +184,7 @@ EX_ int ex_run(slit_gui_desc *d, void (*script)(void)) {
     WNDCLASSW wc = { .lpfnWndProc = ex_wndproc, .hInstance = inst,
                      .hCursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), .lpszClassName = L"SlitExPanel" };
     RegisterClassW(&wc);
-    ex_on_close_cb = d->on_close;
-    ex_on_close_user = d->user;
+    ex_on_close = d->on_close != NULL;
     DWORD style = WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN;
     ex_h = CreateWindowExW(0, L"SlitExPanel", d->title ? d->title : L"", style,
                            CW_USEDEFAULT, CW_USEDEFAULT, 360, 240, d->owner, NULL, inst, NULL);

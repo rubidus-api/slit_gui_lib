@@ -80,6 +80,7 @@ typedef struct slit_gui_box {
     wchar_t *buf; int cap;
     int width;
     const wchar_t *accept;
+    const wchar_t *name;
 } slit_gui_box;
 ```
 
@@ -94,10 +95,11 @@ typedef struct slit_gui_box {
 | `swatch` | `COLORREF` fill colour when `SLIT_GUI_SWATCH` is set |
 | `value`, `min`, `max`, `step` | State value (`TOGGLE`/`RADIO`/`TAB`: 0 or 1; `CHOICE`: `min`..`max`; `RANGE`: bounds and increment; `METER`: `value`/`min`..`max`, or `max <= 0` for indeterminate) |
 | `group` | Exclusive radio/tab group identifier |
-| `choices` | Array of label pointers for `SLIT_GUI_CHOICE` covering `min`..`max` |
+| `choices` | Array of label pointers for `SLIT_GUI_CHOICE` covering `min`..`max`, kept by pointer until the next `describe`. The open list shows the first 256; the Left and Right keys reach the others |
 | `buf`, `cap` | Caller-owned `wchar_t` buffer and capacity (in UTF-16 units) for `SLIT_GUI_B_EDIT` and `SLIT_GUI_B_KEYS` (`KEYS` needs `cap >= 1`) |
 | `width` | Fixed box width in DIPs; `0` measures label content and advances to a `4U` stop |
 | `accept` | `KEYS`: the characters the box takes, kept by pointer (not copied), so it must outlive the window's use; `NULL` takes any printable character |
+| `name` | What a screen reader says in place of the text (copied). `NULL`: a label just before the box, or its text. See "Names for screen readers" in the components chapter |
 
 ## `slit_gui_event`
 
@@ -171,10 +173,10 @@ typedef struct slit_gui_desc {
 | `slit_gui_status slit_gui_create_overlay(HWND owner, describe, user, slit_gui_win **out)` | Inline syntactic sugar creating a hidden click-through `SLIT_GUI_OVERLAY` owned by `owner` |
 | `int slit_gui_run(void)` | Inline standard Win32 `GetMessageW` / `TranslateMessage` / `DispatchMessageW` loop helper returning `(int)msg.wParam` |
 | `slit_gui_status slit_gui_show_at(slit_gui_win *w, RECT anchor)` | Position and show `POPUP`/`OVERLAY` at screen-pixel `anchor`, or an in-window `CHILD` at parent client-pixel `anchor` |
-| `slit_gui_status slit_gui_show(slit_gui_win *w)` | Show hidden window |
+| `slit_gui_status slit_gui_show(slit_gui_win *w)` | Show hidden window. `SLIT_GUI_E_STATE` inside `describe` and while an `EDIT` box is being committed; the same for `slit_gui_show_at` and `slit_gui_edit_open` |
 | `slit_gui_status slit_gui_hide(slit_gui_win *w)` | Hide window without destroying |
 | `bool slit_gui_visible(const slit_gui_win *w)` | Return whether `w` is currently visible |
-| `slit_gui_status slit_gui_close(slit_gui_win *w)` | Destroy window and invoke `on_close`; `w` is invalid afterward |
+| `slit_gui_status slit_gui_close(slit_gui_win *w)` | Destroy window and invoke `on_close`; `w` is invalid afterward. Once `on_close` has begun, `describe` and `on_event` are not called again. Text in an `EDIT` box that is still open is dropped without an event |
 | `slit_gui_status slit_gui_invalidate(slit_gui_win *w)` | Ask for a fresh `describe` and a repaint. Many calls before the next paint describe once; a hidden window waits until it is shown. The data `describe` reads must live until then |
 | `slit_gui_status slit_gui_set_status(slit_gui_win *w, const wchar_t *text)` | Set or clear the bottom idle status text |
 | `slit_gui_status slit_gui_set_theme(slit_gui_win *w, slit_gui_theme theme)` | Override window palette (`SLIT_GUI_THEME_SYSTEM`, `LIGHT`, or `DARK`, including Win32 dark titlebar) |
@@ -196,17 +198,17 @@ typedef struct slit_gui_desc {
 | `slit_gui_check(w, id, label, on)` | Emit `SLIT_GUI_B_TOGGLE` check box |
 | `slit_gui_radio(w, id, group, label, on)` | Emit `SLIT_GUI_RADIO` option |
 | `slit_gui_tab(w, id, group, label, on)` | Emit `SLIT_GUI_TAB` tab header |
-| `slit_gui_choice(w, id, choices, n, value)` | Emit `SLIT_GUI_CHOICE` inline picker over `0`..`n-1` |
-| `slit_gui_range(w, id, value, lo, hi, step)` | Emit `SLIT_GUI_B_RANGE` 2-color slider bar (no text; pure bar) |
-| `slit_gui_slider(w, id, text, value, lo, hi, step, width_dip)` | Emit `SLIT_GUI_B_RANGE` 2-color horizontal slider bar with caller-supplied `text` (`NULL` for pure bar), fixed 1-line height, fixed `width_dip`, and a taller vertical boundary marker bar |
-| `slit_gui_edit(w, id, buf, cap, flags)` | Emit `SLIT_GUI_B_EDIT` box bound to `buf` |
+| `slit_gui_choice(w, id, name, choices, n, value)` | Emit `SLIT_GUI_CHOICE` inline picker over `0`..`n-1` |
+| `slit_gui_range(w, id, name, value, lo, hi, step)` | Emit `SLIT_GUI_B_RANGE` 2-color slider bar (no text; pure bar) |
+| `slit_gui_slider(w, id, name, text, value, lo, hi, step, width_dip)` | Emit `SLIT_GUI_B_RANGE` 2-color horizontal slider bar with caller-supplied `text` (`NULL` for pure bar), fixed 1-line height, fixed `width_dip`, and a taller vertical boundary marker bar |
+| `slit_gui_edit(w, id, name, buf, cap, flags)` | Emit `SLIT_GUI_B_EDIT` box bound to `buf` |
 | `slit_gui_meter(w, text, value, max, width_dip)` | Emit read-only `SLIT_GUI_B_METER` progress bar (`max <= 0` for indeterminate) |
-| `slit_gui_capture(w, id, vk_mods, flags)` | *(Optional M2 `capture` module)* Emit `SLIT_GUI_B_CAPTURE` key-binding box displaying `vk_mods`; linked only when called |
+| `slit_gui_capture(w, id, name, vk_mods, flags)` | *(Optional M2 `capture` module)* Emit `SLIT_GUI_B_CAPTURE` key-binding box displaying `vk_mods`; linked only when called |
 | `slit_gui_key_name(vk_mods, out, cap)` | *(Optional M2 `capture` module)* Format `SLIT_GUI_KEY_CODE(vk, SLIT_GUI_MOD_*)` into `out` (`Ctrl+`, `Shift+`, `Alt+`, `Win+`, named keys, `Hangul`, `Right Ctrl`, etc.) |
-| `slit_gui_keys(w, id, buf, cap, accept, flags)` | Emit a `SLIT_GUI_B_KEYS` box bound to `buf`: a field in a window that never takes focus (a `POPUP`), fed by the program. Shows `buf`, or `text` as a muted placeholder when empty (use `slit_gui_put` to set one); the window's first enabled `KEYS` box is drawn as live. Not a Tab stop, no mouse |
+| `slit_gui_keys(w, id, name, buf, cap, accept, flags)` | Emit a `SLIT_GUI_B_KEYS` box bound to `buf`: a field in a window that never takes focus (a `POPUP`), fed by the program. Shows `buf`, or `text` as a muted placeholder when empty (use `slit_gui_put` to set one); the window's first enabled `KEYS` box is drawn as live. Not a Tab stop, no mouse |
 | `slit_gui_feed_char(w, ch)` | *(Optional M2 `keys` module)* Feed one character from the program's key sink to `w`'s first enabled `KEYS` box. Appends an accepted character (with `KEYS_UPPER`, a-z folded first) and reports a change; a refused character or a full buffer is still `SLIT_GUI_CONSUMED`, so nothing leaks to the app behind the popup. Control characters, and a window with no `KEYS` box, give `SLIT_GUI_PASS`. Linked only when called |
 | `slit_gui_feed_key(w, vk, mods)` | *(Optional M2 `keys` module)* Feed one key: `VK_BACK` deletes the last character, `VK_RETURN` commits, `VK_ESCAPE` cancels (`SLIT_GUI_CONSUMED`). Any key held with `SLIT_GUI_MOD_CTRL`, `_ALT` or `_WIN`, and every other key, gives `SLIT_GUI_PASS` |
-| `slit_gui_uia_enable(w)` | *(Optional M2 `uia` module)* Enable the single-provider UI Automation bridge on `w` (RFC-0001 D12). Loads `UIAutomationCore.dll` and `oleaut32.dll` on demand on the first `WM_GETOBJECT(UiaRootObjectId)`, announces focused-box name/role/state changes, marks `SLIT_GUI_EDIT_MASKED` boxes as `IsPassword` without exposing their buffer, and disconnects cleanly on destroy/detach. Idempotent; linked only when called |
+| `slit_gui_uia_enable(w)` | Screen reader support (UI Automation, `uia` module). `slit_gui_create` and `slit_gui_attach` already call it; only a program built with `SLIT_GUI_NO_UIA` calls it itself, for the windows that need it. The window tells the focused box: name, kind and state. `UIAutomationCore.dll` and `oleaut32.dll` are loaded when a reader first asks. The text of a `SLIT_GUI_EDIT_MASKED` box is never told. Calling it again does nothing |
 | `slit_gui_hook_nav(w, key_mask)` | *(Optional M2 `hook` module)* Enable or disable the low-level navigation hook (`WH_KEYBOARD_LL`, RFC-0001 D7, off by default) for disjoint key groups `SLIT_GUI_HOOK_ARROWS` / `_PAGE` / `_ENTER_ESC` / `_TAB` / `_DIGITS`. Auto-installs while `w` is visible, ignores injected keys and Ctrl/Alt/Win chords, pairs key-up to consumed key-down, posts keys to `w`'s router, and unhooks automatically on hide/destroy/detach (`key_mask == 0` disables). Linked only when called |
 | `slit_gui_native_attach(hwnd, d)` | *(Optional `native` module)* Make a window of ordinary Win32 controls follow light or dark in SlitGUI's colours, until it is destroyed. Call it once the controls exist; call it again to change the settings or to cover new controls. `d` may be `NULL`; it holds `theme`, `palette`, `flags` (`SLIT_GUI_NATIVE_TITLE`: the title bar only) and `changed`, called on attach and after each change with the colours, for Rich Edit and your own painting. Buttons, check boxes and combo boxes need common controls 6 in the manifest. A child window does not hear of system changes. Popup menus and message boxes stay light. |
 | `slit_gui_native_look_now(theme, palette, out)` | *(Optional `native` module)* The colours now in force: `dark`, `back`, `field`, `raised`, `text`, `muted`, `line`. In high contrast `dark` is false and the colours are the system's. |

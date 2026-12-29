@@ -34,9 +34,9 @@ for e in "$root"/examples/*.c; do
   iso=PASS
   grep -q 'src_mod_probe' "$out/$n.map" && iso=FAIL
   want=""                                    # the modules this example calls, and only those
+  grep -qE 'slit_gui_(create|attach|ask|message|confirm)|ex_run' "$e" && want="$want uia"     # screen readers: with every window
   grep -qE 'slit_gui_capture|slit_gui_key_name' "$e" && want="$want capture"
   grep -qE 'slit_gui_feed_char|slit_gui_feed_key' "$e" && want="$want keys"
-  grep -qE 'slit_gui_uia_enable' "$e" && want="$want uia"
   grep -qE 'slit_gui_hook_nav' "$e" && want="$want hook"
   grep -qE 'slit_gui_native_attach|slit_gui_native_look_now' "$e" && want="$want native"
   grep -qE 'slit_gui_(ask|message|confirm)' "$e" && want="$want dialogs"      # the choosers use it too
@@ -51,4 +51,10 @@ for e in "$root"/examples/*.c; do
   echo "example $n (${ARCH:-x64}): $(wc -c < "$out/$n.exe") bytes; imports: $imports; isolation: $iso${bad:+; bad imports:$bad}"
   [ "$iso" = PASS ] && [ -z "$bad" ] || fail=1
 done
+# A program that says so does without the screen reader module.
+$cc $flags -DSLIT_GUI_NO_UIA -c "$root/examples/settings.c" -o "$out/no_uia.o"
+$cc -nostdlib -e $entry -Wl,--subsystem,windows -Wl,--gc-sections -Wl,-Map,"$out/no_uia.map" -s \
+  -o "$out/no_uia.exe" "$out/no_uia.o" "$out/nocrt.o" "$out/libslit.a" -lkernel32 -luser32 -lgdi32 -ladvapi32
+if grep -q 'src_mod_' "$out/no_uia.map"; then echo "SLIT_GUI_NO_UIA (${ARCH:-x64}): FAIL, a module is linked"; fail=1
+else echo "SLIT_GUI_NO_UIA (${ARCH:-x64}): $(wc -c < "$out/no_uia.exe") bytes; no module: PASS"; fi
 exit $fail

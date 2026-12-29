@@ -33,6 +33,17 @@ struct slit_gui_win {
     void *content_ctx;
 };
 
+/* Half a list (inside describe, until what it dropped is committed), or one whose data the program may have freed
+ * (from on_close on): nobody reads the boxes then, and a paint shows the last picture. */
+static inline int no_list(const slit__win *w) { return w->describing || w->closing; }
+/* Nor is this the time for a new list: the text of the native box is on its way into the program's buffer. */
+static inline int is_busy(const slit__win *w) { return no_list(w) || w->committing; }
+void slit__win_release(slit__win *w);             /* the last one frees w */
+/* The drop-down list (win_list.c). _open: 1 if box b has one; _owner: the window w is the list of, or 0. */
+int slit__list_open(slit__win *w, int b);
+void slit__list_hide(slit__win *w);
+void slit__list_drop(slit__win *w);
+slit__win *slit__list_owner(const slit__win *w);
 static inline int is_focusable_popup(const slit__win *w) {
     return w->d.kind == SLIT_GUI_POPUP && (w->d.flags & SLIT_GUI_FOCUSABLE);
 }
@@ -52,6 +63,7 @@ int slit__g_content(void *ctx, const void *content, slit__rect *r, const wchar_t
 void slit__edit_drop(slit__win *w);
 void slit__g_edit_open(void *ctx, slit__rect r, const wchar_t *s, int cap, unsigned flags);
 int slit__g_edit_text(void *ctx, wchar_t *buf, int cap);
+int slit__edit_read(HWND e, wchar_t *buf, int cap);
 void slit__g_edit_close(void *ctx);
 void slit__read_look(slit__win *w);
 void *slit__resolve_proc(void *volatile *slot, const wchar_t *dll, const char *name, int load);

@@ -115,7 +115,7 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_text(w, L"1계층: slit_gui_create", SLIT_GUI_HEADING);
     slit_gui_break(w);
     slit_gui_text(w, L"이름", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 1, a->name, 64, 0);
+    slit_gui_edit(w, 1, 0, a->name, 64, 0);
     slit_gui_break(w);
     slit_gui_check(w, 2, L"확인 상태 유지", a->compact_note);
     slit_gui_break(w);

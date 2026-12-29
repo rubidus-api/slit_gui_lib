@@ -85,7 +85,7 @@ x86_64-w64-mingw32-gcc -nostdlib -e start -Wl,--subsystem,windows \
   -lkernel32 -luser32 -lgdi32 -ladvapi32
 ```
 
-Built this way, every example binary weighs roughly **44–49 KB** and imports strictly
+Built this way, every example binary weighs roughly **80–100 KB** and imports strictly
 `KERNEL32.dll`, `USER32.dll`, `GDI32.dll`, and `ADVAPI32.dll`.
 
 ## Guest-DLL and embedding invariants

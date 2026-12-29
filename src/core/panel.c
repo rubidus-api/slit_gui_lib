@@ -6,6 +6,17 @@ const slit__box *slit__panel_edit_label_box(const slit__panel *p, int b) {
         return &p->box[b - 1];
     return 0;
 }
+const wchar_t *slit__panel_name(const slit__panel *p, int i, int *len) {
+    const slit__box *b = &p->box[i];
+    while (i > 0 && p->box[i - 1].kind == SLIT__FILL) i--;
+    const slit__box *lb = slit__panel_edit_label_box(p, i);
+    int own = b->text && b->len > 0;
+    if (b->name && b->name_len > 0) { *len = b->name_len; return b->name; }
+    if (lb && (lb->len <= 0 || (lb->style & 0x0F) == SLIT__S_HEADING || b->behaviour == SLIT__B_PRESS)) lb = 0;
+    if (own && (b->behaviour == SLIT__B_TOGGLE || (b->behaviour == SLIT__B_PICK && b->form != SLIT__PICK_CHOICE))) lb = 0;
+    *len = lb ? lb->len : own ? b->len : 0;
+    return lb ? lb->text : own ? b->text : 0;
+}
 void slit__panel_clear_pick_group(slit__panel *p, int form, int group) {
     for (int i = 0; i < p->n; i++)
         if (p->box[i].behaviour == SLIT__B_PICK && p->box[i].form == form && p->box[i].group == group)
@@ -62,13 +73,17 @@ void slit__panel_metrics(slit__panel *p, int text_h, int cell, int dpi, int touc
 }
 
 /* By identity, among boxes with a behaviour: plain text shares id 0 and is never matched. */
-static int find(const slit__panel *p, int id, int index, int behaviour) {   /* behaviour 0: any */
+int slit__panel_find(const slit__panel *p, int id, int index, int behaviour) {
     for (int i = 0; i < p->n; i++) {
         const slit__box *b = &p->box[i];
         if (b->kind == SLIT__BOX && b->id == id && b->index == index && b->behaviour != SLIT__B_NONE &&
             (!behaviour || b->behaviour == behaviour)) return i;
     }
     return -1;
+}
+int slit__panel_find_on(const slit__panel *p, int id, int index, int behaviour) {
+    int i = slit__panel_find(p, id, index, behaviour);
+    return i >= 0 && !(p->box[i].flags & SLIT__BF_DISABLED) ? i : -1;
 }
 void slit__panel_set_focus(slit__panel *p, int b) {
     p->focus = b;
@@ -366,11 +381,8 @@ static void assign_access_keys(slit__panel *p) {
 void slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view) {
     p->view = view;
     if (p->capturing >= 0) {
-        int c = find(p, p->cid, p->cindex, SLIT__B_CAPTURE);
-        if (c < 0 || (p->box[c].flags & SLIT__BF_DISABLED))
-            slit__panel_capture_cancel(p);
-        else
-            p->capturing = c;
+        int c = slit__panel_find_on(p, p->cid, p->cindex, SLIT__B_CAPTURE);
+        if (c < 0) slit__panel_capture_cancel(p); else p->capturing = c;
     }
     int used = 0, spare = p->label_cap;          /* what is left when each box has its text and 32 units more */
     for (int i = 0; i < p->n; i++) spare -= p->box[i].len + 32;
@@ -396,19 +408,17 @@ void slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view)
         used += k + 1;
     }
     assign_access_keys(p);
-    if (p->editing >= 0) {                       /* the edited box survives a rebuild by identity */
-        p->editing = find(p, p->eid, p->eindex, SLIT__B_EDIT);
-        if (p->editing < 0 && port->edit_close) port->edit_close(port->ctx);
-    }
+    int was_open = p->editing >= 0;              /* the edited box survives a rebuild by identity */
+    if (was_open) p->editing = slit__panel_find_on(p, p->eid, p->eindex, SLIT__B_EDIT);
     slit__panel_reflow(p, port);
     if (p->hover >= p->n || (p->hover >= 0 && !slit__box_focusable(&p->box[p->hover]))) p->hover = -1;
     if (p->pressed >= 0 && (p->pressed >= p->n || p->box[p->pressed].id != p->pid || p->box[p->pressed].index != p->pindex))
-        p->pressed = find(p, p->pid, p->pindex, 0);          /* the list changed under the pointer */
+        p->pressed = slit__panel_find(p, p->pid, p->pindex, 0);          /* the list changed under the pointer */
     if (p->pressed < 0 || !slit__box_focusable(&p->box[p->pressed])) {
         p->pressed = -1; p->press_inside = 0; if (p->drag == 3) p->drag = 0;
     }
     if (p->editing >= 0 || p->capturing >= 0) p->show_keys = 0;
-    int f = p->focus >= 0 ? find(p, p->fid, p->findex, 0) : -1;
+    int f = p->focus >= 0 ? slit__panel_find(p, p->fid, p->findex, 0) : -1;
     if (f >= 0 && !slit__box_focusable(&p->box[f])) f = slit__panel_next_focus(p, f, 1);   /* now disabled: move on */
     if (f < 0) f = slit__panel_next_focus(p, (p->focus >= 0 ? (p->focus < p->n ? p->focus : p->n) : 0) - 1, 1);
     slit__panel_set_focus(p, f);
@@ -416,6 +426,7 @@ void slit__panel_layout(slit__panel *p, const slit__port *port, slit__rect view)
     else {
         p->edit_box = (slit__rect){ 0, 0, 0, 0 };
         clear_edit_chrome(p);
+        if (was_open && port->edit_close) port->edit_close(port->ctx);   /* last: the program may paint in it */
     }
 }
 

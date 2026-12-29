@@ -25,8 +25,8 @@ In practice, putting a label followed by a control on successive lines automatic
 controls along predictable tab stops without hardcoding pixel widths:
 
 ```c
-slit_gui_text(w, L"Host", SLIT_GUI_NORMAL); slit_gui_edit(w, 20, host, 64, 0); slit_gui_break(w);
-slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, port, 16, 0); slit_gui_break(w);
+slit_gui_text(w, L"Host", SLIT_GUI_NORMAL); slit_gui_edit(w, 20, 0, host, 64, 0); slit_gui_break(w);
+slit_gui_text(w, L"Port", SLIT_GUI_NORMAL); slit_gui_edit(w, 21, 0, port, 16, 0); slit_gui_break(w);
 ```
 
 Because both `Host` and `Port` advance to the same `4U` stop, the two `EDIT` boxes start at the
@@ -107,10 +107,10 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_text(w, L"Connection (4U aligned)", SLIT_GUI_HEADING);
     slit_gui_break(w);
     slit_gui_text(w, L"Host", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 1, a->host, 64, 0);
+    slit_gui_edit(w, 1, 0, a->host, 64, 0);
     slit_gui_break(w);
     slit_gui_text(w, L"Port", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 2, a->port, 16, 0);
+    slit_gui_edit(w, 2, 0, a->port, 16, 0);
     slit_gui_break(w);
 
     slit_gui_put(w, &(slit_gui_box){ .text = L"Endpoint Name (ellipsis when clipped)", .len = -1,

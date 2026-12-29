@@ -29,6 +29,8 @@ static wchar_t *random_text(int units) {
     s[units] = 0;
     return s;
 }
+static void (*closes)(void *);
+static void close_and_paint(void *ctx) { closes(ctx); slit__panel_paint(&p, &P); }   /* as a program's focus handler may */
 static void put(slit__box b) {                           /* as win.c's put */
     if (full || p.n >= pl.max_boxes || b.len > pl.text_cap - text_used) { full = 1; return; }
     if (b.text && b.len > 0) {
@@ -100,7 +102,7 @@ static void program(int boxes, int units) {
     CHECK(slit__win_arena_calc(sizeof(int), boxes, units, &pl) == 0, "plan");
     void *mem = calloc(1, pl.total_bytes); slit__arena a; slit__width *widths;
     slit__arena_init(&a, mem, pl.total_bytes);
-    memset(&p, 0, sizeof p); P = rec_port_make(&rp, 8, 16);
+    memset(&p, 0, sizeof p); P = rec_port_make(&rp, 8, 16); closes = P.edit_close; P.edit_close = close_and_paint;
     CHECK(slit__win_arena_bind(&a, sizeof(int), &pl, &p, &text, &widths) != 0, "bind");
     slit__panel_init(&p);
     p.look = &slit__look_light; p.cap_ops = rnd(4) ? slit__capture_ops_get() : 0;

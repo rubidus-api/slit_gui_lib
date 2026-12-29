@@ -6,6 +6,7 @@
 #include "rec_port.h"
 #include "../src/core/panel.h"
 #include <string.h>
+#include <stdlib.h>
 
 static rec_port rp; static slit__port P;
 static slit__box bx[24]; static int nb;
@@ -312,6 +313,36 @@ static void focus_on_accent(void) {
         CHECK(seen, "%s: the focused default button has a ring that is seen: %s", nm[i], a);
         p.focus = -1; rec_port_clear(&rp); slit__panel_paint(&p, &P);
         CHECK(strstr(rp.log, a) == 0, "%s: no ring without the focus", nm[i]);
+    }
+}
+
+/* A control that takes the focus and has no name is marked on the screen: a frame and a "?". */
+static void nameless(void) {
+    static wchar_t buf[8]; static const wchar_t *const ch[] = { L"Red" };
+    static const struct { slit__box b; int marked; const char *what; } t[] = {
+        { { .id = 1, .behaviour = SLIT__B_PRESS }, 1, "a button without text" },
+        { { .id = 1, .behaviour = SLIT__B_PRESS, .name = L"Mute", .name_len = 4 }, 0, "a button with a name" },
+        { { .id = 1, .behaviour = SLIT__B_PRESS, .text = L"Go", .len = 2 }, 0, "a button with text" },
+        { { .id = 1, .behaviour = SLIT__B_PRESS, .flags = SLIT__BF_DISABLED }, 0, "a disabled button" },
+        { { .id = 1, .behaviour = SLIT__B_EDIT, .buf = buf, .cap = 8 }, 1, "an edit box" },
+        { { .id = 1, .behaviour = SLIT__B_RANGE, .max = 9, .width = 80 }, 1, "a slider" },
+        { { .id = 1, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_CHOICE, .choices = ch }, 1, "a choice" },
+        { { .id = 1, .behaviour = SLIT__B_METER, .max = 9, .width = 80 }, 0, "a meter takes no focus" } };
+    for (unsigned i = 0; i < sizeof t / sizeof *t; i++) for (int label = 0; label < 2; label++) for (int foc = 0; foc < 2; foc++) {
+        setup();
+        bx[0] = (slit__box){ .kind = label ? SLIT__BOX : SLIT__BREAK, .text = L"Label", .len = label ? 5 : 0 };
+        bx[1] = t[i].b; bx[1].kind = SLIT__BOX; p.n = 2;
+        slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 300, 200 });
+        p.focus = foc ? 1 : -1; p.editing = -1;
+        slit__rect r; char frame[96]; CHECK(slit__panel_box_rect(&p, 1, &r), "in sight");
+        rec_port_clear(&rp); slit__panel_paint(&p, &P);
+        int want = t[i].marked && !(label && t[i].b.behaviour != SLIT__B_PRESS), got = strstr(rp.log, "\"?\"") != 0, ring = 0;
+        CHECK(got == want, "%s, label %d, focus %d: mark %d", t[i].what, label, foc, got);
+        for (int vy = 0; vy < 3; vy++) {
+            snprintf(frame, sizeof frame, "fill %d %d %d %d #%06x\n", r.l, r.t + vy, r.r, r.t + vy + p.ring, p.look->c[SLIT__C_DANGER]);
+            ring |= strstr(rp.log, frame) != 0;
+        }
+        CHECK(ring == (want && !foc), "%s, label %d, focus %d: frame %d; the focus keeps its own", t[i].what, label, foc, ring);
     }
 }
 
@@ -1148,6 +1179,7 @@ static void unified_bar_slider(void) {
     bs[2] = (slit__box){ .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE,
                          .min = 0, .max = 100, .step = 10, .value = 0, .width = 160 };
     bs[3] = (slit__box){ .kind = SLIT__BREAK };
+    bs[0].name = bs[2].name = L"Level"; bs[0].name_len = bs[2].name_len = 5;     /* a nameless one would be marked */
 
     slit__panel q; memset(&q, 0, sizeof q);
     q.box = bs; q.n = 4; q.items = its; q.labels = lbs; q.label_cap = 256; q.frags = frs; q.frag_cap = 16;
@@ -1242,4 +1274,28 @@ static void limits_and_identity(void) {
     CHECK(q.pressed < 0, "gone: nothing is held");
 }
 
-int main(void) { layout(); focus_on_accent(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); module_content(); limits_and_identity(); return T_END("test_panel"); }
+/* A window may be painted from inside the edit area's calls (a program's focus handler does it): the list must be whole
+ * then, with nothing of the list before (RFC-0008 B03). */
+static slit__panel *mid; static const slit__port *mid_port; static int mid_paints;
+static void close_and_paint(void *ctx) { ((rec_port *)ctx)->edit_open = 0; mid_paints++; slit__panel_paint(mid, mid_port); }
+static void paint_while_the_box_closes(void) {
+    setup();
+    const wchar_t **own = malloc(2 * sizeof *own); own[0] = L"one"; own[1] = L"two";
+    nb = 0; bx[add(SLIT__BOX, SLIT__B_PRESS, 1, L"OK")].flags = 0; brk();
+    int c = add(SLIT__BOX, SLIT__B_PICK, 2, 0), e = add(SLIT__BOX, SLIT__B_EDIT, 3, 0);
+    bx[c].form = SLIT__PICK_CHOICE; bx[c].choices = own; bx[c].max = 1; bx[e].buf = name; bx[e].cap = 32;
+    p.n = nb; slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 300, 140 });
+    slit__panel_edit_open(&p, &P, e);
+    P.edit_close = close_and_paint; mid = &p; mid_port = &P;
+    free(own); p.n = 1;                           /* described again: the choice and the edit box are gone */
+    slit__panel_layout(&p, &P, p.view);
+    CHECK(mid_paints == 1 && p.editing < 0, "painted once inside, and closed");
+}
+static void disabled_while_edited(void) {
+    setup(); slit__panel_layout(&p, &P, (slit__rect){ 0, 0, 200, 140 });
+    slit__panel_edit_open(&p, &P, 12); bx[12].flags |= SLIT__BF_DISABLED;
+    slit__panel_layout(&p, &P, p.view);
+    CHECK(p.editing < 0 && !rp.edit_open, "a box that is disabled now is not typed in");
+}
+
+int main(void) { layout(); focus_on_accent(); nameless(); keys(); focus_scrolls(); clicks(); thumb_drag(); editing(); rebuild(); paint(); metrics(); presize_proportional(); audit_l2_panel_full(); hover_and_press(); access_keys(); hscroll_and_both_bars(); alignment_and_frame(); tight_toolbar_and_rects(); menu_single_dividers(); toggle_radio_affordance(); inline_edit_and_clipping(); arrow_nav_and_multiline_chrome(); meter_live_edit_and_placeholder(); masked_edit(); unified_bar_slider(); module_content(); limits_and_identity(); paint_while_the_box_closes(); disabled_while_edited(); return T_END("test_panel"); }

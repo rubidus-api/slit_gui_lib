@@ -31,7 +31,7 @@ returning to the muted idle status bar on commit or `Esc`:
 static wchar_t name[64] = L"SlitGUI";
 
 slit_gui_text(w, L"Name", SLIT_GUI_NORMAL);
-slit_gui_edit(w, 6, name, 64, 0);
+slit_gui_edit(w, 6, 0, name, 64, 0);
 ```
 
 The box takes at most `cap - 1` units; further typing is refused. SlitGUI keeps the pointer, not a copy:
@@ -167,11 +167,11 @@ static void describe(slit_gui_win *w, void *u) {
     slit_gui_break(w);
 
     slit_gui_text(w, L"Title", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 10, a->title, 64, 0);
+    slit_gui_edit(w, 10, 0, a->title, 64, 0);
     slit_gui_break(w);
 
     slit_gui_text(w, L"Notes", SLIT_GUI_NORMAL);
-    slit_gui_edit(w, 11, a->notes, 512, SLIT_GUI_MULTILINE);
+    slit_gui_edit(w, 11, 0, a->notes, 512, SLIT_GUI_MULTILINE);
 }
 
 static bool on_event(slit_gui_win *w, const slit_gui_event *e, void *u) {

@@ -26,6 +26,8 @@ static void key_names(void) {
     CHECK(slit_gui_key_name(KEY_CODE(0x20, SLIT_GUI_MOD_SHIFT), o, 64) == 11 &&
           weq(o, L"Shift+Space"), "shift+space: %s", u8(o));
     CHECK(slit_gui_key_name(KEY_CODE(0x78, 0), o, 64) == 2 && weq(o, L"F9"), "F9: %s", u8(o));
+    CHECK(slit_gui_key_name(KEY_CODE(0x15, 0), o, 7) == 6 && weq(o, L"Hangul"), "just fits: %s", u8(o));
+    CHECK(slit_gui_key_name(KEY_CODE(0x15, 0), o, 6) == -1 && weq(o, L"Hangu"), "one short: cut, and told: %s", u8(o));
     CHECK(slit_gui_key_name(KEY_CODE(0x15, 0), o, 64) == 6 && weq(o, L"Hangul"), "Hangul: %s", u8(o));
     CHECK(slit_gui_key_name(KEY_CODE(0x19, 0), o, 64) == 5 && weq(o, L"Hanja"), "Hanja: %s", u8(o));
     CHECK(slit_gui_key_name(KEY_CODE(0xA3, SLIT_GUI_MOD_CTRL), o, 64) == 10 &&

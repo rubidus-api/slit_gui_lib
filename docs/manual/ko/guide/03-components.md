@@ -77,7 +77,7 @@ slit_gui_break(w);
 slit_gui_radio(w, 2, 1, L"왼손", hand == 2);
 slit_gui_radio(w, 3, 1, L"오른손", hand == 3);
 
-slit_gui_choice(w, 11, themes, 3, theme_idx);
+slit_gui_choice(w, 11, 0, themes, 3, theme_idx);
 ```
 
 ## 상자 안 텍스트 정렬 (`SLIT_GUI_ALIGN_*`)
@@ -107,7 +107,7 @@ slit_gui_choice(w, 11, themes, 3, theme_idx);
 
 ```c
 slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
-slit_gui_slider(w, 5, L"50%", volume, 0, 100, 10, 160);
+slit_gui_slider(w, 5, 0, L"50%", volume, 0, 100, 10, 160);
 
 slit_gui_put(w, &(slit_gui_box){
     .text = L"42%  2.4 / 5.7 MB", .len = -1, .behaviour = SLIT_GUI_B_METER,
@@ -141,6 +141,28 @@ slit_gui_put_picture(w, &(slit_gui_box){ .id = ID_OPEN, .text = L"열기", .len 
   비활성 상태를 그대로 따라갑니다.
 - SlitGUI는 이미지 파일을 풀지 않습니다. 그림이 붙은 상자는 한 줄로만 놓이고, 너무 길면 말줄임표로 끝납니다. 버튼에는
   글자도 함께 넣으세요. 그림만 있으면 화면 읽기 프로그램이 읽을 것이 없습니다.
+
+## 화면 낭독기가 읽는 이름
+
+모든 창은 포커스가 있는 상자를 화면 낭독기에 알립니다. 상자의 이름은 다음 중 먼저 있는 것입니다.
+
+1. `slit_gui_box`의 `name`, 또는 `slit_gui_choice`, `_range`, `_slider`, `_edit`, `_capture`, `_keys`의 `name` 인자
+2. 바로 앞에 놓은 라벨(제목이 아닌 일반 텍스트, 사이에 채우기가 있어도 됨). 버튼에는 쓰지 않습니다.
+3. 상자 자신의 글자. 버튼, 체크 상자, 라디오 버튼, 탭은 이것이 라벨보다 먼저입니다.
+
+```c
+slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
+slit_gui_slider(w, 5, 0, L"50%", volume, 0, 100, 10, 160);           /* 0: 앞의 라벨이 이름 */
+slit_gui_choice(w, 6, L"거르기", filters, 3, filter);                /* 라벨이 없으니 이름이 필요 */
+slit_gui_put(w, &(slit_gui_box){ .id = 7, .text = L"\x00D7", .len = 1, .name = L"닫기", .behaviour = SLIT_GUI_B_PRESS });
+```
+
+포커스를 받을 수 있는데 셋 다 없는 컨트롤에는 위험 색의 테두리와 "?"가 그려지므로, 프로그램을 처음 실행할 때 바로
+보입니다. 동작은 그대로 합니다. "X"나 라벨 없는 "50%"처럼 글자만으로 뜻을 알기 어려우면 이름을 붙이세요. SlitGUI는
+이름이 있는지는 알 수 있어도 좋은 이름인지는 알 수 없습니다.
+
+복구 환경용 도구처럼 화면 낭독기 지원을 빼야 하는 프로그램은 `slit_gui.h`를 포함하기 전에 `SLIT_GUI_NO_UIA`를
+정의합니다. 약 6 KB가 줄어듭니다. `slit_gui_ask`와 고르기 창에는 그대로 남습니다.
 
 ## 호버·클릭 반응, 키보드 및 `Alt` 액세스 키
 
@@ -211,9 +233,9 @@ static void describe(slit_gui_win *w, void *u) {
         slit_gui_radio(w, 11, 2, L"왼손", a->hand == 0);
         slit_gui_radio(w, 12, 2, L"오른손", a->hand == 1); slit_gui_break(w);
         slit_gui_text(w, L"배열", SLIT_GUI_NORMAL);
-        slit_gui_choice(w, 13, layouts, 3, a->layout); slit_gui_break(w);
+        slit_gui_choice(w, 13, 0, layouts, 3, a->layout); slit_gui_break(w);
         slit_gui_text(w, L"음량", SLIT_GUI_NORMAL);
-        slit_gui_range(w, 14, a->volume, 0, 100, 10); slit_gui_break(w);
+        slit_gui_range(w, 14, 0, a->volume, 0, 100, 10); slit_gui_break(w);
         slit_gui_text(w, L"강조색", SLIT_GUI_NORMAL);
         slit_gui_put(w, &(slit_gui_box){ .text = L"#9B1B30", .len = -1, .style = SLIT_GUI_KEY,
                                          .flags = SLIT_GUI_SWATCH, .swatch = RGB(155, 27, 48) });
@@ -221,7 +243,7 @@ static void describe(slit_gui_win *w, void *u) {
     } else {
         bool valid = a->name[0] != 0;
         slit_gui_text(w, L"이름", SLIT_GUI_NORMAL);
-        slit_gui_edit(w, 20, a->name, 64, 0); slit_gui_break(w);
+        slit_gui_edit(w, 20, 0, a->name, 64, 0); slit_gui_break(w);
         if (!valid) slit_gui_text(w, L"이름을 비울 수 없습니다", SLIT_GUI_ERROR | SLIT_GUI_BOLD);
         else slit_gui_text(w, L"확인 버튼에 Enter를 눌러 적용", SLIT_GUI_MUTED);
         slit_gui_break(w);

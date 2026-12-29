@@ -86,7 +86,7 @@ x86_64-w64-mingw32-gcc -nostdlib -e start -Wl,--subsystem,windows \
   -lkernel32 -luser32 -lgdi32 -ladvapi32
 ```
 
-이 방식으로 빌드한 각 예제 실행 파일은 약 **44~49 KB** 크기이며 임포트 DLL도 `KERNEL32.dll`,
+이 방식으로 빌드한 각 예제 실행 파일은 약 **80~100 KB** 크기이며 임포트 DLL도 `KERNEL32.dll`,
 `USER32.dll`, `GDI32.dll`, `ADVAPI32.dll` 네 개뿐입니다.
 
 ## 게스트 DLL 안전 불변식
