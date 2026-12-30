@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 420" width="740" height="420">
+  <rect x="1" y="1" width="738" height="418" rx="12" fill="#faf9fc" stroke="#d8d3e0" stroke-width="1.5"/>
+
+  <text x="370" y="34" text-anchor="middle" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="16" font-weight="700" fill="#2c2438">Four Win32 HWND Roles Unified Behind One Surface Engine</text>
+
+  <!-- Card 1: PANEL (Top-left) -->
+  <rect x="24" y="54" width="336" height="162" rx="10" fill="#ffffff" stroke="#584576" stroke-width="1.6"/>
+  <rect x="36" y="64" width="312" height="28" rx="5" fill="#584576"/>
+  <text x="48" y="83" font-family="Noto Sans Mono, D2Coding, monospace" font-size="12.5" font-weight="700" fill="#ffffff">SLIT_GUI_PANEL</text>
+  <text x="336" y="83" text-anchor="end" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#efe9f7">Top-level window</text>
+  <text x="40" y="114" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" font-weight="700" fill="#3e2d59">slit_gui_create_panel(...) + slit_gui_run()</text>
+  <text x="40" y="138" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Style:   WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN</text>
+  <text x="40" y="158" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Default: TOUCH spacing, edit_lines = 1, 360x240</text>
+  <text x="40" y="178" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#2c2438">Focus: activates normally; shown immediately</text>
+  <text x="40" y="198" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#2c2438">Esc key: closes window; QUIT_ON_CLOSE exits loop</text>
+
+  <!-- Card 2: CHILD (Top-right) -->
+  <rect x="380" y="54" width="336" height="162" rx="10" fill="#ffffff" stroke="#1d6e37" stroke-width="1.6"/>
+  <rect x="392" y="64" width="312" height="28" rx="5" fill="#1d6e37"/>
+  <text x="404" y="83" font-family="Noto Sans Mono, D2Coding, monospace" font-size="12.5" font-weight="700" fill="#ffffff">SLIT_GUI_CHILD</text>
+  <text x="692" y="83" text-anchor="end" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#e6f4ea">Embedded control</text>
+  <text x="396" y="114" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" font-weight="700" fill="#1d6e37">slit_gui_create_child(parent, ...)</text>
+  <text x="396" y="138" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Style:   WS_CHILD | WS_VISIBLE | WS_TABSTOP</text>
+  <text x="396" y="158" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Default: TOUCH spacing, edit_lines = 0 (no bar)</text>
+  <text x="396" y="178" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#2c3e32">Size: parent MoveWindow(); WM_GETDLGCODE active</text>
+  <text x="396" y="198" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#2c3e32">Esc key: stays with parent; click focuses child</text>
+
+  <!-- Card 3: POPUP (Bottom-left) -->
+  <rect x="24" y="234" width="336" height="162" rx="10" fill="#ffffff" stroke="#96530f" stroke-width="1.6"/>
+  <rect x="36" y="244" width="312" height="28" rx="5" fill="#96530f"/>
+  <text x="48" y="263" font-family="Noto Sans Mono, D2Coding, monospace" font-size="12.5" font-weight="700" fill="#ffffff">SLIT_GUI_POPUP</text>
+  <text x="336" y="263" text-anchor="end" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#fff4e5">Floating menu / list</text>
+  <text x="40" y="294" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" font-weight="700" fill="#96530f">slit_gui_create_popup(owner, ...)</text>
+  <text x="40" y="318" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Style:   WS_POPUP | WS_EX_NOACTIVATE | TOPMOST</text>
+  <text x="40" y="338" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Default: COMPACT spacing, edit_lines = 0</text>
+  <text x="40" y="358" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#4f3924">Show: starts hidden; slit_gui_show_at() fits work area</text>
+  <text x="40" y="378" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#4f3924">Focus: never steals focus (MA_NOACTIVATE)</text>
+
+  <!-- Card 4: OVERLAY (Bottom-right) -->
+  <rect x="380" y="234" width="336" height="162" rx="10" fill="#ffffff" stroke="#9b1b30" stroke-width="1.6"/>
+  <rect x="392" y="244" width="312" height="28" rx="5" fill="#9b1b30"/>
+  <text x="404" y="263" font-family="Noto Sans Mono, D2Coding, monospace" font-size="12.5" font-weight="700" fill="#ffffff">SLIT_GUI_OVERLAY</text>
+  <text x="692" y="263" text-anchor="end" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#fdf2f4">Click-through badge</text>
+  <text x="396" y="294" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11.5" font-weight="700" fill="#9b1b30">slit_gui_create_overlay(owner, ...)</text>
+  <text x="396" y="318" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Style:   WS_POPUP | EX_TRANSPARENT | EX_LAYERED</text>
+  <text x="396" y="338" font-family="Noto Sans Mono, D2Coding, monospace" font-size="11" fill="#4f455e">Default: COMPACT spacing, edit_lines = 0</text>
+  <text x="396" y="358" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#54212b">Show: starts hidden; slit_gui_show_at() at caret</text>
+  <text x="396" y="378" font-family="Noto Sans, Noto Sans CJK KR, sans-serif" font-size="11.5" fill="#54212b">Input: passes mouse clicks through (HTTRANSPARENT)</text>
+</svg>
