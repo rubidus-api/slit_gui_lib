@@ -3,9 +3,9 @@
 # - builds every source file under H6's flags (U9) for x64 and x86 (gcc) and arm64 (clang, if
 #   present) and fails on any undefined symbol other than the library's own, Win32 imports and
 #   memset/memcpy/memmove;
-# - .text budgets (1-C, x64 -Os): core <= 56 KiB (57344 B), each module <= 6 KiB (6144 B),
-#   RubraKey set (core + capture/keys/hook/uia) <= 68 KiB (69632 B); whole .text reported;
-# - core source lines (src/slit_gui.h up to its first module + src/core/*.[ch]) <= 4200 (whole lines reported);
+# - sizes, told and not limited (owner 2026-12-29): .text at x64 -Os of the core, each module, the RubraKey set
+#   (core + capture/keys/hook/uia) and the whole; source lines of the core (src/slit_gui.h up to its first module +
+#   src/core/*.[ch]) and of all;
 # - layers: the core never includes a module; L0 (base.c) includes nothing but base.h.
 # The module isolation check (a hello linking the core holds no module symbol) joins with the hello.
 set -eu
@@ -44,20 +44,16 @@ for o in "$out"/x64-src_core_*.o "$out/x64-src_mod_capture.o" "$out/x64-src_mod_
 done
 # shellcheck disable=SC2086
 rk_set=$(text $rk_objs)
-echo "lib-check: .text x64 -Os: core $core B (budget 57344), rubrakey-set $rk_set B (budget 69632), whole $all B"
-[ "$core" -le 57344 ] || { echo "lib-check: core over the 56 KiB budget"; fail=1; }
-[ "$rk_set" -le 69632 ] || { echo "lib-check: rubrakey set over the 68 KiB budget"; fail=1; }
+echo "lib-check: .text x64 -Os: core $core B, rubrakey-set $rk_set B, whole $all B"
 for o in "$out"/x64-src_mod_*.o; do
   [ -e "$o" ] || continue
   mt=$(text "$o"); mn=$(basename "$o" .o | sed 's/x64-src_mod_//')
-  echo "lib-check:   module $mn: $mt B (budget 6144)"
-  [ "$mt" -le 6144 ] || { echo "lib-check: module $mn over the 6 KiB budget"; fail=1; }
+  echo "lib-check:   module $mn: $mt B"
 done
 
 core_lines=$(cd "$root" && { sed '/^\/\* ---- [a-z]* module (/,$d' src/slit_gui.h; cat src/core/*.[ch]; } | wc -l)
 lines=$(cd "$root" && find src -name '*.[ch]' -exec cat {} + | wc -l)
-echo "lib-check: $core_lines core lines (budget 4200), $lines total lines"
-[ "$core_lines" -le 4200 ] || { echo "lib-check: core over 4,200 lines"; fail=1; }
+echo "lib-check: $core_lines core lines, $lines total lines"
 
 # System DLLs by name only from System32: a bare name would take a file beside the program (RFC-0005 A12).
 if grep -nE 'LoadLibrary(A|W)? *\(|LoadLibraryEx' "$root"/src/core/*.[ch] "$root"/src/mod/*.[ch] | grep -v 'LoadLibraryExW(.*NULL, LOAD_LIBRARY_SEARCH_SYSTEM32)'; then echo "lib-check: a DLL not taken from System32"; fail=1; fi

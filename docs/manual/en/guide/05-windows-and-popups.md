@@ -547,8 +547,8 @@ if (e->id == ID_DELETE &&
   presses its button, with or without Alt. Ctrl+C copies the text.
 - For three or four buttons, another default or a dark dialog, fill a `slit_gui_dialog` and call
   `slit_gui_ask`. For one line of text or a password, call `slit_gui_ask_text`.
-- Not covered: icons and help buttons. A screen reader is told the focused button, but not the message text by itself
-  yet; use `MessageBoxW` where that matters.
+- A screen reader reads the title, the message and the focused button when the dialog opens.
+- Not covered: icons and help buttons.
 
 ## Choosing a colour or a font (`slit_gui_ask_color`, `slit_gui_ask_font`)
 

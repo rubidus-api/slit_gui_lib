@@ -44,6 +44,9 @@ static void on_close(slit_gui_win *ddw, void *u) {
 
 void slit__list_hide(slit__win *w) { if (w->dd && slit_gui_visible(w->dd)) slit_gui_hide(w->dd); }
 slit__win *slit__list_owner(const slit__win *w) { return w->d.describe == describe ? w->d.user : NULL; }
+int slit__list_shown(const slit__win *w, int id, int index) {
+    return w->dd && slit_gui_visible(w->dd) && w->dd_id == id && w->dd_index == index;
+}
 /* Its user is w: it never outlives w's window. */
 void slit__list_drop(slit__win *w) {
     slit__win *old = w->dd; w->dd = NULL;
@@ -55,7 +58,7 @@ int slit__list_open(slit__win *w, int b) {
     if (!slit__box_focusable(bx) || bx->behaviour != SLIT__B_PICK ||
         bx->form != SLIT__PICK_CHOICE || !bx->choices || bx->max < bx->min)
         return 0;
-    if (w->dd && slit_gui_visible(w->dd) && w->dd_id == bx->id && w->dd_index == bx->index) {
+    if (slit__list_shown(w, bx->id, bx->index)) {
         slit_gui_hide(w->dd);
         return 1;
     }
@@ -92,11 +95,12 @@ int slit__list_open(slit__win *w, int b) {
             .max_boxes = need < 64 ? 64 : need, .text_units = 4096 + 32 * need,   /* 64 a choice, and some long ones */
         };
         if (slit__create(&dd_desc, &w->dd) != SLIT_GUI_OK) return 0;
-        w->dd_need_boxes = need < 64 ? 64 : need;
+        w->dd_need_boxes = need < 64 ? 64 : need; w->dd->panel.plain = 1;
     } else {
         w->dd->d.width_dip = 0;
         w->dd->d.height_dip = h_dip;
     }
+    if (w->uia_ops) w->uia_ops->list(w->dd);
     int sel = (w->dd_val >= w->dd_min && w->dd_val <= w->dd_max) ? (int)((unsigned)w->dd_val - (unsigned)w->dd_min) : 0;
     w->dd->panel.focus = sel * 2;
     w->dd->panel.fid = 1;

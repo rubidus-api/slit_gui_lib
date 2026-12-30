@@ -34,7 +34,7 @@ struct slit__panel {
     int ring;                               /* the focus ring's width, px (fills, D10) */
     int pad_x, pad_y;                       /* outer content margins, px */
     int edit_lines, multi_lines;            /* the edit area's height in lines; 0: none */
-    int unicode;                            /* the glyph set */
+    int unicode, plain;                     /* the glyph set; 1: "&" marks nothing (the list of a CHOICE) */
     int no_wrap;                            /* 1: leave lines unwrapped for horizontal scroll */
     int tight;                              /* 1: pack boxes by gap without 4U tab-stop alignment */
     int framed;                             /* 1: 1 px LINE frame around view (for POPUPs) */
@@ -115,7 +115,8 @@ int slit__panel_find_on(const slit__panel *p, int id, int index, int behaviour);
 /* Scroll so box b's lines and horizontal span are visible. */
 void slit__panel_reveal(slit__panel *p, int b);
 /* Computes box b's on-screen client rect (first fragment). Returns 1 if visible, 0 otherwise. */
-int slit__panel_box_rect(const slit__panel *p, int b, slit__rect *out);
+int slit__panel_frag_rect(const slit__panel *p, int i, slit__rect *out);   /* the part of frag i in sight */
+int slit__panel_box_rect(const slit__panel *p, int b, slit__rect *out);    /* the first such part of box b */
 int slit__panel_find_box_rect(const slit__panel *p, int id, int index, slit__rect *out);
 
 #endif

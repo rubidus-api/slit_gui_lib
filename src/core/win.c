@@ -1,6 +1,7 @@
 /* The L3 window behind the public header (RFC-0001 D6a, D8, D10, D11, H6-H8; RFC-0002): one window
  * class, the panel inside, the native edit box in it. No C runtime. */
 #include "win_int.h"
+#include "panel_int.h"
 #ifndef WM_MOUSEHWHEEL
 #define WM_MOUSEHWHEEL 0x020E
 #endif
@@ -73,6 +74,7 @@ void *slit__win_uia_ctx(const slit_gui_win *w) { return w ? w->uia_ctx : NULL; }
 void slit__win_set_uia(slit_gui_win *w, const slit__uia_ops *ops, void *ctx) {
     if (!w) return;
     w->uia_ops = ops; w->uia_ctx = ctx;
+    if (w->edit) ops->edit(ctx, w->edit, &w->panel);     /* opened while the window was made */
 }
 void *slit__win_hook_ctx(const slit_gui_win *w) { return w ? w->hook_ctx : NULL; }
 void slit__win_set_hook(slit_gui_win *w, const slit__hook_ops *ops, void *ctx) {
@@ -443,6 +445,7 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
             BitBlt(dc, 0, 0, w->back_w, w->back_h, w->mdc, 0, 0, SRCCOPY);
         }
         EndPaint(h, &ps);
+        uia_notify(w);                           /* a new status text comes by no other way */
         handled = true;
         break;
     }
@@ -571,7 +574,7 @@ bool slit_gui_handle_msg(slit__win *w, HWND h, UINT m, WPARAM wp, LPARAM lp, LRE
         slit__panel_capture_cancel(&w->panel);
         if (slit__panel_alt(&w->panel, 0) | slit__panel_cancel_press(&w->panel))
             InvalidateRect(h, NULL, FALSE);
-        break;
+        uia_notify(w); break;
     case WM_LBUTTONDOWN: button_down(w, h, (short)LOWORD(lp), (short)HIWORD(lp)); handled = true; break;
     case WM_MOUSEMOVE: {
         if (w->win_drag) {
@@ -659,19 +662,38 @@ static slit_gui_status leave(slit__win *w) {
     slit__win_release(w);
     return st;
 }
+/* The edit box open now commits first, as with a click on box i. Returns where i is then, -1: gone. The caller holds w. */
+static int leave_edit(slit__win *w, int i) {
+    slit__panel *p = &w->panel;
+    if (i < 0 || p->editing < 0 || p->editing == i) return i;
+    int id = p->box[i].id, index = p->box[i].index, kind = p->box[i].behaviour; slit__event e;
+    slit__panel_edit_end(p, &w->port, 2, &e);
+    after(w, 1, &e);
+    return slit__life_alive(&w->life) ? slit__panel_find_on(p, id, index, kind) : -1;
+}
+int slit__win_go(slit__win *w, int i) {
+    slit__panel *p = slit__win_idle_panel(w);
+    if (!p || w->committing) return SLIT_GUI_E_STATE;
+    if (i < 0 || i >= p->n || !slit__box_focusable(&p->box[i])) return SLIT_GUI_E_ARG;
+    if (p->box[i].behaviour == SLIT__B_EDIT) return slit_gui_edit_open(w, p->box[i].id, p->box[i].index);
+    slit__life_retain(&w->life);
+    if (p->capturing >= 0) slit__panel_capture_cancel(p);
+    i = leave_edit(w, i);
+    if (i >= 0) {
+        slit__panel_set_focus(p, i); slit__panel_reveal(p, i);
+        if (GetFocus() != w->hwnd) SetFocus(w->hwnd);
+        after(w, 1, &(slit__event){ 0 });
+    }
+    slit_gui_status st = leave(w);
+    return (int)(st == SLIT_GUI_OK && i < 0 ? SLIT_GUI_E_ARG : st);
+}
 slit_gui_status slit_gui_edit_open(slit__win *w, int id, int index) {
     slit_gui_status st = check_win(w);
     if (st != SLIT_GUI_OK) return st;
     if (is_busy(w) || !settle(w)) return SLIT_GUI_E_STATE;
     slit__panel *p = &w->panel;
     slit__life_retain(&w->life);
-    int i = slit__panel_find(p, id, index, SLIT__B_EDIT);
-    if (i >= 0 && p->editing >= 0 && p->editing != i) {   /* the box open now commits first, as with a click */
-        slit__event e;
-        slit__panel_edit_end(p, &w->port, 2, &e);
-        after(w, 1, &e);
-        i = slit__life_alive(&w->life) ? slit__panel_find(p, id, index, SLIT__B_EDIT) : -1;
-    }
+    int i = leave_edit(w, slit__panel_find(p, id, index, SLIT__B_EDIT));
     if (i < 0) st = SLIT_GUI_E_ARG;
     else if (p->editing == i && w->edit) SetFocus(w->edit);
     else if (!slit__panel_edit_open(p, &w->port, i)) st = SLIT_GUI_E_STATE;

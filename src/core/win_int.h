@@ -39,11 +39,8 @@ static inline int no_list(const slit__win *w) { return w->describing || w->closi
 /* Nor is this the time for a new list: the text of the native box is on its way into the program's buffer. */
 static inline int is_busy(const slit__win *w) { return no_list(w) || w->committing; }
 void slit__win_release(slit__win *w);             /* the last one frees w */
-/* The drop-down list (win_list.c). _open: 1 if box b has one; _owner: the window w is the list of, or 0. */
-int slit__list_open(slit__win *w, int b);
-void slit__list_hide(slit__win *w);
+int slit__list_open(slit__win *w, int b);         /* win_list.c; 1 if box b has one. More in mod_api.h */
 void slit__list_drop(slit__win *w);
-slit__win *slit__list_owner(const slit__win *w);
 static inline int is_focusable_popup(const slit__win *w) {
     return w->d.kind == SLIT_GUI_POPUP && (w->d.flags & SLIT_GUI_FOCUSABLE);
 }

@@ -1,29 +1,23 @@
 /* uses: src/core/base.c src/core/box.c src/core/flow.c src/core/panel.c src/core/panel_paint.c src/core/panel_input.c src/mod/uia.c tests/rec_port.c */
-/* M2 uia module (RFC-0001 D12): platform-free name builder and password flag for the single
- * IRawElementProviderSimple. Does not link src/mod/capture.c, proving zero cross-module coupling. */
+/* uia module (RFC-0001 D12): what each box is called, what it holds and its place, as a screen reader gets them. Does not
+ * link src/mod/capture.c: no module needs another. */
 #include "t.h"
 #include "../src/core/mod_api.h"
 #include "rec_port.h"
 #include <string.h>
 #include <stdlib.h>
 
-int slit__uia_name(const slit__panel *p, wchar_t *out, int cap);
-int slit__uia_is_password(const slit__panel *p);
+int slit__uia_told(const slit__box *b);
+int slit__uia_name(const slit__panel *p, int i, wchar_t *o, int cap);
+int slit__uia_value(const slit__panel *p, int i, wchar_t *o, int cap);
+int slit__uia_place(const slit__panel *p, int i, int *count);
+int slit__uia_rect(const slit__panel *p, int i, slit__rect *out);
+int slit__uia_at(const slit__panel *p, int x, int y);
 
 static const char *u8(const wchar_t *s) {
     static char b[512]; int n = 0; while (s[n]) n++;
     slit__utf8_from16(b, sizeof b, s, n); return b;
 }
-static int has(const wchar_t *s, const wchar_t *sub) {
-    if (!s || !sub) return 0;
-    for (int i = 0; s[i]; i++) {
-        int k = 0;
-        while (sub[k] && s[i + k] == sub[k]) k++;
-        if (!sub[k]) return 1;
-    }
-    return 0;
-}
-
 static rec_port rp; static slit__port P;
 static slit__box bx[12]; static slit__item it[12]; static wchar_t lbl[512]; static slit__frag fr[32];
 static slit__panel p;
@@ -49,211 +43,127 @@ static int stub_cap_label(const slit__box *b, int active, wchar_t *out, int cap)
 }
 static const slit__capture_ops stub_cap_ops = { .label = stub_cap_label };
 
-static void guards_and_empty(void) {
-    wchar_t out[64] = L"xxx";
-    slit__box b[1] = { { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Heading", .len = 7, .style = SLIT__S_HEADING } };
-    setup(b, 1);
-    CHECK(slit__uia_name(&p, NULL, 16) == -1, "null out -> -1");
-    CHECK(slit__uia_name(&p, out, 0) == -1, "cap 0 -> -1");
-    CHECK(slit__uia_name(NULL, out, 64) == 0 && out[0] == 0, "null panel -> empty");
-    CHECK(slit__uia_is_password(NULL) == 0, "null panel is_password 0");
-    CHECK(slit__uia_name(&p, out, 64) == 0 && out[0] == 0, "no focus -> empty: %s", u8(out));
-    CHECK(slit__uia_is_password(&p) == 0, "no focus is_password 0");
+
+static wchar_t out[256];
+static int is(int n, const wchar_t *want) {
+    int k = 0; while (want[k]) k++;
+    if (n >= 0 && n < 256) out[n] = 0;
+    return n == k && memcmp(out, want, (unsigned)k * sizeof *want) == 0;
+}
+#define NAME(i, want) CHECK(is(slit__uia_name(&p, i, out, 255), want), "name of box %d: %s", i, u8(out))
+#define VALUE(i, want) CHECK(is(slit__uia_value(&p, i, out, 255), want), "value of box %d: %s", i, u8(out))
+#define TEXT(s) .text = s, .len = (int)(sizeof s / sizeof(wchar_t)) - 1
+#define B(b) .kind = SLIT__BOX, .behaviour = SLIT__B_##b
+
+/* A name from the program, else the label before, else the box's own text; else none (the panel marks it). */
+static void names(void) {
+    wchar_t buf[16] = L"abc";
+    slit__box b[12] = {
+        { .id = 1, B(PRESS), .name = L"Mute", .name_len = 4 },
+        { .id = 2, B(RANGE), TEXT(L"60%"), .value = 60, .max = 100, .name = L"Volume", .name_len = 6 },
+        { B(NONE), TEXT(L"Gain") },
+        { .id = 3, B(RANGE), TEXT(L"7 dB"), .value = 7, .max = 9 },
+        { .id = 4, B(PICK), .form = SLIT__PICK_CHOICE },
+        { .id = 5, B(EDIT), .buf = buf, .cap = 16, .name = L"City", .name_len = 4 },
+        { .id = 7, B(PRESS), TEXT(L"X"), .name = L"Close", .name_len = 5 },
+        { B(NONE), TEXT(L"Row 1") }, { .kind = SLIT__FILL }, { .id = 8, B(TOGGLE) },
+        { .kind = SLIT__BREAK }, { .id = 9, B(TOGGLE) },
+    };
+    setup(b, 12);
+    NAME(0, L"Mute"); NAME(1, L"Volume"); NAME(2, L"Gain"); NAME(3, L"Gain"); NAME(4, L""); NAME(5, L"City"); NAME(6, L"Close");
+    NAME(9, L"Row 1");                                       /* over a fill, */
+    NAME(11, L"");                                           /* not over the end of the line */
+    CHECK(slit__uia_told(&bx[2]) && slit__uia_told(&bx[4]) && !slit__uia_told(&bx[8]) && !slit__uia_told(&bx[10]), "told");
+    bx[2].len = 0; CHECK(!slit__uia_told(&bx[2]), "an empty text is not told");
+    bx[2].name = L"A cat"; bx[2].name_len = 5; CHECK(slit__uia_told(&bx[2]), "a picture with a name is"); NAME(2, L"A cat");
 }
 
-static void roles_and_states(void) {
-    wchar_t out[256];
-    const wchar_t *const choices[] = { L"2-set", L"3-set 390", L"3-set Final" };
-    wchar_t edit_buf[64] = L"hello\r\nworld";
-    wchar_t keys_buf[16] = L"D55C";
-    wchar_t empty_buf[8] = { 0 };
+/* "&" marks an access key only in the text of what can have one; everywhere else it is seen, so it is told. */
+static void ampersands(void) {
+    wchar_t buf[8] = L"P&L";
+    const wchar_t *const ch[] = { L"B&B", L"&x" };
     slit__box b[11] = {
-        { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"&Save", .len = 5 },
-        { .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"A&&B", .len = 4 },
-        { .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE, .text = L"Dark mode", .len = 9, .value = 0 },
-        { .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_RADIO, .group = 1, .text = L"One", .len = 3, .value = 1 },
-        { .id = 5, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_RADIO, .group = 1, .text = L"Two", .len = 3, .value = 0 },
-        { .id = 6, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_TAB, .group = 2, .text = L"Input", .len = 5, .value = 1 },
-        { .id = 7, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_TAB, .group = 2, .text = L"Keys", .len = 4, .value = 0 },
-        { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Layout", .len = 6 },
-        { .id = 8, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_CHOICE, .choices = choices, .min = 0, .max = 2, .value = 1 },
-        { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Gain", .len = 4 },
-        { .id = 9, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE, .min = -10, .max = 10, .step = 1, .value = -3 },
+        { .id = 1, B(PRESS), TEXT(L"&Save") }, { .id = 2, B(PRESS), TEXT(L"A&&B") }, { .id = 3, B(TOGGLE), TEXT(L"&Wrap") },
+        { .id = 4, B(PICK), .form = SLIT__PICK_TAB, TEXT(L"&Keys") }, { .id = 5, B(PRESS), TEXT(L"&Off"), .flags = SLIT__BF_DISABLED },
+        { .id = 6, B(PRESS), TEXT(L"&X"), .name = L"Q&A", .name_len = 3 },
+        { B(NONE), TEXT(L"R&D") }, { .id = 7, B(EDIT), .buf = buf, .cap = 8 },
+        { .id = 8, B(PICK), .form = SLIT__PICK_CHOICE, .choices = ch, .max = 1, .name = L"Stay", .name_len = 4 },
+        { .id = 9, B(PRESS), TEXT(L"End&") }, { .id = 10, B(RANGE), TEXT(L"1&2"), .max = 1, .name = L"r", .name_len = 1 },
     };
     setup(b, 11);
-
-    p.focus = 0;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Save") && !has(out, L"&Save") &&
-          has(out, L"button") && has(out, L"1 of 9"), "press &Save: %s", u8(out));
-    p.focus = 1;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"A&B") && has(out, L"button") && has(out, L"2 of 9"),
-          "press A&&B: %s", u8(out));
-    p.focus = 2;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Dark mode") && has(out, L"check box, not checked"),
-          "toggle off: %s", u8(out));
-    bx[2].value = 1;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"check box, checked") && !has(out, L"not checked"),
-          "toggle on: %s", u8(out));
-    p.focus = 3;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"One") && has(out, L"radio button, selected") && has(out, L"1 of 2"),
-          "radio selected: %s", u8(out));
-    p.focus = 4;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Two") && has(out, L"radio button, not selected") && has(out, L"2 of 2"),
-          "radio unselected: %s", u8(out));
-    p.focus = 5;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Input") && has(out, L"tab, selected") && has(out, L"1 of 2"),
-          "tab selected: %s", u8(out));
-    p.focus = 6;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Keys") && has(out, L"tab") && !has(out, L"selected") && has(out, L"2 of 2"),
-          "tab unselected: %s", u8(out));
-    p.focus = 8;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Layout") && has(out, L"3-set 390") && has(out, L"combo box") && has(out, L"2 of 3"),
-          "choice: %s", u8(out));
-    p.focus = 10;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Gain") && has(out, L"-3") && has(out, L"slider"),
-          "range negative: %s", u8(out));
-
-    /* Negative min choice bounds check */
-    bx[8].min = -5; bx[8].max = -3; bx[8].value = -4;
-    p.focus = 8;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"3-set 390") && has(out, L"2 of 3"),
-          "choice negative min: %s", u8(out));
-
-    /* Edit unmasked, capture, keys, disabled */
-    slit__box b2[6] = {
-        { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Note", .len = 4 },
-        { .id = 10, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"Hint", .len = 4, .buf = edit_buf, .cap = 64 },
-        { .id = 11, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"Empty hint", .len = 10, .buf = empty_buf, .cap = 8 },
-        { .id = 12, .kind = SLIT__BOX, .behaviour = SLIT__B_CAPTURE, .text = L"Hotkey", .len = 6, .value = 0x78 },
-        { .id = 13, .kind = SLIT__BOX, .behaviour = SLIT__B_KEYS, .text = L"hex", .len = 3, .buf = keys_buf, .cap = 16 },
-        { .id = 14, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Apply", .len = 5, .flags = SLIT__BF_DISABLED },
-    };
-    setup(b2, 6);
-    p.focus = 1;
-    CHECK(slit__uia_is_password(&p) == 0, "unmasked edit is_password 0");
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Note") && has(out, L"hello world") && has(out, L"edit"),
-          "edit text flattened: %s", u8(out));
-    p.focus = 2;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Empty hint") && has(out, L"edit"),
-          "edit placeholder: %s", u8(out));
-    p.focus = 3;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Hotkey") && has(out, L"hotkey"),
-          "capture without cap_ops: %s", u8(out));
-    p.cap_ops = &stub_cap_ops;
-    p.capturing = -1;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Ctrl+F9") && has(out, L"hotkey"),
-          "capture with cap_ops: %s", u8(out));
-    p.capturing = 3;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Press key...") && has(out, L"key capture"),
-          "capture active: %s", u8(out));
-    p.capturing = -1;
-    p.focus = 4;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"D55C") && has(out, L"key input"),
-          "keys box: %s", u8(out));
-    p.focus = 5;
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Apply") && has(out, L"disabled"),
-          "disabled box: %s", u8(out));
+    NAME(0, L"Save"); NAME(1, L"A&B"); NAME(2, L"Wrap"); NAME(3, L"Keys"); NAME(4, L"Off"); NAME(5, L"Q&A");
+    p.plain = 1; NAME(1, L"A&&B"); p.plain = 0;              /* the list of a choice: its texts are the program's words */
+    NAME(6, L"R&D"); NAME(7, L"R&D"); VALUE(7, L"P&L"); VALUE(8, L"B&B"); NAME(9, L"End"); VALUE(10, L"1&2");
 }
 
-/* A name from the program, else the label before, else the box's own text; else it says so. */
-static void names(void) {
-    wchar_t out[256], buf[16] = L"abc", none[4] = { 0 };
-    const wchar_t *const ch[] = { L"Red", L"Blue" };
-    slit__box b[9] = {
-        { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .name = L"Mute", .name_len = 4 },
-        { .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE, .text = L"60%", .len = 3, .value = 60, .max = 100, .name = L"Volume", .name_len = 6 },
-        { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"Gain", .len = 4 },
-        { .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_RANGE, .text = L"7 dB", .len = 4, .value = 7, .max = 9 },
-        { .id = 4, .kind = SLIT__BOX, .behaviour = SLIT__B_PICK, .form = SLIT__PICK_CHOICE, .choices = ch, .max = 1, .value = 1 },
-        { .id = 5, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = buf, .cap = 16, .name = L"City", .name_len = 4 },
-        { .id = 6, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = none, .cap = 4 },
-        { .id = 7, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"X", .len = 1, .name = L"Close", .name_len = 5 },
-        { .id = 8, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS },
+static void values(void) {
+    const wchar_t *const ch[] = { L"2-set", L"3-set 390", L"3-set Final" };
+    wchar_t lines[32] = L"hello\r\nworld\n!", hex[8] = L"D55C", none[4] = { 0 };
+    slit__box b[7] = {
+        { .id = 1, B(PICK), .form = SLIT__PICK_CHOICE, .choices = ch, .min = -5, .max = -3, .value = -4 },
+        { .id = 2, B(RANGE), .min = -10, .max = 10, .value = -3 }, { .id = 3, B(RANGE), TEXT(L"60%"), .max = 100, .value = 60 },
+        { .id = 4, B(EDIT), TEXT(L"Hint"), .buf = lines, .cap = 32 }, { .id = 5, B(EDIT), TEXT(L"Hint"), .buf = none, .cap = 4 },
+        { .id = 6, B(KEYS), .buf = hex, .cap = 8 }, { .id = 7, B(CAPTURE), TEXT(L"Hotkey"), .value = 0x78 },
     };
-    setup(b, 9);
-    static const struct { int f; const wchar_t *want; } t[] = {
-        { 0, L"Mute, button, 1 of 8" }, { 1, L"Volume, 60%, slider, 2 of 8" }, { 3, L"Gain, 7 dB, slider, 3 of 8" },
-        { 4, L"unnamed, Blue, combo box, 2 of 2" }, { 5, L"City, abc, edit, 5 of 8" }, { 6, L"unnamed, edit, 6 of 8" },
-        { 7, L"Close, button, 7 of 8" }, { 8, L"unnamed, button, 8 of 8" } };
-    for (unsigned i = 0; i < sizeof t / sizeof *t; i++) {
-        p.focus = t[i].f; int n = 0; slit__uia_name(&p, out, 256);
-        while (t[i].want[n]) n++;
-        CHECK(memcmp(out, t[i].want, ((unsigned)n + 1) * sizeof *out) == 0, "name of box %d: %s", t[i].f, u8(out));
-    }
+    setup(b, 7);
+    VALUE(0, L"3-set 390"); VALUE(1, L"-3"); VALUE(2, L"60%"); VALUE(3, L"hello world !"); VALUE(5, L"D55C"); VALUE(6, L"Hotkey");
+    NAME(4, L"Hint"); VALUE(4, L"");                         /* a hint is the name, never what is in the box */
+    bx[0].value = 7; VALUE(0, L""); bx[0].choices = 0; VALUE(0, L"");
+    p.cap_ops = &stub_cap_ops; p.capturing = -1; VALUE(6, L"Ctrl+F9");
+    p.capturing = 6; VALUE(6, L"Press key...");
 }
 
-/* "Row 1 ........ [ ]": the label counts over a fill, but not over the end of the line. */
-static void label_over_fill(void) {
-    wchar_t out[64];
-    slit__box b[3] = { { .kind = SLIT__BOX, .text = L"Row 1", .len = 5 }, { .kind = SLIT__FILL }, { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_TOGGLE } };
-    setup(b, 3); p.focus = 2; slit__uia_name(&p, out, 64);
-    CHECK(has(out, L"Row 1, check box"), "label over a fill: %s", u8(out));
-    b[1].kind = SLIT__BREAK; setup(b, 3); p.focus = 2; slit__uia_name(&p, out, 64);
-    CHECK(has(out, L"unnamed, check box"), "not over a break: %s", u8(out));
+static void places(void) {
+    slit__box b[6] = {
+        { .id = 1, B(PICK), .form = SLIT__PICK_RADIO, .group = 1 }, { .id = 2, B(PICK), .form = SLIT__PICK_TAB, .group = 1 },
+        { .id = 3, B(PICK), .form = SLIT__PICK_RADIO, .group = 1 }, { .id = 4, B(PICK), .form = SLIT__PICK_RADIO, .group = 2 },
+        { .id = 5, B(PICK), .form = SLIT__PICK_CHOICE, .group = 1 }, { .id = 6, B(PRESS), TEXT(L"OK") },
+    };
+    static const int want[6][2] = { { 1, 2 }, { 1, 1 }, { 2, 2 }, { 1, 1 }, { 0, 0 }, { 0, 0 } };
+    setup(b, 6);
+    for (int i = 0; i < 6; i++) { int n = -1, k = slit__uia_place(&p, i, &n); CHECK(k == want[i][0] && n == want[i][1], "place of box %d: %d of %d", i, k, n); }
 }
 
-static void masked_edit_privacy(void) {
-    wchar_t out[256];
-    wchar_t sec1[32] = L"S3cr3t!Pass99";
-    wchar_t sec2[16] = L"987654";
-    slit__box b[4] = {
-        { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"Password", .len = 8,
-          .buf = sec1, .cap = 32, .flags = SLIT__BF_EDIT_MASKED },
-        { .kind = SLIT__BOX, .behaviour = SLIT__B_NONE, .text = L"PIN", .len = 3 },
-        { .id = 2, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"", .len = 0,
-          .buf = sec2, .cap = 16, .flags = SLIT__BF_EDIT_MASKED },
-        { .id = 3, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .text = L"", .len = 0,
-          .buf = NULL, .cap = 0, .flags = SLIT__BF_EDIT_MASKED },
-    };
-    setup(b, 4);
-
-    p.focus = 0;
-    CHECK(slit__uia_is_password(&p) == 1, "masked edit is_password 1");
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"Password") && has(out, L"password edit") &&
-          !has(out, L"S3cr3t") && !has(out, L"Pass99") && !has(out, L"\x2022"),
-          "masked edit no secret/bullet leak: %s", u8(out));
-
-    p.focus = 2;
-    CHECK(slit__uia_is_password(&p) == 1, "masked PIN is_password 1");
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"PIN") && has(out, L"password edit") &&
-          !has(out, L"987654") && !has(out, L"\x2022"),
-          "masked PIN no leak: %s", u8(out));
-
-    p.focus = 3;
-    CHECK(slit__uia_is_password(&p) == 1, "masked NULL buf is_password 1");
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"password edit"),
-          "masked NULL buf safe: %s", u8(out));
-}
-
-static void truncation(void) {
-    wchar_t out[16];
-    slit__box b[1] = {
-        { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_PRESS, .text = L"Very long button label here", .len = 27 },
-    };
+static void a_masked_box_tells_nothing(void) {
+    wchar_t secret[32] = L"S3cr3t!Pass99";
+    slit__box b[1] = { { .id = 1, B(EDIT), TEXT(L"Password"), .buf = secret, .cap = 32, .flags = SLIT__BF_EDIT_MASKED } };
     setup(b, 1);
-    p.focus = 0;
-    CHECK(slit__uia_name(&p, out, 1) == 0 && out[0] == 0, "cap 1");
-    CHECK(slit__uia_name(&p, out, 8) == 7 && out[7] == 0, "cap 8");
-    CHECK(slit__uia_name(&p, out, 16) == 15 && out[15] == 0, "cap 16");
+    NAME(0, L"Password"); VALUE(0, L"");
+    p.editing = 0; VALUE(0, L"");
+    bx[0].buf = 0; bx[0].cap = 0; VALUE(0, L"");
 }
 
-/* The core reads a buffer no further than its cap; so does the name (RFC-0008 B05). */
-static void a_buffer_without_its_end(void) {
-    wchar_t out[256], *buf = malloc(4 * sizeof *buf);
+/* No more than cap, and a buffer no further than its own cap (RFC-0008 B05): ASan watches both. */
+static void ends(void) {
+    wchar_t *buf = malloc(4 * sizeof *buf), *o = malloc(8 * sizeof *o);
     for (int i = 0; i < 4; i++) buf[i] = L'z';
-    slit__box b[1] = { { .id = 1, .kind = SLIT__BOX, .behaviour = SLIT__B_EDIT, .buf = buf, .cap = 4 } };
-    setup(b, 1);
-    CHECK(slit__uia_name(&p, out, 256) > 0 && has(out, L"zzzz, edit"), "cap units: %s", u8(out));
-    free(buf);
+    slit__box b[2] = { { .id = 1, B(PRESS), TEXT(L"Very long button label here") }, { .id = 2, B(EDIT), .buf = buf, .cap = 4 } };
+    setup(b, 2);
+    CHECK(slit__uia_name(&p, 0, o, 8) == 8 && o[7] == L'n' && slit__uia_name(&p, 0, o, 0) == 0, "a name cut at cap");
+    VALUE(1, L"zzzz");
+    free(buf); free(o);
+}
+
+/* A text over three lines, the last one below the window; a button after it on its second line. */
+static void rects(void) {
+    static slit__box b[2]; static slit__panel p; slit__rect r;
+    static slit__frag f[4] = { { 0, 0, 4, 0, { 60, 0, 100, 20 } }, { 0, 4, 2, 1, { 0, 20, 30, 40 } }, { 1, 0, 1, 1, { 40, 20, 70, 40 } }, { 0, 6, 2, 2, { 0, 40, 50, 60 } } };
+    b[0] = (slit__box){ TEXT(L"a long text") }; b[1] = (slit__box){ .id = 1, B(PRESS), TEXT(L"b") };
+    p = (slit__panel){ .box = b, .n = 2, .frags = f, .nfrag = 4, .visible = 2, .content = { 0, 0, 100, 40 }, .m = { .line_h = 20 } };
+    CHECK(slit__uia_rect(&p, 0, &r) && r.l == 0 && r.t == 0 && r.r == 100 && r.b == 40, "all lines in sight: %d %d %d %d", r.l, r.t, r.r, r.b);
+    CHECK(slit__uia_rect(&p, 1, &r) && r.l == 40 && r.t == 20 && r.r == 70 && r.b == 40, "the button");
+    CHECK(slit__uia_at(&p, 80, 10) == 0 && slit__uia_at(&p, 10, 30) == 0, "each line is the text");
+    CHECK(slit__uia_at(&p, 50, 30) == 1, "the button beside its line is the button: %d", slit__uia_at(&p, 50, 30));
+    CHECK(slit__uia_at(&p, 20, 10) == -1 && slit__uia_at(&p, 10, 50) == -1, "beside the text, below the window: nothing");
+    p.visible = 0; CHECK(!slit__uia_rect(&p, 0, &r), "not in sight");
 }
 
 int main(void) {
-    guards_and_empty();
-    roles_and_states();
     names();
-    label_over_fill();
-    masked_edit_privacy();
-    truncation();
-    a_buffer_without_its_end();
-    return T_END("test_uia");
+    ampersands();
+    values();
+    places();
+    a_masked_box_tells_nothing();
+    ends();
+    rects(); return T_END("test_uia");
 }

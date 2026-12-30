@@ -241,9 +241,9 @@ int slit_gui_feed_char(slit_gui_win *w, wchar_t ch);
 int slit_gui_feed_key(slit_gui_win *w, unsigned vk, unsigned mods);
 
 /* ---- uia module (src/mod/uia.c; linked by slit_gui_create and slit_gui_attach) ----
- * UI Automation for screen readers (RFC-0001 D12): the window is one element that tells the focused box.
+ * UI Automation for screen readers (RFC-0001 D12): each box is an element with its kind, name, value and actions.
  * slit_gui_uia_enable is for a window of a program built with SLIT_GUI_NO_UIA; again on a window it does
- * nothing. UIAutomationCore.dll and oleaut32.dll are loaded when a reader first asks, not before. */
+ * nothing. UIAutomationCore.dll, oleaut32.dll and ole32.dll are loaded when a reader first asks, not before. */
 
 /* ---- hook module (src/mod/hook.c; linked only when called) ----
  * Optional low-level navigation hook (RFC-0001 D7, WH_KEYBOARD_LL, off by default): while w is

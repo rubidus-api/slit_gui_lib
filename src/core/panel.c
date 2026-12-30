@@ -340,8 +340,9 @@ static void key_mark(unsigned *unum, unsigned *ualpha, unsigned char k) {
     if (k >= '0' && k <= '9') *unum |= 1u << (k - '0');
     else if (k >= 'A' && k <= 'Z') *ualpha |= 1u << (k - 'A');
 }
-static int box_uses_text_mnemonics(const slit__box *b) {
-    if (!slit__box_focusable(b) || !b->text || b->len <= 0) return 0;
+/* "&" in the text is a mark, not a character. Also on a box that is off, which gets no key by it. */
+static int box_uses_text_mnemonics(const slit__panel *p, const slit__box *b) {
+    if (p->plain || b->kind != SLIT__BOX || !b->text || b->len <= 0) return 0;
     if (b->behaviour == SLIT__B_PRESS || b->behaviour == SLIT__B_TOGGLE) return 1;
     return b->behaviour == SLIT__B_PICK && b->form != SLIT__PICK_CHOICE;
 }
@@ -352,7 +353,7 @@ static void assign_access_keys(slit__panel *p) {
     for (int i = 0; i < p->n; i++) {
         const slit__box *b = &p->box[i];
         slit__item *it = &p->items[i];
-        if (!box_uses_text_mnemonics(b)) continue;
+        if (!box_uses_text_mnemonics(p, b)) continue;
         int has_esc = 0, has_single = 0;
         for (int j = 0; j + 1 < b->len; j++) {
             if (b->text[j] != L'&') continue;
@@ -360,7 +361,7 @@ static void assign_access_keys(slit__panel *p) {
             unsigned char k = slit__panel_fold_key(b->text[j + 1]);
             if (k) {
                 has_single = 1;
-                if (!it->key && !key_taken(used_num, used_alpha, k)) {
+                if (slit__box_focusable(b) && !it->key && !key_taken(used_num, used_alpha, k)) {
                     it->key = k; it->key_explicit = 1;
                     key_mark(&used_num, &used_alpha, k);
                 }
@@ -460,23 +461,27 @@ void slit__panel_reveal(slit__panel *p, int b) {
     slit__panel_bar(p);
 }
 
-int slit__panel_box_rect(const slit__panel *p, int b, slit__rect *out) {
-    if (!p || !out || b < 0 || b >= p->n || p->visible <= 0) return 0;
+int slit__panel_frag_rect(const slit__panel *p, int i, slit__rect *out) {
+    if (i < 0 || i >= p->nfrag || p->visible <= 0) return 0;
+    const slit__frag *f = &p->frags[i];
+    if (f->line < p->top || f->line >= p->top + p->visible) return 0;
     int vr = p->has_bar ? p->sb.bar.l : p->content.r;
     int vb = p->has_hbar ? p->hsb.bar.t : p->content.b;
     int line_b = p->content.t + p->visible * p->m.line_h;
     if (line_b < vb) vb = line_b;
-    for (int i = 0; i < p->nfrag; i++) {
-        const slit__frag *f = &p->frags[i];
-        if (f->item != b) continue;
-        if (f->line < p->top || f->line >= p->top + p->visible) continue;
-        slit__rect r = slit__panel_on_screen(p, f->r);
-        r.l = r.l < p->content.l ? p->content.l : r.l;
-        r.t = r.t < p->content.t ? p->content.t : r.t;
-        r.r = r.r > vr ? vr : r.r;
-        r.b = r.b > vb ? vb : r.b;
-        if (r.r > r.l && r.b > r.t) { *out = r; return 1; }
-    }
+    slit__rect r = slit__panel_on_screen(p, f->r);
+    r.l = r.l < p->content.l ? p->content.l : r.l;
+    r.t = r.t < p->content.t ? p->content.t : r.t;
+    r.r = r.r > vr ? vr : r.r;
+    r.b = r.b > vb ? vb : r.b;
+    if (r.r <= r.l || r.b <= r.t) return 0;
+    *out = r;
+    return 1;
+}
+
+int slit__panel_box_rect(const slit__panel *p, int b, slit__rect *out) {
+    if (!p || !out || b < 0 || b >= p->n) return 0;
+    for (int i = 0; i < p->nfrag; i++) if (p->frags[i].item == b && slit__panel_frag_rect(p, i, out)) return 1;
     return 0;
 }
 

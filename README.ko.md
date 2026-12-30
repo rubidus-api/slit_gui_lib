@@ -1,4 +1,4 @@
-**한국어** | [English](README.md) — **Slit GUI Library v0.0.21** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.21/slit_gui-0.0.21-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.21/slit-gui-manual-0.0.21-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.21/slit-gui-manual-0.0.21-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
+**한국어** | [English](README.md) — **Slit GUI Library v0.0.22** — [Pages](https://rubidus-api.github.io/slit_gui_lib/) — [ZIP(Windows x64)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.22/slit_gui-0.0.22-win-x64.zip) · [PDF(en)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.22/slit-gui-manual-0.0.22-en.pdf) · [PDF(ko)](https://github.com/rubidus-api/slit_gui_lib/releases/download/v0.0.22/slit-gui-manual-0.0.22-ko.pdf) · [HTML(ko)](https://rubidus-api.github.io/slit_gui_lib/ko/manual/)
 
 # Slit GUI Library
 

@@ -607,6 +607,14 @@ static void access_keys(void) {
     CHECK(strstr(rp2.log, "f0 #221e2c 0 \"R&D keeps its ampersand.\"") != 0, "plain text passes DT_NOPREFIX (0)");
     CHECK(strstr(rp2.log, "f0 #221e2c 1 \"&Mute\"") != 0, "explicit &Mute passes HIDEPREFIX (1) when Alt is up");
     CHECK(strstr(rp2.log, "f0 #221e2c 9 \"Detach && Close\"") != 0, "escaped && button passes HIDEPREFIX | CENTER (9)");
+    q.plain = 1; slit__panel_layout(&q, &P2, q.view); rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, "f0 #221e2c 0 \"&Mute\"") != 0, "in the list of a choice \"&\" marks nothing: %s", rp2.log);
+    q.plain = 0; b2[2].flags = b2[8].flags = SLIT__BF_DISABLED; slit__panel_layout(&q, &P2, q.view); rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, " 1 \"&Mute\"") != 0 && strstr(rp2.log, " 9 \"&Apply\"") != 0, "a box that is off hides its \"&\" too: %s", rp2.log);
+    CHECK(it2[2].key == 0 && it2[2].key_explicit == 2 && it2[6].key == 'M', "and leaves its key to another: %d %d %c", it2[2].key, it2[2].key_explicit, it2[6].key);
+    slit__panel_alt(&q, 1); rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
+    CHECK(strstr(rp2.log, " 1 \"&Mute\"") != 0, "no key is underlined on it: %s", rp2.log); slit__panel_alt(&q, 0);
+    b2[2].flags = b2[8].flags = 0; slit__panel_layout(&q, &P2, q.view); rec_port_clear(&rp2); slit__panel_paint(&q, &P2);
     CHECK(strstr(rp2.log, " f2 ") == 0, "no SLIT__FONT_KEY badges painted when Alt is up");
 
     /* Alt held shows underlines + keycap badges */

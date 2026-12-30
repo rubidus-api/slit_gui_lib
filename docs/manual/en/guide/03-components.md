@@ -149,7 +149,12 @@ slit_gui_put_picture(w, &(slit_gui_box){ .id = ID_OPEN, .text = L"Open", .len = 
 
 ## Names for screen readers
 
-Every window tells screen readers which box has the focus. A box is called by the first of these that it has:
+Every window tells screen readers what is in it: each box with its kind, name and value, in the user's language where
+Windows has words for it ("check box", "checked"). A reader, or a program for voice control or tests, can also press, switch
+and set the boxes; your program gets the same events as from the keyboard. A text in `SLIT_GUI_ERROR`, `_WARN` or `_SUCCESS`
+that appears, and a new `slit_gui_set_status` text, are read at once.
+
+A box is called by the first of these that it has:
 
 1. `name` in `slit_gui_box`, or the `name` argument of `slit_gui_choice`, `_range`, `_slider`, `_edit`, `_capture` and `_keys`;
 2. a label (plain text, not a heading) put just before it, a fill between them allowed; not for a button;
@@ -166,8 +171,11 @@ A control that can take the focus and has none of them is drawn with a frame and
 it the first time you run the program. It still works. Give a name to text that says little by itself, such as "X" or
 "50%" without a label: SlitGUI can see that a name is there, not that it is a good one.
 
+Give every control its own pair of `id` and `index`. Two controls with the same pair are one to a screen reader: moving from
+the first to the second says nothing.
+
 A program that must do without screen reader support, such as a tool for a recovery system, defines `SLIT_GUI_NO_UIA`
-before it includes `slit_gui.h`. That saves about 6 KB. Windows of `slit_gui_ask` and the choosers keep it.
+before it includes `slit_gui.h`. That saves about 13 KB. Windows of `slit_gui_ask` and the choosers keep it.
 
 ## Hover, press feedback, keyboard & `Alt` access keys
 

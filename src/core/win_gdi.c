@@ -63,6 +63,7 @@ int slit__g_content(void *ctx, const void *content, slit__rect *r, const wchar_t
 void slit__edit_drop(slit__win *w) {
     HWND e = w->edit;
     if (!e) return;
+    if (w->uia_ops) w->uia_ops->edit(w->uia_ctx, NULL, NULL);
     w->edit = NULL; w->edit_flags = 0; w->edit_rect = (slit__rect){ 0, 0, 0, 0 };
     if (!w->life.destroyed && w->hwnd && GetFocus() == e) { w->committing++; SetFocus(w->hwnd); w->committing--; }
     if (!w->in_change) { DestroyWindow(e); return; }
@@ -112,6 +113,7 @@ void slit__g_edit_open(void *ctx, slit__rect r, const wchar_t *s, int cap, unsig
         w->edit_old = (WNDPROC)GetWindowLongPtrW(w->edit, GWLP_WNDPROC);
         SetWindowLongPtrW(w->edit, GWLP_USERDATA, (LONG_PTR)w);
         SetWindowLongPtrW(w->edit, GWLP_WNDPROC, (LONG_PTR)slit__edit_proc);
+        if (w->uia_ops) w->uia_ops->edit(w->uia_ctx, w->edit, &w->panel);
     } else if (r.l != w->edit_rect.l || r.t != w->edit_rect.t || r.r != w->edit_rect.r || r.b != w->edit_rect.b) {
         w->edit_rect = r;
         MoveWindow(w->edit, r.l, r.t, r.r - r.l, r.b - r.t, TRUE);

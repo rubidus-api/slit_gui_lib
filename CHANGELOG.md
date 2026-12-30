@@ -6,6 +6,28 @@ This project follows Keep a Changelog.
 
 ## [Unreleased]
 
+## [0.0.22] - 2026-12-30
+
+### Changed
+
+- Screen readers get every control of a window as an element of its own, with its kind, name, value, state and place, in place of
+  one line in English about the focused one. "Check box" and "checked" are now said in the user's language, and a change is
+  told alone ("60%"). Programs change nothing; they grow by about 6 KB (x64).
+- A screen reader, voice control or a test program can act on controls: press, switch, select, set a slider or a text, open and
+  close a list. The program gets the same events as from the keyboard. Nothing can be done to a window under a dialog.
+
+### Added
+
+- `ERROR`, `WARN` and `SUCCESS` text that appears, and a new `slit_gui_set_status` text, are read at once.
+
+### Fixed
+
+- With a screen reader, the open list of a `CHOICE` was silent, the title and message of a dialog were not read, and a multi-line
+  `EDIT` box had no name.
+- "&" was lost from what a screen reader says ("R&D" as "RD"), and on the screen from the words in the open list of a `CHOICE`.
+- "&" was drawn on a button, check box, radio button or tab that is `SLIT_GUI_DISABLED` ("&Save"). It is a mark there too.
+- When a list or a dialog closed, a screen reader did not say where the focus was again.
+
 ## [0.0.21] - 2026-12-29
 
 ### Changed

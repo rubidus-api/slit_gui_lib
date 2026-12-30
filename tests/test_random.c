@@ -11,7 +11,9 @@
 
 const slit__capture_ops *slit__capture_ops_get(void);
 int slit__keys_feed(slit__panel *p, unsigned vk, unsigned ch, unsigned mods, slit__event *e);
-int slit__uia_name(const slit__panel *p, wchar_t *out, int cap);
+int slit__uia_name(const slit__panel *p, int i, wchar_t *o, int cap);
+int slit__uia_value(const slit__panel *p, int i, wchar_t *o, int cap);
+int slit__uia_place(const slit__panel *p, int i, int *count);
 
 static unsigned seed = 1;
 static unsigned rnd(unsigned n) { seed = seed * 1103515245u + 12345u; return (seed >> 8 & 0x7FFFFFu) % n; }
@@ -95,7 +97,10 @@ static void act(void) {
     case 12: slit__panel_capture_key(&p, vk, m, (int)rnd(2), (int)rnd(2), &e); break;
     default: if (p.n) slit__panel_edit_open(&p, &P, (int)rnd((unsigned)p.n)); break;
     }
-    slit__uia_name(&p, name, 1 + (int)rnd(40));
+    if (p.n > 0) {
+        int at = (int)rnd((unsigned)p.n), all;
+        slit__uia_name(&p, at, name, (int)rnd(41)); slit__uia_value(&p, at, name, (int)rnd(41)); slit__uia_place(&p, at, &all);
+    }
     if (!rnd(6)) slit__panel_cancel_press(&p);
 }
 static void program(int boxes, int units) {
